@@ -1,4 +1,4 @@
-# DiamondOps
+# DiamondOps v3.2
 
 > Optimize the tournament. Minimize the chaos.
 
@@ -27,6 +27,7 @@ The current DiamondOps console demo includes:
 * Total game calculations
 * Bye detection
 * Recommended game duration calculations
+* Min/Max game length constraints
 * Tournament capacity planning
 * Tournament Stress Test analysis
 
@@ -221,9 +222,9 @@ CRITICAL
 
 Recommendations:
 
-• Add 1 field
-• Reduce game length by 10 minutes
-• Reduce team count by 3
+- Add 1 field
+- Reduce game length by 10 minutes
+- Reduce team count by 3
 ```
 
 ---
@@ -294,9 +295,9 @@ Affected Games:
 
 Recommendations:
 
-• Reduce game duration by 10 minutes
-• Extend play by 45 minutes
-• Move 3 games to alternate fields
+- Reduce game duration by 10 minutes
+- Extend play by 45 minutes
+- Move 3 games to alternate fields
 ```
 
 ---

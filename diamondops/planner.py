@@ -8,6 +8,15 @@ def calculate_byes(teams):
 def total_games(teams, guarantee):
     return ceil((teams * guarantee) / 2)
 
+def risk_level(utilization):
+    if utilization >= 95:
+        return "CRITICAL"
+    elif utilization >= 85:
+        return "HIGH"
+    elif utilization >= 70:
+        return "MEDIUM"
+    return "LOW"
+
 def suggest_game_duration(
     teams,
     guarantee,
@@ -15,51 +24,35 @@ def suggest_game_duration(
     days,
     start_hour,
     end_hour,
-    buffer=10
+    min_game_length=75,
+    max_game_length=105,
+    buffer=10,
 ):
     games = total_games(teams, guarantee)
 
-    minutes = (
-        (end_hour - start_hour)
-        * 60
-        * days
-        * fields
-    )
+    game_length = max_game_length
+    slot_size = game_length + buffer
 
-    slot = minutes / games
+    available_minutes = fields * days * (end_hour - start_hour) * 60
+    available_slots = int(available_minutes // slot_size)
+
+    utilization = round((games / max(available_slots, 1)) * 100, 1)
+
+    remaining_games = max(0, available_slots - games)
+
+    max_supported_teams = int((available_slots * 2) / max(guarantee, 1))
 
     return {
-        'games': games,
-        'byes': calculate_byes(teams),
-        'recommended_game_length': round(slot - buffer),
-        'buffer': buffer
+        "teams": teams,
+        "games_required": games,
+        "byes": calculate_byes(teams),
+        "game_length": game_length,
+        "buffer": buffer,
+        "available_slots": available_slots,
+        "remaining_slots": remaining_games,
+        "utilization": utilization,
+        "risk": risk_level(utilization),
+        "max_supported_teams": max_supported_teams,
+        "additional_capacity": max_supported_teams - teams,
+        "status": "HEALTHY" if utilization < 85 else "AT RISK"
     }
-
-def stress_test(
-    teams,
-    guarantee,
-    fields,
-    days,
-    start_hour,
-    end_hour
-):
-    results = []
-
-    for count in range(teams, max(3, teams - 10), -1):
-        games = total_games(count, guarantee)
-
-        capacity = round(
-            games / (
-                fields * days * (end_hour - start_hour)
-            ) * 100,
-            1
-        )
-
-        results.append({
-            'teams': count,
-            'games': games,
-            'byes': calculate_byes(count),
-            'capacity': capacity
-        })
-
-    return results
