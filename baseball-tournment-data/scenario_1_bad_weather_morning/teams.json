@@ -1,0 +1,842 @@
+[
+  {
+    "id": 1,
+    "name": "Illinois Thunder",
+    "seed": 1,
+    "pool": "A",
+    "hotel_id": 2,
+    "head_coach": "Coach B.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 2,
+    "name": "Nebraska Cyclones",
+    "seed": 2,
+    "pool": "A",
+    "hotel_id": 3,
+    "head_coach": "Coach C.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 3,
+    "name": "Colorado Vipers",
+    "seed": 3,
+    "pool": "A",
+    "hotel_id": 4,
+    "head_coach": "Coach D.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 4,
+    "name": "Missouri Outlaws",
+    "seed": 4,
+    "pool": "A",
+    "hotel_id": 5,
+    "head_coach": "Coach E.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 5,
+    "name": "Indiana Thunder",
+    "seed": 5,
+    "pool": "A",
+    "hotel_id": 6,
+    "head_coach": "Coach F.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 6,
+    "name": "Illinois Cyclones",
+    "seed": 6,
+    "pool": "A",
+    "hotel_id": 1,
+    "head_coach": "Coach G.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 7,
+    "name": "Oklahoma Crush",
+    "seed": 7,
+    "pool": "B",
+    "hotel_id": 2,
+    "head_coach": "Coach H.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 8,
+    "name": "Texas Sting",
+    "seed": 8,
+    "pool": "B",
+    "hotel_id": 3,
+    "head_coach": "Coach I.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 9,
+    "name": "Nebraska Elite",
+    "seed": 9,
+    "pool": "B",
+    "hotel_id": 4,
+    "head_coach": "Coach J.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 10,
+    "name": "Iowa Titans",
+    "seed": 10,
+    "pool": "B",
+    "hotel_id": 5,
+    "head_coach": "Coach K.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 11,
+    "name": "Missouri Heat",
+    "seed": 11,
+    "pool": "B",
+    "hotel_id": 6,
+    "head_coach": "Coach L.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 12,
+    "name": "Texas Elite",
+    "seed": 12,
+    "pool": "B",
+    "hotel_id": 1,
+    "head_coach": "Coach M.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 13,
+    "name": "Oklahoma Titans",
+    "seed": 13,
+    "pool": "C",
+    "hotel_id": 2,
+    "head_coach": "Coach N.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 14,
+    "name": "Indiana Knights",
+    "seed": 14,
+    "pool": "C",
+    "hotel_id": 3,
+    "head_coach": "Coach O.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 15,
+    "name": "Indiana Legends",
+    "seed": 15,
+    "pool": "C",
+    "hotel_id": 4,
+    "head_coach": "Coach P.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 16,
+    "name": "Minnesota Vipers",
+    "seed": 16,
+    "pool": "C",
+    "hotel_id": 5,
+    "head_coach": "Coach Q.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 17,
+    "name": "Wisconsin Reapers",
+    "seed": 17,
+    "pool": "C",
+    "hotel_id": 6,
+    "head_coach": "Coach R.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 18,
+    "name": "Colorado Predators",
+    "seed": 18,
+    "pool": "C",
+    "hotel_id": 1,
+    "head_coach": "Coach S.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 19,
+    "name": "North Dakota Elite",
+    "seed": 19,
+    "pool": "D",
+    "hotel_id": 2,
+    "head_coach": "Coach T.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 20,
+    "name": "Wyoming Predators",
+    "seed": 20,
+    "pool": "D",
+    "hotel_id": 3,
+    "head_coach": "Coach U.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 21,
+    "name": "Kansas Aces",
+    "seed": 21,
+    "pool": "D",
+    "hotel_id": 4,
+    "head_coach": "Coach V.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 22,
+    "name": "Minnesota Renegades",
+    "seed": 22,
+    "pool": "D",
+    "hotel_id": 5,
+    "head_coach": "Coach W.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 23,
+    "name": "Colorado Outlaws",
+    "seed": 23,
+    "pool": "D",
+    "hotel_id": 6,
+    "head_coach": "Coach X.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 24,
+    "name": "Missouri Grit",
+    "seed": 24,
+    "pool": "D",
+    "hotel_id": 1,
+    "head_coach": "Coach Y.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 25,
+    "name": "South Dakota Thunder",
+    "seed": 25,
+    "pool": "E",
+    "hotel_id": 2,
+    "head_coach": "Coach Z.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 26,
+    "name": "Iowa Fury",
+    "seed": 26,
+    "pool": "E",
+    "hotel_id": 3,
+    "head_coach": "Coach A.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 27,
+    "name": "Iowa Diamonds",
+    "seed": 27,
+    "pool": "E",
+    "hotel_id": 4,
+    "head_coach": "Coach B.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 28,
+    "name": "North Dakota Diamonds",
+    "seed": 28,
+    "pool": "E",
+    "hotel_id": 5,
+    "head_coach": "Coach C.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 29,
+    "name": "Texas Hawks",
+    "seed": 29,
+    "pool": "E",
+    "hotel_id": 6,
+    "head_coach": "Coach D.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 30,
+    "name": "Wyoming Storm",
+    "seed": 30,
+    "pool": "E",
+    "hotel_id": 1,
+    "head_coach": "Coach E.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 31,
+    "name": "Indiana Wolves",
+    "seed": 31,
+    "pool": "F",
+    "hotel_id": 2,
+    "head_coach": "Coach F.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 32,
+    "name": "Oklahoma Thunder",
+    "seed": 32,
+    "pool": "F",
+    "hotel_id": 3,
+    "head_coach": "Coach G.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 33,
+    "name": "Minnesota Crush",
+    "seed": 33,
+    "pool": "F",
+    "hotel_id": 4,
+    "head_coach": "Coach H.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 34,
+    "name": "Oklahoma Rebels",
+    "seed": 34,
+    "pool": "F",
+    "hotel_id": 5,
+    "head_coach": "Coach I.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 35,
+    "name": "North Dakota Knights",
+    "seed": 35,
+    "pool": "F",
+    "hotel_id": 6,
+    "head_coach": "Coach J.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 36,
+    "name": "Texas Riptide",
+    "seed": 36,
+    "pool": "F",
+    "hotel_id": 1,
+    "head_coach": "Coach K.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 37,
+    "name": "Texas Titans",
+    "seed": 37,
+    "pool": "G",
+    "hotel_id": 2,
+    "head_coach": "Coach L.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 38,
+    "name": "Indiana Crush",
+    "seed": 38,
+    "pool": "G",
+    "hotel_id": 3,
+    "head_coach": "Coach M.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 39,
+    "name": "Nebraska Mavericks",
+    "seed": 39,
+    "pool": "G",
+    "hotel_id": 4,
+    "head_coach": "Coach N.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 40,
+    "name": "Colorado Crush",
+    "seed": 40,
+    "pool": "G",
+    "hotel_id": 5,
+    "head_coach": "Coach O.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 41,
+    "name": "North Dakota Vipers",
+    "seed": 41,
+    "pool": "G",
+    "hotel_id": 6,
+    "head_coach": "Coach P.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 42,
+    "name": "North Dakota Thunder",
+    "seed": 42,
+    "pool": "G",
+    "hotel_id": 1,
+    "head_coach": "Coach Q.",
+    "status": "active",
+    "division": "12U"
+  },
+  {
+    "id": 43,
+    "name": "Minnesota Hawks",
+    "seed": 43,
+    "pool": "H",
+    "hotel_id": 2,
+    "head_coach": "Coach R.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 44,
+    "name": "Wisconsin Knights",
+    "seed": 44,
+    "pool": "H",
+    "hotel_id": 3,
+    "head_coach": "Coach S.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 45,
+    "name": "Kansas Diamonds",
+    "seed": 45,
+    "pool": "H",
+    "hotel_id": 4,
+    "head_coach": "Coach T.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 46,
+    "name": "South Dakota Titans",
+    "seed": 46,
+    "pool": "H",
+    "hotel_id": 5,
+    "head_coach": "Coach U.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 47,
+    "name": "Illinois Hawks",
+    "seed": 47,
+    "pool": "H",
+    "hotel_id": 6,
+    "head_coach": "Coach V.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 48,
+    "name": "Indiana Slammers",
+    "seed": 48,
+    "pool": "H",
+    "hotel_id": 1,
+    "head_coach": "Coach W.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 49,
+    "name": "Illinois Knights",
+    "seed": 49,
+    "pool": "I",
+    "hotel_id": 2,
+    "head_coach": "Coach X.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 50,
+    "name": "Iowa Phantoms",
+    "seed": 50,
+    "pool": "I",
+    "hotel_id": 3,
+    "head_coach": "Coach Y.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 51,
+    "name": "Illinois Bombers",
+    "seed": 51,
+    "pool": "I",
+    "hotel_id": 4,
+    "head_coach": "Coach Z.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 52,
+    "name": "Oklahoma Cyclones",
+    "seed": 52,
+    "pool": "I",
+    "hotel_id": 5,
+    "head_coach": "Coach A.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 53,
+    "name": "Missouri Bombers",
+    "seed": 53,
+    "pool": "I",
+    "hotel_id": 6,
+    "head_coach": "Coach B.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 54,
+    "name": "Wisconsin Fury",
+    "seed": 54,
+    "pool": "I",
+    "hotel_id": 1,
+    "head_coach": "Coach C.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 55,
+    "name": "Colorado Slammers",
+    "seed": 55,
+    "pool": "J",
+    "hotel_id": 2,
+    "head_coach": "Coach D.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 56,
+    "name": "Illinois Aces",
+    "seed": 56,
+    "pool": "J",
+    "hotel_id": 3,
+    "head_coach": "Coach E.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 57,
+    "name": "Oklahoma Vipers",
+    "seed": 57,
+    "pool": "J",
+    "hotel_id": 4,
+    "head_coach": "Coach F.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 58,
+    "name": "Illinois Renegades",
+    "seed": 58,
+    "pool": "J",
+    "hotel_id": 5,
+    "head_coach": "Coach G.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 59,
+    "name": "North Dakota Grit",
+    "seed": 59,
+    "pool": "J",
+    "hotel_id": 6,
+    "head_coach": "Coach H.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 60,
+    "name": "Missouri Rage",
+    "seed": 60,
+    "pool": "J",
+    "hotel_id": 1,
+    "head_coach": "Coach I.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 61,
+    "name": "Nebraska Predators",
+    "seed": 61,
+    "pool": "K",
+    "hotel_id": 2,
+    "head_coach": "Coach J.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 62,
+    "name": "South Dakota Fury",
+    "seed": 62,
+    "pool": "K",
+    "hotel_id": 3,
+    "head_coach": "Coach K.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 63,
+    "name": "Missouri Slammers",
+    "seed": 63,
+    "pool": "K",
+    "hotel_id": 4,
+    "head_coach": "Coach L.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 64,
+    "name": "Indiana Renegades",
+    "seed": 64,
+    "pool": "K",
+    "hotel_id": 5,
+    "head_coach": "Coach M.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 65,
+    "name": "Missouri Knights",
+    "seed": 65,
+    "pool": "K",
+    "hotel_id": 6,
+    "head_coach": "Coach N.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 66,
+    "name": "Illinois Wolves",
+    "seed": 66,
+    "pool": "K",
+    "hotel_id": 1,
+    "head_coach": "Coach O.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 67,
+    "name": "Kansas Hawks",
+    "seed": 67,
+    "pool": "L",
+    "hotel_id": 2,
+    "head_coach": "Coach P.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 68,
+    "name": "Kansas Vipers",
+    "seed": 68,
+    "pool": "L",
+    "hotel_id": 3,
+    "head_coach": "Coach Q.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 69,
+    "name": "Oklahoma Hawks",
+    "seed": 69,
+    "pool": "L",
+    "hotel_id": 4,
+    "head_coach": "Coach R.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 70,
+    "name": "Indiana Reapers",
+    "seed": 70,
+    "pool": "L",
+    "hotel_id": 5,
+    "head_coach": "Coach S.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 71,
+    "name": "Minnesota Riptide",
+    "seed": 71,
+    "pool": "L",
+    "hotel_id": 6,
+    "head_coach": "Coach T.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 72,
+    "name": "Texas Fury",
+    "seed": 72,
+    "pool": "L",
+    "hotel_id": 1,
+    "head_coach": "Coach U.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 73,
+    "name": "South Dakota Vipers",
+    "seed": 73,
+    "pool": "M",
+    "hotel_id": 2,
+    "head_coach": "Coach V.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 74,
+    "name": "Kansas Heat",
+    "seed": 74,
+    "pool": "M",
+    "hotel_id": 3,
+    "head_coach": "Coach W.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 75,
+    "name": "Wisconsin Crush",
+    "seed": 75,
+    "pool": "M",
+    "hotel_id": 4,
+    "head_coach": "Coach X.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 76,
+    "name": "Kansas Knights",
+    "seed": 76,
+    "pool": "M",
+    "hotel_id": 5,
+    "head_coach": "Coach Y.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 77,
+    "name": "Kansas Predators",
+    "seed": 77,
+    "pool": "M",
+    "hotel_id": 6,
+    "head_coach": "Coach Z.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 78,
+    "name": "Illinois Sting",
+    "seed": 78,
+    "pool": "M",
+    "hotel_id": 1,
+    "head_coach": "Coach A.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 79,
+    "name": "Texas Crush",
+    "seed": 79,
+    "pool": "N",
+    "hotel_id": 2,
+    "head_coach": "Coach B.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 80,
+    "name": "Minnesota Fury",
+    "seed": 80,
+    "pool": "N",
+    "hotel_id": 3,
+    "head_coach": "Coach C.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 81,
+    "name": "Texas Wolves",
+    "seed": 81,
+    "pool": "N",
+    "hotel_id": 4,
+    "head_coach": "Coach D.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 82,
+    "name": "Oklahoma Rampage",
+    "seed": 82,
+    "pool": "N",
+    "hotel_id": 5,
+    "head_coach": "Coach E.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 83,
+    "name": "Illinois Riptide",
+    "seed": 83,
+    "pool": "N",
+    "hotel_id": 6,
+    "head_coach": "Coach F.",
+    "status": "active",
+    "division": "14U"
+  },
+  {
+    "id": 84,
+    "name": "Oklahoma Grit",
+    "seed": 84,
+    "pool": "N",
+    "hotel_id": 1,
+    "head_coach": "Coach G.",
+    "status": "active",
+    "division": "14U"
+  }
+]

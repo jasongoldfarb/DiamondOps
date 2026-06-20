@@ -1,0 +1,56 @@
+{
+  "incident_id": "FLD-2026-0717-01",
+  "reported_at": "2026-07-17T13:00:00",
+  "closed_fields": [
+    4,
+    6,
+    9
+  ],
+  "closed_field_names": [
+    "Championship Complex - Field 4",
+    "Championship Complex - Field 6",
+    "West Complex - Field 3"
+  ],
+  "cause": "Overnight + morning rainfall pooled on low-lying grass infields/outfields; deemed unsafe for play",
+  "games_reassigned": [
+    124,
+    126,
+    140,
+    146,
+    154
+  ],
+  "games_postponed": [
+    44,
+    46,
+    49,
+    54,
+    56,
+    59,
+    64,
+    66,
+    69,
+    74,
+    76,
+    79,
+    84,
+    86,
+    89,
+    94,
+    96,
+    99,
+    104,
+    106,
+    109,
+    114,
+    116,
+    119,
+    130,
+    132,
+    135,
+    142,
+    148
+  ],
+  "games_reassigned_count": 5,
+  "games_postponed_count": 29,
+  "notes": "7 of 10 fields remain open. Director's office is prioritizing pool-play games still needed to seed the bracket. Postponed games will be re-slotted into Saturday morning overflow windows if fields reopen, otherwise resolved via tournament tiebreak/forfeit-avoidance policy."
+}

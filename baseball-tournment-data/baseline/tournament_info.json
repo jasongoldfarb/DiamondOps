@@ -1,0 +1,19 @@
+{
+  "name": "Midwest Summer Classic (Legacy Fixture)",
+  "location": "Omaha, NE",
+  "dates": [
+    "2026-07-17",
+    "2026-07-18",
+    "2026-07-19"
+  ],
+  "divisions": [
+    "12U",
+    "14U"
+  ],
+  "total_teams": 84,
+  "total_pools": 14,
+  "total_fields": 10,
+  "total_hotels": 6,
+  "total_games": 157,
+  "format": "Pool play (3 games/team) seeds a 32-team single-elimination bracket"
+}

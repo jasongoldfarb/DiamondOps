@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "name": "Embassy Suites Omaha",
+    "address": "555 S 10th St, Omaha, NE",
+    "block_code": "SLB-EMB",
+    "rooms_blocked": 60
+  },
+  {
+    "id": 2,
+    "name": "Hilton Omaha Downtown",
+    "address": "1001 Cass St, Omaha, NE",
+    "block_code": "SLB-HIL",
+    "rooms_blocked": 50
+  },
+  {
+    "id": 3,
+    "name": "Holiday Inn Express Omaha West",
+    "address": "2929 S 140th St, Omaha, NE",
+    "block_code": "SLB-HIE",
+    "rooms_blocked": 45
+  },
+  {
+    "id": 4,
+    "name": "Courtyard by Marriott Omaha Downtown",
+    "address": "300 S 19th St, Omaha, NE",
+    "block_code": "SLB-CYM",
+    "rooms_blocked": 40
+  },
+  {
+    "id": 5,
+    "name": "Hampton Inn Omaha West",
+    "address": "3434 S 138th St, Omaha, NE",
+    "block_code": "SLB-HMP",
+    "rooms_blocked": 40
+  },
+  {
+    "id": 6,
+    "name": "La Quinta Inn Omaha Airport",
+    "address": "2424 Abbott Dr, Omaha, NE",
+    "block_code": "SLB-LQA",
+    "rooms_blocked": 35
+  }
+]

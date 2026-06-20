@@ -1,0 +1,88 @@
+[
+  {
+    "id": 1,
+    "name": "Championship Complex - Field 1",
+    "complex": "Championship Complex",
+    "address": "123 Baseball Dr, Omaha, NE",
+    "surface": "turf infield",
+    "status": "open"
+  },
+  {
+    "id": 2,
+    "name": "Championship Complex - Field 2",
+    "complex": "Championship Complex",
+    "address": "123 Baseball Dr, Omaha, NE",
+    "surface": "turf infield",
+    "status": "open"
+  },
+  {
+    "id": 3,
+    "name": "Championship Complex - Field 3",
+    "complex": "Championship Complex",
+    "address": "123 Baseball Dr, Omaha, NE",
+    "surface": "grass infield",
+    "status": "open"
+  },
+  {
+    "id": 4,
+    "name": "Championship Complex - Field 4",
+    "complex": "Championship Complex",
+    "address": "123 Baseball Dr, Omaha, NE",
+    "surface": "grass infield",
+    "status": "closed - flooding",
+    "status_note": "Standing water on infield/outfield, deemed unsafe by grounds crew. Closed until further notice.",
+    "closed_at": "2026-07-17T13:00:00"
+  },
+  {
+    "id": 5,
+    "name": "Championship Complex - Field 5",
+    "complex": "Championship Complex",
+    "address": "123 Baseball Dr, Omaha, NE",
+    "surface": "grass infield",
+    "status": "open"
+  },
+  {
+    "id": 6,
+    "name": "Championship Complex - Field 6",
+    "complex": "Championship Complex",
+    "address": "123 Baseball Dr, Omaha, NE",
+    "surface": "grass infield",
+    "status": "closed - flooding",
+    "status_note": "Standing water on infield/outfield, deemed unsafe by grounds crew. Closed until further notice.",
+    "closed_at": "2026-07-17T13:00:00"
+  },
+  {
+    "id": 7,
+    "name": "West Complex - Field 1",
+    "complex": "West Complex",
+    "address": "456 Diamond Rd, Omaha, NE",
+    "surface": "grass infield",
+    "status": "open"
+  },
+  {
+    "id": 8,
+    "name": "West Complex - Field 2",
+    "complex": "West Complex",
+    "address": "456 Diamond Rd, Omaha, NE",
+    "surface": "grass infield",
+    "status": "open"
+  },
+  {
+    "id": 9,
+    "name": "West Complex - Field 3",
+    "complex": "West Complex",
+    "address": "456 Diamond Rd, Omaha, NE",
+    "surface": "grass infield",
+    "status": "closed - flooding",
+    "status_note": "Standing water on infield/outfield, deemed unsafe by grounds crew. Closed until further notice.",
+    "closed_at": "2026-07-17T13:00:00"
+  },
+  {
+    "id": 10,
+    "name": "West Complex - Field 4",
+    "complex": "West Complex",
+    "address": "456 Diamond Rd, Omaha, NE",
+    "surface": "grass infield",
+    "status": "open"
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "advisory_id": "WX-2026-0717-01",
+  "issued_at": "2026-07-17T05:45:00",
+  "issued_by": "Tournament Director / Douglas County Emergency Mgmt feed",
+  "headline": "Severe thunderstorm cell tracking through Omaha metro 6:00-10:30am",
+  "details": "A line of strong thunderstorms with embedded lightning is forecast to move through the Omaha metro between approximately 6:00am and 10:30am on Friday 7/17, with 0.75-1.5 inches of rain possible. Lightning detection (within 8 miles) will trigger an automatic 30-minute hold-and-restart per tournament safety policy at both complexes. Grounds crews will assess field playability starting at 9:30am; standing water on Fields 3-6 at Championship Complex (grass infields) is the primary concern. Turf fields (1-2) are expected to drain fastest.",
+  "decision": "All Day 1 games originally scheduled before 11:00am are delayed 2h 30m. All later Day 1 games shifted 30 min to absorb the cascade. No games cancelled at this time.",
+  "next_update": "2026-07-17T09:30:00",
+  "affected_complexes": [
+    "Championship Complex",
+    "West Complex"
+  ],
+  "games_delayed_early_window": 30,
+  "games_nudged_later_window": 80
+}

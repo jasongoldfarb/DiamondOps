@@ -1,0 +1,186 @@
+{
+  "report_id": "WD-2026-0717-01",
+  "generated_at": "2026-07-17T19:00:00",
+  "total_teams_withdrawn": 10,
+  "withdrawn_team_ids": [
+    7,
+    8,
+    10,
+    13,
+    20,
+    42,
+    47,
+    51,
+    69,
+    75
+  ],
+  "dropout_log": [
+    {
+      "team_id": 7,
+      "team_name": "Oklahoma Crush",
+      "pool": "B",
+      "division": "12U",
+      "hotel_id": 2,
+      "reason": "Multiple player injuries",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 8,
+      "team_name": "Texas Sting",
+      "pool": "B",
+      "division": "12U",
+      "hotel_id": 3,
+      "reason": "Team illness outbreak",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 10,
+      "team_name": "Iowa Titans",
+      "pool": "B",
+      "division": "12U",
+      "hotel_id": 5,
+      "reason": "Withdrew - chose to beat incoming weather home",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 13,
+      "team_name": "Oklahoma Titans",
+      "pool": "C",
+      "division": "12U",
+      "hotel_id": 2,
+      "reason": "Equipment van breakdown, unable to arrive",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 20,
+      "team_name": "Wyoming Predators",
+      "pool": "D",
+      "division": "12U",
+      "hotel_id": 3,
+      "reason": "Roster fell below minimum players",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 42,
+      "team_name": "North Dakota Thunder",
+      "pool": "G",
+      "division": "12U",
+      "hotel_id": 1,
+      "reason": "Withdrew - division eligibility issue found in roster check",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 47,
+      "team_name": "Illinois Hawks",
+      "pool": "H",
+      "division": "14U",
+      "hotel_id": 6,
+      "reason": "Withdrew - bracket seeding dispute, team self-removed",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 51,
+      "team_name": "Illinois Bombers",
+      "pool": "I",
+      "division": "14U",
+      "hotel_id": 4,
+      "reason": "Travel/flight cancellations",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 69,
+      "team_name": "Oklahoma Hawks",
+      "pool": "L",
+      "division": "14U",
+      "hotel_id": 4,
+      "reason": "Coach family emergency",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    },
+    {
+      "team_id": 75,
+      "team_name": "Wisconsin Crush",
+      "pool": "M",
+      "division": "14U",
+      "hotel_id": 4,
+      "reason": "Financial/budget withdrawal",
+      "withdrawn_at": "2026-07-17T19:00:00"
+    }
+  ],
+  "games_converted_to_forfeit": [
+    5,
+    6,
+    14,
+    16,
+    18,
+    24,
+    30,
+    38,
+    39,
+    41,
+    51,
+    55,
+    59,
+    65,
+    70,
+    74,
+    77,
+    78,
+    83,
+    95,
+    96,
+    107,
+    108,
+    109,
+    122,
+    126
+  ],
+  "games_converted_to_forfeit_count": 26,
+  "games_cancelled_both_teams_out": [
+    8,
+    62
+  ],
+  "games_cancelled_both_teams_out_count": 2,
+  "pools_needing_director_review": {
+    "B": {
+      "active": 3,
+      "withdrawn": 3
+    },
+    "C": {
+      "active": 5,
+      "withdrawn": 1
+    },
+    "D": {
+      "active": 5,
+      "withdrawn": 1
+    },
+    "G": {
+      "active": 5,
+      "withdrawn": 1
+    },
+    "H": {
+      "active": 5,
+      "withdrawn": 1
+    },
+    "I": {
+      "active": 5,
+      "withdrawn": 1
+    },
+    "L": {
+      "active": 5,
+      "withdrawn": 1
+    },
+    "M": {
+      "active": 5,
+      "withdrawn": 1
+    }
+  },
+  "hotel_rooms_released_by_hotel_id": {
+    "2": 2,
+    "3": 2,
+    "5": 1,
+    "1": 1,
+    "6": 1,
+    "4": 3
+  },
+  "notes": "Pools with 1 withdrawal still reach quorum for standings; pools with 2+ withdrawals are flagged below for the tournament director to decide whether to backfill with a waitlisted team, redo pool-play seeding math, or shrink the bracket qualification cutoff."
+}
