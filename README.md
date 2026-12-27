@@ -83,7 +83,7 @@ The legacy `baseball-tournment-data/` folder is intentionally kept untouched as 
 | 01 | [Foundation: Models, Travel Matrix, Validator & 15U Scenarios](docs/issues/01-foundation-models-travel-matrix-and-datasets.md) | Implemented (Milestone 1) |
 | 02 | [Seeding Engine, Pool Generator, Capacity Planner & Stress Test](docs/issues/02-seeding-pools-capacity-and-stress-test.md) | Implemented (Milestone 1) |
 | 03 | [Two-Stage OR-Tools CP-SAT Schedule Optimizer](docs/issues/03-ortools-schedule-optimizer.md) | Implemented |
-| 04 | [Disruption Re-Solver & Common-Sense Mitigation Presets](docs/issues/04-disruption-resolver-and-mitigation-presets.md) | Planned |
+| 04 | [Disruption Re-Solver & Common-Sense Mitigation Presets](docs/issues/04-disruption-resolver-and-mitigation-presets.md) | Implemented |
 | 05 | [Linked Entities, Umpire Triads, Unified CLI & Benchmarks](docs/issues/05-linked-entities-umpires-and-cli.md) | Planned |
 
 ---
