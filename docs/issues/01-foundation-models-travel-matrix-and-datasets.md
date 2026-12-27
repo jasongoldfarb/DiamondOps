@@ -5,7 +5,7 @@
 
 ## Summary
 
-Establish the complete v4 domain model, fix unit/offline issues in travel calculations, add a strict tournament loader and validator, and ship 4 deterministic **15U** benchmark scenarios under `data/scenarios/` while keeping `baseball-tournment-data/` untouched as a messy-input regression fixture.
+Establish the complete domain model, fix unit/offline issues in travel calculations, add a strict tournament loader and validator, and ship 4 deterministic **15U** benchmark scenarios under `data/scenarios/` while keeping `baseball-tournment-data/` untouched as a messy-input regression fixture.
 
 ## Why
 
@@ -25,7 +25,7 @@ The initial proof of concept dropped scenario flags (e.g., `status: "withdrawn"`
   - Add optional local JSON cache (`cache_path`) to `geocode_address()` so cached lookups never hit the network.
 - **`diamondops/loader.py`**:
   - `load_tournament(data_dir: str) -> TournamentData`
-  - Handles both v4 `data/scenarios/*` and legacy `baseball-tournment-data/*` layouts (including field `status != "open"`, partial forfeit result dicts, and division inference/preservation).
+  - Handles both `data/scenarios/*` and legacy `baseball-tournment-data/*` layouts (including field `status != "open"`, partial forfeit result dicts, and division inference/preservation).
 - **`diamondops/validator.py`**:
   - `validate_tournament(data: TournamentData) -> List[ValidationIssue]`
   - Emits typed errors/warnings: `UNKNOWN_REFERENCE`, `TEAM_DOUBLE_BOOKED`, `FIELD_DOUBLE_BOOKED`, `COACH_DOUBLE_BOOKED`, `CLOSED_FIELD_SCHEDULED`, `WITHDRAWN_TEAM_SCHEDULED`, `DIVISION_MISMATCH`, `CURFEW_VIOLATION`, `STACKED_POOL_IMBALANCE`, `MISSING_COORDINATES`, `POOL_COLLISION`.

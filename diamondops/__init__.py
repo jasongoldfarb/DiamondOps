@@ -14,6 +14,19 @@ from diamondops.models import (
     ValidationIssue,
 )
 from diamondops.planner import bracket_games, calculate_byes, stress_test, suggest_game_duration, total_games
+from diamondops.report import (
+    build_impact_report,
+    evaluate_schedule_metrics,
+    print_assignments,
+    print_impact_report,
+)
+from diamondops.scheduler import (
+    OptimizationWeights,
+    ScheduleOptimizationResult,
+    assign_fields,
+    optimize_stage1,
+    optimize_stage2_bracket,
+)
 from diamondops.seeding import (
     BracketMatchup,
     BracketSeedingResult,
@@ -49,18 +62,27 @@ __all__ = [
     "ValidationIssue",
     "BracketMatchup",
     "BracketSeedingResult",
+    "OptimizationWeights",
     "PoolAuditResult",
+    "ScheduleOptimizationResult",
     "StandingsReport",
     "TeamStanding",
+    "assign_fields",
     "audit_pools",
     "bracket_games",
+    "build_impact_report",
     "build_travel_matrix",
     "calculate_byes",
     "compute_standings",
     "estimate_drive_minutes",
+    "evaluate_schedule_metrics",
     "generate_snake_pools",
     "load_tournament",
     "load_travel_matrix",
+    "optimize_stage1",
+    "optimize_stage2_bracket",
+    "print_assignments",
+    "print_impact_report",
     "save_travel_matrix",
     "seed_bracket",
     "stress_test",

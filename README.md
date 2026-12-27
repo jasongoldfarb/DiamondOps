@@ -1,4 +1,4 @@
-# DiamondOps v4
+# DiamondOps
 
 > Earn your seed. Earn your schedule. Minimize the chaos.
 
@@ -17,7 +17,7 @@ After years around competitive **15U** travel baseball weekends, the pattern is 
 
 ---
 
-## Core Architecture (v4)
+## Core Architecture
 
 DiamondOps is designed as a clean Python 3.9+ library with JSON-serializable models and CLI/API boundaries so a web dashboard can sit on top later.
 
@@ -82,7 +82,7 @@ The legacy `baseball-tournment-data/` folder is intentionally kept untouched as 
 | :---: | :--- | :--- |
 | 01 | [Foundation: Models, Travel Matrix, Validator & 15U Scenarios](docs/issues/01-foundation-models-travel-matrix-and-datasets.md) | Implemented (Milestone 1) |
 | 02 | [Seeding Engine, Pool Generator, Capacity Planner & Stress Test](docs/issues/02-seeding-pools-capacity-and-stress-test.md) | Implemented (Milestone 1) |
-| 03 | [Two-Stage OR-Tools CP-SAT Schedule Optimizer](docs/issues/03-ortools-schedule-optimizer.md) | Planned |
+| 03 | [Two-Stage OR-Tools CP-SAT Schedule Optimizer](docs/issues/03-ortools-schedule-optimizer.md) | Implemented |
 | 04 | [Disruption Re-Solver & Common-Sense Mitigation Presets](docs/issues/04-disruption-resolver-and-mitigation-presets.md) | Planned |
 | 05 | [Linked Entities, Umpire Triads, Unified CLI & Benchmarks](docs/issues/05-linked-entities-umpires-and-cli.md) | Planned |
 
