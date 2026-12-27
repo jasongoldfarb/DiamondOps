@@ -1,6 +1,6 @@
 # Issue 04: Targeted Disruption Re-Solver & Common-Sense Mitigation Presets
 
-**Status:** Planned  
+**Status:** Implemented  
 **Labels:** `disruption`, `re-solve`, `operations`, `ortools`
 
 ## Summary
@@ -47,11 +47,11 @@ Taking a field offline today only flips `field.active = False` without touching 
 
 ## Acceptance Criteria
 
-- [ ] `bad_storms` re-solves cleanly under all 3 presets in `< 5s` with **0 validator errors** (zero closed-field bookings, zero curfew violations, zero double-bookings).
-- [ ] Frozen/completed games are never silently moved (unless on a flooded field, flagged explicitly).
-- [ ] `minimal_churn` moves strictly fewer unaffected games than `protect_top_seeds` when trade-offs exist.
-- [ ] `team_dropouts` resolves Pool B cleanly with consistent forfeit/void handling matching `SeedingPolicy`.
-- [ ] Side-by-side preset comparison prints actionable diffs and plain-English trade-offs.
+- [x] `bad_storms` re-solves cleanly under all 3 presets in `< 5s` with **0 validator errors** (zero closed-field bookings, zero curfew violations, zero double-bookings).
+- [x] Frozen/completed games are never silently moved (unless on a flooded field, flagged explicitly).
+- [x] `minimal_churn` moves strictly fewer unaffected games than `protect_top_seeds` when trade-offs exist.
+- [x] `team_dropouts` resolves Pool B cleanly with consistent forfeit/void handling matching `SeedingPolicy`.
+- [x] Side-by-side preset comparison prints actionable diffs and plain-English trade-offs.
 
 ## Verification Commands
 
