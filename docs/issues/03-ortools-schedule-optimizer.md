@@ -1,6 +1,6 @@
 # Issue 03: Two-Stage OR-Tools CP-SAT Schedule Optimizer & Impact Reports
 
-**Status:** Planned  
+**Status:** Implemented  
 **Labels:** `optimizer`, `ortools`, `cp-sat`, `reporting`
 
 ## Summary
@@ -61,11 +61,11 @@ Current `assign_fields()` zips sorted teams to alphabetically sorted fields 1-to
 
 ## Acceptance Criteria
 
-- [ ] `ortools` version verified and pinned in `requirements.txt` for local `arm64`.
-- [ ] `optimize_stage1()` solves `data/scenarios/best_case` in `< 5s` with **0 validator errors**.
-- [ ] Optimized `best_case` schedule outperforms naive baseline on top-seed prime-time %, travel minutes, and complex stickiness.
-- [ ] `optimize_stage2_bracket()` resolves `confusing_play` seeded bracket teams with real hotel proximity gains in `< 2s`.
-- [ ] Impact report cleanly summarizes Time, Travel, Surface/Stickiness deltas and soft-constraint warnings.
+- [x] `ortools` version verified and pinned in `requirements.txt` for local `arm64`.
+- [x] `optimize_stage1()` solves `data/scenarios/best_case` in `< 5s` with **0 validator errors**.
+- [x] Optimized `best_case` schedule outperforms naive baseline on top-seed prime-time %, travel minutes, and complex stickiness.
+- [x] `optimize_stage2_bracket()` resolves `confusing_play` seeded bracket teams with real hotel proximity gains in `< 2s`.
+- [x] Impact report cleanly summarizes Time, Travel, Surface/Stickiness deltas and soft-constraint warnings.
 
 ## Verification Commands
 
