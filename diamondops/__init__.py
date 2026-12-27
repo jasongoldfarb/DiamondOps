@@ -40,6 +40,7 @@ from diamondops.seeding import (
 )
 from diamondops.travel import (
     build_travel_matrix,
+    ensure_travel_matrix,
     estimate_drive_minutes,
     load_travel_matrix,
     save_travel_matrix,
@@ -72,6 +73,7 @@ __all__ = [
     "bracket_games",
     "build_impact_report",
     "build_travel_matrix",
+    "ensure_travel_matrix",
     "calculate_byes",
     "compute_standings",
     "estimate_drive_minutes",

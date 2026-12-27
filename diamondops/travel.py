@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Tuple
 
 from haversine import Unit, haversine
 
-from diamondops.models import Field, Hotel, TravelEntry, TravelMatrix
+from diamondops.models import Field, Hotel, TournamentData, TravelEntry, TravelMatrix
 
 
 def travel_miles(hotel: Hotel, field: Field) -> float:
@@ -71,6 +71,18 @@ def build_travel_matrix(
                     )
                 )
     return matrix
+
+
+def ensure_travel_matrix(data: TournamentData) -> Optional[TravelMatrix]:
+    """Return `data.travel_matrix` or build it offline when all coordinates exist."""
+    if data.travel_matrix is not None:
+        return data.travel_matrix
+    if data.hotels and data.fields:
+        if all(h.lat is not None and h.lng is not None for h in data.hotels) and all(
+            f.lat is not None and f.lng is not None for f in data.fields
+        ):
+            return build_travel_matrix(data.hotels, data.fields)
+    return None
 
 
 def save_travel_matrix(matrix: TravelMatrix, path: str) -> None:

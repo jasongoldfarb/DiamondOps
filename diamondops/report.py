@@ -5,8 +5,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from diamondops.models import Field, Team, TournamentData, TravelMatrix
-from diamondops.travel import build_travel_matrix
+from diamondops.models import Field, Team, TournamentData
+from diamondops.travel import ensure_travel_matrix
 from diamondops.validator import validate_tournament
 
 
@@ -16,17 +16,6 @@ def print_assignments(assignments: List[Dict[str, Any]]) -> None:
     print("=" * 40)
     for row in assignments:
         print(f"Seed #{row['seed']} -> {row['team']} -> {row['field']}")
-
-
-def _get_matrix(data: TournamentData) -> Optional[TravelMatrix]:
-    if data.travel_matrix is not None:
-        return data.travel_matrix
-    if data.hotels and data.fields:
-        if all(h.lat is not None and h.lng is not None for h in data.hotels) and all(
-            f.lat is not None and f.lng is not None for f in data.fields
-        ):
-            return build_travel_matrix(data.hotels, data.fields)
-    return None
 
 
 def _percentile(values: List[float], pct: float) -> float:
@@ -49,7 +38,7 @@ def evaluate_schedule_metrics(
     """Compute quantitative Time, Travel, Surface, Stickiness, and Validation metrics."""
     field_by_id: Dict[int, Field] = {f.id: f for f in data.fields}
     team_by_id: Dict[int, Team] = {t.id: t for t in data.teams}
-    matrix = _get_matrix(data)
+    matrix = ensure_travel_matrix(data)
 
     top_cutoff = max(1, math.ceil(len(data.teams) * top_seed_fraction))
     top_ids = {t.id for t in data.teams if t.seed <= top_cutoff}

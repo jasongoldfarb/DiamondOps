@@ -6,46 +6,59 @@ import unittest
 from datetime import datetime, timedelta
 
 from diamondops.loader import load_tournament
-from diamondops.models import SeedingPolicy
+from diamondops.models import Field, Game, Hotel, SeedingPolicy, Team, TournamentConfig, TournamentData
 from diamondops.report import build_impact_report
-from diamondops.scheduler import optimize_stage1, optimize_stage2_bracket
-from diamondops.seeding import compute_standings, seed_bracket
+from diamondops.scheduler import (
+    OptimizationWeights,
+    _candidate_starts_for_game,
+    _resolve_dates,
+    assign_fields,
+    optimize_stage1,
+    optimize_stage2_bracket,
+)
+from diamondops.seeding import BracketMatchup, BracketSeedingResult, compute_standings, seed_bracket
 from diamondops.validator import validate_tournament
 
 
 class TestScheduler(unittest.TestCase):
-    def test_stage1_best_case_valid_fast_and_improves_logistics(self) -> None:
-        baseline = load_tournament("data/scenarios/best_case")
-        result = optimize_stage1(baseline, time_limit_s=5.0)
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.baseline = load_tournament("data/scenarios/best_case")
+        cls.stage1_result = optimize_stage1(cls.baseline, time_limit_s=5.0)
+        cls.stage1_optimized = copy.deepcopy(cls.baseline)
+        cls.stage1_optimized.schedule = cls.stage1_result.schedule
+        cls.stage1_report = build_impact_report(
+            cls.baseline,
+            cls.stage1_optimized,
+            solve_seconds=cls.stage1_result.solve_seconds,
+        )
 
+    def test_stage1_best_case_valid_fast_and_improves_logistics(self) -> None:
+        result = self.stage1_result
         self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"), f"Unexpected status: {result.status} ({result.diagnostics})")
         self.assertLess(result.solve_seconds, 5.0)
 
-        optimized = copy.deepcopy(baseline)
-        optimized.schedule = result.schedule
-
-        issues = validate_tournament(optimized)
+        issues = validate_tournament(self.stage1_optimized)
         errors = [i for i in issues if i.severity == "error"]
         self.assertEqual(errors, [], f"Expected 0 errors from Stage 1 schedule, got: {errors}")
 
-        report = build_impact_report(baseline, optimized, solve_seconds=result.solve_seconds)
         # Must be strictly JSON-serializable without NaN/Infinity
-        serialized = json.dumps(report, allow_nan=False)
-        self.assertTrue(serialized)
+        self.assertTrue(json.dumps(self.stage1_report, allow_nan=False))
 
-        base_m = report["baseline"]
-        opt_m = report["optimized"]
+        base_m = self.stage1_report["baseline"]
+        opt_m = self.stage1_report["optimized"]
         self.assertGreaterEqual(opt_m["top_seed_prime_time_pct"], base_m["top_seed_prime_time_pct"])
         self.assertLessEqual(opt_m["top_seed_early_or_late_games"], base_m["top_seed_early_or_late_games"])
-        self.assertLessEqual(opt_m["top_seed_avg_travel_min"], base_m["top_seed_avg_travel_min"])
+        self.assertLess(opt_m["top_seed_avg_travel_min"], base_m["top_seed_avg_travel_min"])
         self.assertGreaterEqual(opt_m["top_seed_turf_pct"], base_m["top_seed_turf_pct"])
+        self.assertLessEqual(opt_m["top_seed_complex_switches"], base_m["top_seed_complex_switches"])
+        self.assertGreaterEqual(opt_m["same_complex_doubleheader_rate"], base_m["same_complex_doubleheader_rate"])
 
     def test_unlit_field_curfew_and_coach_no_overlap(self) -> None:
-        baseline = load_tournament("data/scenarios/best_case")
-        result = optimize_stage1(baseline, time_limit_s=5.0)
+        result = self.stage1_result
         self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
 
-        field_by_id = {f.id: f for f in baseline.fields}
+        field_by_id = {f.id: f for f in self.baseline.fields}
         for g in result.schedule:
             if g.field_id == 6 and g.start_time:
                 f6 = field_by_id[6]
@@ -53,7 +66,7 @@ class TestScheduler(unittest.TestCase):
                 end_dt = datetime.fromisoformat(g.start_time) + timedelta(minutes=g.duration_minutes)
                 self.assertLessEqual(end_dt.hour * 60 + end_dt.minute, f6.curfew_hour * 60)
 
-        team_by_id = {t.id: t for t in baseline.teams}
+        team_by_id = {t.id: t for t in self.baseline.teams}
         coach_windows = []
         for g in result.schedule:
             if not g.start_time:
@@ -69,7 +82,7 @@ class TestScheduler(unittest.TestCase):
             _, _, start2, _ = coach_windows[i + 1]
             self.assertLessEqual(end1, start2, f"Coach Miller overlap: {coach_windows[i]} vs {coach_windows[i + 1]}")
 
-    def test_stage2_bracket_on_confusing_play(self) -> None:
+    def test_stage2_bracket_on_confusing_play_and_determinism(self) -> None:
         data = load_tournament("data/scenarios/confusing_play")
         orig_pool = {g.id: (g.field_id, g.start_time) for g in data.schedule if g.round == "pool_play"}
 
@@ -77,8 +90,14 @@ class TestScheduler(unittest.TestCase):
         bracket = seed_bracket(standings, data.schedule, bracket_size=8)
 
         result = optimize_stage2_bracket(data, bracket, time_limit_s=5.0)
+        result_repeat = optimize_stage2_bracket(data, bracket, time_limit_s=5.0)
         self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"), f"Unexpected status: {result.status} ({result.diagnostics})")
         self.assertLess(result.solve_seconds, 2.0)
+
+        # Determinism check
+        sig1 = [(g.id, g.field_id, g.start_time) for g in result.schedule]
+        sig2 = [(g.id, g.field_id, g.start_time) for g in result_repeat.schedule]
+        self.assertEqual(sig1, sig2)
 
         # Pool play untouched
         for g in result.schedule:
@@ -113,10 +132,153 @@ class TestScheduler(unittest.TestCase):
 
         opt_data = copy.deepcopy(data)
         opt_data.schedule = result.schedule
-        bracket_errors = [
-            i for i in validate_tournament(opt_data) if i.severity == "error"
-        ]
+        bracket_errors = [i for i in validate_tournament(opt_data) if i.severity == "error"]
         self.assertEqual(bracket_errors, [], f"Expected 0 bracket errors, got: {bracket_errors}")
+
+    def test_stage2_bracket_with_byes(self) -> None:
+        data = load_tournament("data/scenarios/confusing_play")
+        standings = compute_standings(data.teams, data.schedule, policy=SeedingPolicy())
+        full_bracket = seed_bracket(standings, data.schedule, bracket_size=8)
+        top6 = full_bracket.seeded_teams[:6]
+        bye_matchups = [
+            BracketMatchup(1, "quarterfinal", 1, None, top6[0].team_id, top6[0].team_name, None, None, is_bye=True),
+            BracketMatchup(2, "quarterfinal", 4, 5, top6[3].team_id, top6[3].team_name, top6[4].team_id, top6[4].team_name, is_bye=False),
+            BracketMatchup(3, "quarterfinal", 2, None, top6[1].team_id, top6[1].team_name, None, None, is_bye=True),
+            BracketMatchup(4, "quarterfinal", 3, 6, top6[2].team_id, top6[2].team_name, top6[5].team_id, top6[5].team_name, is_bye=False),
+        ]
+        bye_bracket = BracketSeedingResult(
+            bracket_size=8,
+            byes=2,
+            seeded_teams=top6,
+            round_one_matchups=bye_matchups,
+        )
+        result = optimize_stage2_bracket(data, bye_bracket, time_limit_s=5.0)
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+        bye_games = [g for g in result.schedule if g.status == "bye"]
+        self.assertEqual(len(bye_games), 2)
+        for bg in bye_games:
+            self.assertEqual(bg.team2_placeholder, "BYE")
+            self.assertIsNone(bg.team2_id)
+
+    def test_division_field_compatibility_enforced(self) -> None:
+        hotels = [
+            Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568),
+            Hotel(id=2, name="H2", address="", lat=41.2682, lng=-95.9245),
+        ]
+        fields = [
+            Field(id=1, name="12U Turf", complex="A", address="", lat=41.2045, lng=-96.1568, surface="turf", allowed_divisions=["12U"]),
+            Field(id=2, name="15U Grass", complex="B", address="", lat=41.2682, lng=-95.9245, surface="grass", allowed_divisions=["15U"]),
+        ]
+        teams = [
+            Team(id=1, name="T1", seed=1, hotel_id=1, division="15U"),
+            Team(id=2, name="T2", seed=2, hotel_id=1, division="15U"),
+        ]
+        games = [Game(id=1, round="pool_play", division="15U", team1_id=1, team2_id=2, duration_minutes=90)]
+        data = TournamentData(
+            config=TournamentConfig(dates=["2026-07-17"], divisions=["15U"]),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=games,
+        )
+        result = optimize_stage1(data, time_limit_s=3.0)
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertEqual(result.schedule[0].field_id, 2)
+
+    def test_respect_assigned_umpires_prevents_overlap(self) -> None:
+        hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
+        fields = [
+            Field(id=1, name="F1", complex="A", address="", lat=41.2045, lng=-96.1568),
+            Field(id=2, name="F2", complex="A", address="", lat=41.2048, lng=-96.1558),
+        ]
+        teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 5)]
+        games = [
+            Game(id=1, round="pool_play", team1_id=1, team2_id=2, umpire_ids=[99], duration_minutes=90),
+            Game(id=2, round="pool_play", team1_id=3, team2_id=4, umpire_ids=[99], duration_minutes=90),
+            Game(id=3, round="pool_play", team1_id=1, team2_id=3, umpire_ids=[100], duration_minutes=90, status="completed", start_time="2026-07-17T08:00:00", field_id=1),
+            Game(id=4, round="pool_play", team1_id=2, team2_id=4, umpire_ids=[100], duration_minutes=90),
+        ]
+        data = TournamentData(
+            config=TournamentConfig(dates=["2026-07-17"], buffer_minutes=15),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=games,
+        )
+        result = optimize_stage1(data, time_limit_s=3.0, respect_assigned_umpires=True)
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+
+        by_id = {g.id: g for g in result.schedule}
+        for u1, u2 in ((1, 2), (3, 4)):
+            s1 = datetime.fromisoformat(by_id[u1].start_time)
+            e1 = s1 + timedelta(minutes=by_id[u1].duration_minutes)
+            s2 = datetime.fromisoformat(by_id[u2].start_time)
+            e2 = s2 + timedelta(minutes=by_id[u2].duration_minutes)
+            self.assertTrue(e1 <= s2 or e2 <= s1, f"Umpire overlap between games {u1} and {u2}")
+
+    def test_soft_warnings_emitted_under_tight_regret_cap(self) -> None:
+        hotels = [
+            Hotel(id=1, name="West", address="", lat=41.2045, lng=-96.1568),
+            Hotel(id=2, name="East", address="", lat=41.2682, lng=-95.9245),
+        ]
+        fields = [
+            Field(id=1, name="West F1", complex="West", address="", lat=41.2045, lng=-96.1568),
+            Field(id=2, name="East F2", complex="East", address="", lat=41.2682, lng=-95.9245),
+        ]
+        teams = [
+            Team(id=1, name="West Team", seed=1, hotel_id=1),
+            Team(id=2, name="East Team", seed=2, hotel_id=2),
+            Team(id=3, name="West Team B", seed=3, hotel_id=1),
+        ]
+        games = [
+            Game(id=1, round="pool_play", team1_id=1, team2_id=2, duration_minutes=90),
+            Game(id=2, round="pool_play", team1_id=1, team2_id=3, duration_minutes=90),
+            Game(id=3, round="pool_play", team1_id=2, team2_id=3, duration_minutes=90),
+        ]
+        data = TournamentData(
+            config=TournamentConfig(dates=["2026-07-17"], start_hour=8, end_hour=21),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=games,
+        )
+        result = optimize_stage1(
+            data,
+            weights=OptimizationWeights(travel_regret_cap_minutes=0.5),
+            time_limit_s=3.0,
+        )
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertTrue(any("Travel regret" in w for w in result.soft_warnings), f"Got warnings: {result.soft_warnings}")
+
+    def test_short_tournament_windows_and_legacy_assign(self) -> None:
+        hotels = [Hotel(id=1, name="H", address="")]
+        fields = [Field(id=1, name="F1", address=""), Field(id=2, name="F2", address="")]
+        teams = [Team(id=1, name="A", seed=1, hotel_id=1), Team(id=2, name="B", seed=2, hotel_id=1)]
+        self.assertEqual(len(assign_fields(teams, fields)), 2)
+
+        g_pool = Game(id=1, round="pool_play", duration_minutes=90, start_time="2026-07-17T08:00:00")
+        g_other = Game(id=2, round="consolation", duration_minutes=90)
+        data_2d = TournamentData(
+            config=TournamentConfig(dates=[]),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=[g_pool, g_other],
+        )
+        self.assertEqual(_resolve_dates(data_2d), ["2026-07-17"])
+        w = OptimizationWeights()
+        self.assertTrue(_candidate_starts_for_game(g_pool, ["2026-07-17"], data_2d, w, "stage1"))
+        self.assertTrue(_candidate_starts_for_game(g_pool, ["2026-07-17", "2026-07-18"], data_2d, w, "stage1"))
+        self.assertTrue(_candidate_starts_for_game(g_other, ["2026-07-17", "2026-07-18", "2026-07-19"], data_2d, w, "stage1"))
+
+        data_no_dates = TournamentData(
+            config=TournamentConfig(dates=[]),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=[],
+        )
+        self.assertEqual(len(_resolve_dates(data_no_dates)), 3)
 
     def test_infeasible_returns_diagnostics_gracefully(self) -> None:
         data = load_tournament("data/scenarios/best_case")
