@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from diamondops.models import Field, Game, GameResult, Team, TournamentData, TravelMatrix
+from diamondops.models import Field, Game, GameResult, Team, TournamentData
 from diamondops.report import evaluate_schedule_metrics
 from diamondops.scheduler import (
     TICKS_PER_DAY,
+    UNLIT_CURFEW_MINUTES,
     OptimizationWeights,
     _add_disjunctive_fixed,
     _extract_fixed_windows,
@@ -126,23 +127,8 @@ def _effective_curfew_tick(f: Field, step: int, preset: str) -> int:
     curfew_hour = int(f.curfew_hour)
     if preset == "compress_and_extend" and f.has_lights:
         curfew_hour = min(23, curfew_hour + 1)
-    return _field_curfew_tick(
-        Field(
-            id=f.id,
-            name=f.name,
-            address=f.address,
-            active=f.active,
-            lat=f.lat,
-            lng=f.lng,
-            complex=f.complex,
-            surface=f.surface,
-            status=f.status,
-            has_lights=f.has_lights,
-            curfew_hour=curfew_hour,
-            allowed_divisions=f.allowed_divisions,
-        ),
-        step,
-    )
+    curfew_min = curfew_hour * 60 if f.has_lights else min(curfew_hour * 60, UNLIT_CURFEW_MINUTES)
+    return curfew_min // step
 
 
 def _classify_games(
@@ -152,9 +138,10 @@ def _classify_games(
     preset: str,
 ) -> Tuple[Set[int], Set[int], List[str], Dict[int, str]]:
     """
-    Classify games into (movable_ids, impacted_ids, urgent_warnings, reasons).
-    Completed/in-progress/past games are strictly immutable; freeze-horizon games stay
-    locked unless on a closed field or explicitly shifted by `delay_minutes`.
+    Two-pass classification into (movable_ids, impacted_ids, urgent_warnings, reasons).
+    Completed/in-progress/past games are immutable; freeze-horizon games stay locked
+    unless on a closed field or shifted by `delay_minutes`. Under `compress_and_extend`,
+    only games on affected days (or pool play) are eligible—protecting Sunday Finals.
     """
     field_by_id = {f.id: f for f in work_data.fields}
     freeze_end = now_dt + timedelta(minutes=int(work_data.config.freeze_horizon_minutes))
@@ -164,7 +151,9 @@ def _classify_games(
     warnings: List[str] = []
     reasons: Dict[int, str] = {}
     affected_days: Set[str] = set()
+    future_non_frozen: List[Tuple[Game, datetime]] = []
 
+    # Pass 1: directly impacted games + affected dates
     for g in work_data.schedule:
         status_norm = g.status.strip().lower()
         if status_norm in IMMUTABLE_STATUSES:
@@ -186,8 +175,7 @@ def _classify_games(
         past_curfew = False
         if f_obj is not None:
             curfew_tick = _field_curfew_tick(f_obj, 15)
-            end_min = end_dt.hour * 60 + end_dt.minute
-            past_curfew = end_dt.date() > st.date() or end_min > curfew_tick * 15
+            past_curfew = end_dt.date() > st.date() or (end_dt.hour * 60 + end_dt.minute) > curfew_tick * 15
 
         is_impacted = on_closed or delay_minutes > 0 or past_curfew or status_norm in ("delayed", "postponed - tbd")
         if is_impacted:
@@ -211,11 +199,15 @@ def _classify_games(
                     f"forced to move ({reasons[g.id]})"
                 )
         elif not in_freeze:
-            if preset == "protect_top_seeds":
-                movable.add(g.id)
-                reasons[g.id] = "Rebalanced to protect higher seed"
-            elif preset == "compress_and_extend":
-                # Keep unaffected games on affected days eligible for duration compression/shifts
+            future_non_frozen.append((g, st))
+
+    # Pass 2: preset-scoped unaffected movable games
+    for g, st in future_non_frozen:
+        if preset == "protect_top_seeds":
+            movable.add(g.id)
+            reasons[g.id] = "Rebalanced to protect higher seed"
+        elif preset == "compress_and_extend":
+            if st.date().isoformat() in affected_days or g.round.strip().lower() == "pool_play":
                 movable.add(g.id)
                 reasons[g.id] = "Adjusted under compress_and_extend"
 
@@ -250,10 +242,7 @@ def _build_disruption_candidates(
             candidates.add(min_tick)
 
     for d_idx in range(max(0, orig_day), num_days):
-        lo = start_day_tick
-        if d_idx == min_tick // TICKS_PER_DAY:
-            lo = max(lo, min_tick % TICKS_PER_DAY)
-        # Keep pool play from spilling onto final championship afternoon when later morning exists
+        lo = max(start_day_tick, min_tick % TICKS_PER_DAY) if d_idx == min_tick // TICKS_PER_DAY else start_day_tick
         hi = end_day_tick
         if num_days >= 3 and game.round.strip().lower() == "pool_play" and d_idx == 1:
             hi = min(hi, (13 * 60 + 30) // step)
@@ -352,74 +341,71 @@ def _build_diffs_and_summary(
     return diffs, moved_ids, postponed_ids, summary, unaffected_moved, compressed_count
 
 
-def resolve_disruption(
-    data: TournamentData,
-    now: str,
-    preset: str = "minimal_churn",
-    closed_field_ids: Optional[Sequence[int]] = None,
-    delay_minutes: int = 0,
-    withdrawn_team_ids: Optional[Sequence[int]] = None,
-    time_limit_s: float = 5.0,
-    respect_assigned_umpires: bool = False,
+def _build_resolution_result(
+    preset: str,
+    status_str: str,
+    elapsed: float,
+    work_data: TournamentData,
+    orig_by_id: Dict[int, Game],
+    impacted_ids: Set[int],
+    forfeited_ids: List[int],
+    cancelled_ids: List[int],
+    urgent_warnings: List[str],
+    reasons: Dict[int, str],
 ) -> ResolutionResult:
-    """
-    Targeted CP-SAT disruption re-solver honoring completed/in-progress games,
-    freeze horizons, field lighting/curfews, and graceful overflow postponement.
-    """
+    field_by_id = {f.id: f for f in work_data.fields}
+    team_by_id = {t.id: t for t in work_data.teams}
+    diffs, moved_ids, postponed_ids, summary, unaff, comp = _build_diffs_and_summary(
+        preset, orig_by_id, work_data.schedule, field_by_id, team_by_id,
+        impacted_ids, forfeited_ids, cancelled_ids, reasons,
+    )
+    m = evaluate_schedule_metrics(work_data)
+    error_count = sum(1 for i in validate_tournament(work_data) if i.severity == "error")
+
+    return ResolutionResult(
+        preset=preset,
+        status=status_str,
+        updated_schedule=work_data.schedule,
+        moved_games=moved_ids,
+        postponed_games=postponed_ids,
+        forfeited_games=forfeited_ids,
+        cancelled_games=cancelled_ids,
+        game_diffs=diffs,
+        soft_warnings=urgent_warnings,
+        plain_english_summary=summary,
+        metrics={
+            "moved_count": len(moved_ids),
+            "unaffected_moved_count": unaff,
+            "postponed_count": len(postponed_ids),
+            "forfeited_count": len(forfeited_ids),
+            "cancelled_count": len(cancelled_ids),
+            "duration_compressed_count": comp,
+            "validator_error_count": error_count,
+            "top_seed_avg_travel_min": m["top_seed_avg_travel_min"],
+            "top_seed_turf_pct": m["top_seed_turf_pct"],
+            "solve_seconds": elapsed,
+        },
+        solve_seconds=elapsed,
+    )
+
+
+def _solve_disruption_model(
+    work_data: TournamentData,
+    movable_ids: Set[int],
+    now: str,
+    delay_minutes: int,
+    preset: str,
+    time_limit_s: float,
+    respect_assigned_umpires: bool,
+) -> str:
+    """Build and solve the targeted CP-SAT model, updating `work_data.schedule` in place."""
     from ortools.sat.python import cp_model
 
-    if preset not in VALID_PRESETS:
-        raise ValueError(f"Unknown preset '{preset}'. Expected one of {VALID_PRESETS}")
-
-    t0 = time.perf_counter()
     weights = OptimizationWeights()
     step = weights.slot_step_minutes
-    work_data = copy.deepcopy(data)
-    orig_by_id = {g.id: copy.deepcopy(g) for g in data.schedule}
     field_by_id = {f.id: f for f in work_data.fields}
     team_by_id = {t.id: t for t in work_data.teams}
     travel_matrix = ensure_travel_matrix(work_data)
-
-    forfeited_ids, cancelled_ids = _apply_disruption_events(
-        work_data, closed_field_ids, withdrawn_team_ids
-    )
-    now_dt = datetime.fromisoformat(now)
-    movable_ids, impacted_ids, urgent_warnings, reasons = _classify_games(
-        work_data, now_dt, int(delay_minutes), preset
-    )
-
-    if not movable_ids:
-        diffs, moved_ids, postponed_ids, summary, unaff, comp = _build_diffs_and_summary(
-            preset, orig_by_id, work_data.schedule, field_by_id, team_by_id,
-            impacted_ids, forfeited_ids, cancelled_ids, reasons,
-        )
-        m = evaluate_schedule_metrics(work_data)
-        elapsed = round(time.perf_counter() - t0, 4)
-        return ResolutionResult(
-            preset=preset,
-            status="OPTIMAL",
-            updated_schedule=work_data.schedule,
-            moved_games=moved_ids,
-            postponed_games=postponed_ids,
-            forfeited_games=forfeited_ids,
-            cancelled_games=cancelled_ids,
-            game_diffs=diffs,
-            soft_warnings=urgent_warnings,
-            plain_english_summary=summary,
-            metrics={
-                "moved_count": len(moved_ids),
-                "unaffected_moved_count": unaff,
-                "postponed_count": len(postponed_ids),
-                "forfeited_count": len(forfeited_ids),
-                "cancelled_count": len(cancelled_ids),
-                "duration_compressed_count": comp,
-                "validator_error_count": m["validator_error_count"],
-                "top_seed_avg_travel_min": m["top_seed_avg_travel_min"],
-                "top_seed_turf_pct": m["top_seed_turf_pct"],
-                "solve_seconds": elapsed,
-            },
-            solve_seconds=elapsed,
-        )
 
     dates = _resolve_dates(work_data)
     date_to_idx = {d: i for i, d in enumerate(dates)}
@@ -430,16 +416,11 @@ def resolve_disruption(
     top_cutoff = max(1, math.ceil(len(work_data.teams) * weights.top_seed_fraction))
     max_horizon_tick = (len(dates) + 1) * TICKS_PER_DAY
 
-    # Under compress_and_extend, shorten movable games toward min_game_length
-    target_dur: Dict[int, int] = {}
-    for g in work_data.schedule:
-        if g.id not in movable_ids:
-            continue
-        if preset == "compress_and_extend":
-            target_dur[g.id] = min(g.duration_minutes, work_data.config.min_game_length)
-        else:
-            target_dur[g.id] = g.duration_minutes
-
+    target_dur = {
+        g.id: (min(g.duration_minutes, work_data.config.min_game_length) if preset == "compress_and_extend" else g.duration_minutes)
+        for g in work_data.schedule
+        if g.id in movable_ids
+    }
     fixed = _extract_fixed_windows(
         work_data.schedule, movable_ids, team_by_id, date_to_idx, step, respect_assigned_umpires
     )
@@ -458,8 +439,7 @@ def resolve_disruption(
     for g in work_data.schedule:
         if g.id not in movable_ids:
             continue
-        dur_min = target_dur[g.id]
-        dur_ticks = max(1, math.ceil(dur_min / step))
+        dur_ticks = max(1, math.ceil(target_dur[g.id] / step))
         compat = [
             f for f in work_data.fields
             if f.is_available and (not g.division or g.division in f.allowed_divisions)
@@ -473,7 +453,6 @@ def resolve_disruption(
         postponed_var[g.id] = p_var
         is_sched = p_var.Not()
 
-        # Higher priority games get heavier postpone penalty
         has_top_seed = any(
             tid in team_by_id and team_by_id[tid].seed <= top_cutoff
             for tid in (g.team1_id, g.team2_id)
@@ -491,18 +470,27 @@ def resolve_disruption(
         model.AddElement(s_idx, candidates, s_tick)
         start_tick_var[g.id] = s_tick
 
+        # Hoist start-in-day element constraint ONCE per game (reused across all fields)
+        ind_vals = [t % TICKS_PER_DAY for t in candidates]
+        ind_var = model.NewIntVar(min(ind_vals), max(ind_vals), f"dind_{g.id}")
+        model.AddElement(s_idx, ind_vals, ind_var)
+
+        # Warm-start hints from current slot when valid
+        hint_tick = orig_tick + delay_ticks
+        if hint_tick in candidates:
+            model.AddHint(s_tick, hint_tick)
+            model.AddHint(s_idx, candidates.index(hint_tick))
+            model.AddHint(p_var, 0)
+
         f_bools = []
         for f in compat:
             b = model.NewBoolVar(f"dp_{g.id}_{f.id}")
             present[(g.id, f.id)] = b
             f_bools.append(b)
+            if g.field_id == f.id:
+                model.AddHint(b, 1)
 
-            curfew = _effective_curfew_tick(f, step, preset)
-            ind_vals = [t % TICKS_PER_DAY for t in candidates]
-            ind_var = model.NewIntVar(min(ind_vals), max(ind_vals), f"dind_{g.id}_{f.id}")
-            model.AddElement(s_idx, ind_vals, ind_var)
-            model.Add(ind_var + dur_ticks <= curfew).OnlyEnforceIf(b)
-
+            model.Add(ind_var + dur_ticks <= _effective_curfew_tick(f, step, preset)).OnlyEnforceIf(b)
             end_buf = model.NewIntVar(0, max_horizon_tick, f"deb_{g.id}_{f.id}")
             field_intervals[f.id].append(
                 model.NewOptionalIntervalVar(s_tick, dur_ticks + buf_ticks, end_buf, b, f"div_f_{g.id}_{f.id}")
@@ -513,7 +501,6 @@ def resolve_disruption(
 
         model.AddExactlyOne([p_var] + f_bools)
 
-        # Optional team / coach / umpire intervals when not postponed
         seen_coaches: Set[str] = set()
         for tid in (g.team1_id, g.team2_id):
             if tid is not None and tid in team_by_id:
@@ -545,7 +532,6 @@ def resolve_disruption(
                     model, s_tick, dur_ticks, buf_ticks, fixed.umpires.get(uid, []), f"dau_{g.id}_{uid}", guard=is_sched
                 )
 
-        # --- Preset-specific objective terms ---
         time_costs = []
         for t in candidates:
             tier = _time_tier_cost((t % TICKS_PER_DAY) * step // 60, work_data, weights)
@@ -564,7 +550,6 @@ def resolve_disruption(
         model.AddElement(s_idx, time_costs, tc_var)
         objective_terms.append(tc_var)
 
-        # Travel, turf & field-change churn
         orig_f = field_by_id.get(g.field_id) if g.field_id is not None else None
         for f in compat:
             f_cost = 0
@@ -594,7 +579,6 @@ def resolve_disruption(
             if len(ivs) > 1:
                 model.AddNoOverlap(ivs)
 
-    # Bracket feeder precedence
     game_by_id = {g.id: g for g in work_data.schedule}
     for g in work_data.schedule:
         if g.id not in movable_ids or g.id not in start_tick_var:
@@ -603,7 +587,7 @@ def resolve_disruption(
             if fid is None or fid not in game_by_id:
                 continue
             fg = game_by_id[fid]
-            fg_dur = max(1, math.ceil((target_dur.get(fid, fg.duration_minutes)) / step))
+            fg_dur = max(1, math.ceil(target_dur.get(fid, fg.duration_minutes) / step))
             if fid in start_tick_var:
                 model.AddImplication(postponed_var[fid], postponed_var[g.id])
                 model.Add(start_tick_var[g.id] >= start_tick_var[fid] + fg_dur + rest_ticks).OnlyEnforceIf(
@@ -623,7 +607,6 @@ def resolve_disruption(
     solver.parameters.random_seed = 42
 
     code = solver.Solve(model)
-    elapsed = round(time.perf_counter() - t0, 4)
     status_map = {
         cp_model.OPTIMAL: "OPTIMAL",
         cp_model.FEASIBLE: "FEASIBLE",
@@ -656,38 +639,48 @@ def resolve_disruption(
             if g.status.strip().lower() in ("delayed", "postponed - tbd"):
                 g.status = "scheduled"
 
-    diffs, moved_ids, postponed_ids, summary, unaff, comp = _build_diffs_and_summary(
-        preset, orig_by_id, work_data.schedule, field_by_id, team_by_id,
-        impacted_ids, forfeited_ids, cancelled_ids, reasons,
-    )
-    m = evaluate_schedule_metrics(work_data)
-    issues = validate_tournament(work_data)
-    error_count = sum(1 for i in issues if i.severity == "error")
+    return status_str
 
-    return ResolutionResult(
-        preset=preset,
-        status=status_str,
-        updated_schedule=work_data.schedule,
-        moved_games=moved_ids,
-        postponed_games=postponed_ids,
-        forfeited_games=forfeited_ids,
-        cancelled_games=cancelled_ids,
-        game_diffs=diffs,
-        soft_warnings=urgent_warnings,
-        plain_english_summary=summary,
-        metrics={
-            "moved_count": len(moved_ids),
-            "unaffected_moved_count": unaff,
-            "postponed_count": len(postponed_ids),
-            "forfeited_count": len(forfeited_ids),
-            "cancelled_count": len(cancelled_ids),
-            "duration_compressed_count": comp,
-            "validator_error_count": error_count,
-            "top_seed_avg_travel_min": m["top_seed_avg_travel_min"],
-            "top_seed_turf_pct": m["top_seed_turf_pct"],
-            "solve_seconds": elapsed,
-        },
-        solve_seconds=elapsed,
+
+def resolve_disruption(
+    data: TournamentData,
+    now: str,
+    preset: str = "minimal_churn",
+    closed_field_ids: Optional[Sequence[int]] = None,
+    delay_minutes: int = 0,
+    withdrawn_team_ids: Optional[Sequence[int]] = None,
+    time_limit_s: float = 5.0,
+    respect_assigned_umpires: bool = False,
+) -> ResolutionResult:
+    """
+    Targeted CP-SAT disruption re-solver honoring completed/in-progress games,
+    freeze horizons, field lighting/curfews, and graceful overflow postponement.
+    """
+    if preset not in VALID_PRESETS:
+        raise ValueError(f"Unknown preset '{preset}'. Expected one of {VALID_PRESETS}")
+
+    t0 = time.perf_counter()
+    work_data = copy.deepcopy(data)
+    orig_by_id = {g.id: copy.deepcopy(g) for g in data.schedule}
+
+    forfeited_ids, cancelled_ids = _apply_disruption_events(
+        work_data, closed_field_ids, withdrawn_team_ids
+    )
+    movable_ids, impacted_ids, urgent_warnings, reasons = _classify_games(
+        work_data, datetime.fromisoformat(now), int(delay_minutes), preset
+    )
+
+    if not movable_ids:
+        status_str = "OPTIMAL"
+    else:
+        status_str = _solve_disruption_model(
+            work_data, movable_ids, now, int(delay_minutes), preset, time_limit_s, respect_assigned_umpires
+        )
+
+    elapsed = round(time.perf_counter() - t0, 4)
+    return _build_resolution_result(
+        preset, status_str, elapsed, work_data, orig_by_id,
+        impacted_ids, forfeited_ids, cancelled_ids, urgent_warnings, reasons,
     )
 
 

@@ -74,6 +74,9 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
 
         self.assertEqual(results["minimal_churn"].metrics["unaffected_moved_count"], 0)
         self.assertGreater(results["compress_and_extend"].metrics["duration_compressed_count"], 0)
+        # Unaffected Sunday Championship game must keep full 120-minute duration under compress_and_extend
+        ce_champ = next(g for g in results["compress_and_extend"].updated_schedule if g.round == "championship")
+        self.assertEqual(ce_champ.duration_minutes, 120)
 
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
