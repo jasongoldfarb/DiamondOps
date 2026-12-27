@@ -44,6 +44,7 @@ class OptimizationWeights:
     travel_regret_penalty_per_min: int = 40
     top_seed_fraction: float = 0.25
     min_rest_minutes: int = 30
+    coach_transit_buffer_minutes: int = 30
     slot_step_minutes: int = 15
     start_stride_minutes: int = 60
 
@@ -379,6 +380,7 @@ def _add_game_vars_and_hard_constraints(
     step = weights.slot_step_minutes
     buf_ticks = max(0, math.ceil(data.config.buffer_minutes / step))
     rest_ticks = max(0, math.ceil(weights.min_rest_minutes / step))
+    coach_rest_ticks = max(rest_ticks, math.ceil(weights.coach_transit_buffer_minutes / step))
     team_by_id = {t.id: t for t in data.teams}
     complex_names = sorted({f.complex or f.name for f in data.fields})
     complex_idx = {name: i for i, name in enumerate(complex_names)}
@@ -472,10 +474,10 @@ def _add_game_vars_and_hard_constraints(
                     seen_coaches.add(coach)
                     end_crest = model.NewIntVar(0, max_horizon_tick, f"ec_{g.id}_{coach}")
                     mv.coach_intervals[coach].append(
-                        model.NewIntervalVar(s_tick, dur + rest_ticks, end_crest, f"iv_c_{g.id}_{coach}")
+                        model.NewIntervalVar(s_tick, dur + coach_rest_ticks, end_crest, f"iv_c_{g.id}_{coach}")
                     )
                     _add_disjunctive_fixed(
-                        model, s_tick, dur, rest_ticks, fixed.coaches.get(coach, []), f"ac_{g.id}_{coach}"
+                        model, s_tick, dur, coach_rest_ticks, fixed.coaches.get(coach, []), f"ac_{g.id}_{coach}"
                     )
 
         # Opt-in assigned umpire no-overlap (deferred full dynamic assignment to Issue #5)
@@ -800,12 +802,13 @@ def optimize_stage1(
     weights: Optional[OptimizationWeights] = None,
     time_limit_s: float = 5.0,
     respect_assigned_umpires: bool = False,
+    assign_umpire_triads: bool = False,
 ) -> ScheduleOptimizationResult:
     """Stage 1 (pre-tournament): optimize pool play and pre-allocate bracket seed paths."""
     w = weights or OptimizationWeights()
     schedule = copy.deepcopy(data.schedule)
     movable = {g.id for g in schedule if g.status.strip().lower() in ("scheduled", "delayed")}
-    return _solve_schedule(
+    result = _solve_schedule(
         data=data,
         schedule=schedule,
         movable_game_ids=movable,
@@ -814,6 +817,22 @@ def optimize_stage1(
         time_limit_s=time_limit_s,
         respect_assigned_umpires=respect_assigned_umpires,
     )
+    if assign_umpire_triads and result.status in ("OPTIMAL", "FEASIBLE") and data.umpires:
+        from diamondops.umpires import assign_umpires
+
+        ump_res = assign_umpires(data, schedule=result.schedule, transit_buffer_minutes=w.coach_transit_buffer_minutes)
+        result.schedule = ump_res.schedule
+        result.soft_warnings.extend(ump_res.warnings)
+        result.diagnostics["umpire_assignment"] = {
+            "status": ump_res.status,
+            "assigned_slots": ump_res.assigned_slots,
+            "required_slots": ump_res.required_slots,
+            "unassigned_slots": ump_res.unassigned_slots,
+            "home_complex_rate": ump_res.home_complex_rate,
+            "max_daily_load": ump_res.max_daily_load,
+            "solve_seconds": ump_res.solve_seconds,
+        }
+    return result
 
 
 def optimize_stage2_bracket(
@@ -822,6 +841,7 @@ def optimize_stage2_bracket(
     weights: Optional[OptimizationWeights] = None,
     time_limit_s: float = 5.0,
     respect_assigned_umpires: bool = False,
+    assign_umpire_triads: bool = False,
 ) -> ScheduleOptimizationResult:
     """Stage 2 (post-pool live re-solve): lock pool play and optimize seeded bracket games."""
     w = weights or OptimizationWeights()
@@ -853,7 +873,7 @@ def optimize_stage2_bracket(
         for g in schedule
         if g.round.strip().lower() != "pool_play" and g.status.strip().lower() in ("scheduled", "delayed")
     }
-    return _solve_schedule(
+    result = _solve_schedule(
         data=data,
         schedule=schedule,
         movable_game_ids=movable,
@@ -863,3 +883,19 @@ def optimize_stage2_bracket(
         seed_override=seed_override,
         respect_assigned_umpires=respect_assigned_umpires,
     )
+    if assign_umpire_triads and result.status in ("OPTIMAL", "FEASIBLE") and data.umpires:
+        from diamondops.umpires import assign_umpires
+
+        ump_res = assign_umpires(data, schedule=result.schedule, transit_buffer_minutes=w.coach_transit_buffer_minutes)
+        result.schedule = ump_res.schedule
+        result.soft_warnings.extend(ump_res.warnings)
+        result.diagnostics["umpire_assignment"] = {
+            "status": ump_res.status,
+            "assigned_slots": ump_res.assigned_slots,
+            "required_slots": ump_res.required_slots,
+            "unassigned_slots": ump_res.unassigned_slots,
+            "home_complex_rate": ump_res.home_complex_rate,
+            "max_daily_load": ump_res.max_daily_load,
+            "solve_seconds": ump_res.solve_seconds,
+        }
+    return result

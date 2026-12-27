@@ -1,17 +1,19 @@
+from __future__ import annotations
 
-import json
+from diamondops.loader import load_tournament
+from diamondops.offline import compare_presets, print_preset_comparison
 
-from diamondops.models import Field
-from diamondops.offline import take_field_offline
+DATA_DIR = "data/scenarios/bad_storms"
 
-fields = [Field(**x) for x in json.load(open('data/fields.json'))]
+if __name__ == "__main__":
+    data = load_tournament(DATA_DIR)
+    now = data.extra_reports["flooding_report"]["reported_at"]
+    results = compare_presets(data, now=now, time_limit_s=5.0)
+    print_preset_comparison(results)
 
-field = take_field_offline(
-    fields,
-    'Championship Complex'
-)
-
-print('Field Offline:', field.name)
-
-for f in fields:
-    print(f.name, f.active)
+    print("\nSample Diffs (minimal_churn):")
+    for diff in results["minimal_churn"].game_diffs[:5]:
+        print(
+            f"  Game {diff.game_id}: {diff.old_field_name} -> {diff.new_field_name} | "
+            f"{diff.old_start} -> {diff.new_start} | {diff.new_status} ({diff.reason})"
+        )

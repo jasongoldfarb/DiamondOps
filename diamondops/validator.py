@@ -57,7 +57,49 @@ def _check_overlap_group(
                     )
 
 
-def validate_tournament(data: TournamentData) -> List[ValidationIssue]:
+def _check_transit_buffers(
+    grouped: Dict[object, List[Tuple[Game, Tuple[datetime, datetime]]]],
+    field_by_id: Dict[int, Field],
+    buffer_minutes: int,
+    code: str,
+    label: str,
+    id_key: str,
+    issues: List[ValidationIssue],
+) -> None:
+    if buffer_minutes <= 0:
+        return
+    for entity_key, items in sorted(grouped.items(), key=lambda kv: str(kv[0])):
+        ordered = sorted(items, key=lambda pair: (pair[1][0], pair[0].id))
+        for i in range(len(ordered) - 1):
+            g1, w1 = ordered[i]
+            g2, w2 = ordered[i + 1]
+            if w1[0].date() != w2[0].date():
+                continue
+            f1 = field_by_id.get(g1.field_id) if g1.field_id is not None else None
+            f2 = field_by_id.get(g2.field_id) if g2.field_id is not None else None
+            if not (f1 and f2 and f1.complex and f2.complex and f1.complex != f2.complex):
+                continue
+            gap_minutes = (w2[0] - w1[1]).total_seconds() / 60.0
+            if 0.0 <= gap_minutes < buffer_minutes:
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code=code,
+                        message=(
+                            f"{label} {entity_key} has only {gap_minutes:.0f}m transit between "
+                            f"Game {g1.id} ({f1.complex}) and Game {g2.id} ({f2.complex}) "
+                            f"(< {buffer_minutes}m buffer)"
+                        ),
+                        entity_ids={
+                            id_key: entity_key,
+                            "game_ids": [g1.id, g2.id],
+                            "gap_minutes": round(gap_minutes, 1),
+                        },
+                    )
+                )
+
+
+def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) -> List[ValidationIssue]:
     """Validate structural integrity, conflicts, pool balance, curfews, and division rules."""
     issues: List[ValidationIssue] = []
 
@@ -166,6 +208,7 @@ def validate_tournament(data: TournamentData) -> List[ValidationIssue]:
     team_windows: Dict[object, List[Tuple[Game, Tuple[datetime, datetime]]]] = defaultdict(list)
     field_windows: Dict[object, List[Tuple[Game, Tuple[datetime, datetime]]]] = defaultdict(list)
     coach_windows: Dict[object, List[Tuple[Game, Tuple[datetime, datetime]]]] = defaultdict(list)
+    umpire_windows: Dict[object, List[Tuple[Game, Tuple[datetime, datetime]]]] = defaultdict(list)
 
     for game in data.schedule:
         status_norm = game.status.strip().lower()
@@ -324,8 +367,18 @@ def validate_tournament(data: TournamentData) -> List[ValidationIssue]:
                 if team_obj.head_coach:
                     coach_windows[team_obj.head_coach].append((game, window))
 
+        for uid in set(game.umpire_ids):
+            umpire_windows[uid].append((game, window))
+
     _check_overlap_group(team_windows, "TEAM_DOUBLE_BOOKED", "Team", "team_id", issues)
     _check_overlap_group(field_windows, "FIELD_DOUBLE_BOOKED", "Field", "field_id", issues)
     _check_overlap_group(coach_windows, "COACH_DOUBLE_BOOKED", "Coach", "head_coach", issues)
+    _check_overlap_group(umpire_windows, "UMPIRE_DOUBLE_BOOKED", "Umpire", "umpire_id", issues)
+    _check_transit_buffers(
+        coach_windows, field_by_id, transit_buffer_minutes, "COACH_TRANSIT_BUFFER", "Coach", "head_coach", issues
+    )
+    _check_transit_buffers(
+        umpire_windows, field_by_id, transit_buffer_minutes, "UMPIRE_TRANSIT_BUFFER", "Umpire", "umpire_id", issues
+    )
 
     return issues

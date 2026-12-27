@@ -273,17 +273,23 @@ def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
         ("2026-07-18T10:00:00", chosen_pair[1], 2),
     ]
 
+    team_coach = {t.id: t.head_coach for t in teams}
+    shared_coaches = {
+        c for c, ps in coach_pools.items() if len(set(ps)) > 1
+    }
+
     schedule: List[Dict[str, Any]] = []
     gid = 1
     for start_iso, (p1, p2), r_idx in waves:
-        wave_games = [
-            (p1, matchups_by_pool[p1][r_idx * 3 + 0]),
-            (p1, matchups_by_pool[p1][r_idx * 3 + 1]),
-            (p1, matchups_by_pool[p1][r_idx * 3 + 2]),
-            (p2, matchups_by_pool[p2][r_idx * 3 + 0]),
-            (p2, matchups_by_pool[p2][r_idx * 3 + 1]),
-            (p2, matchups_by_pool[p2][r_idx * 3 + 2]),
-        ]
+        p1_games = [(p1, matchups_by_pool[p1][r_idx * 3 + k]) for k in range(3)]
+        p2_games = [(p2, matchups_by_pool[p2][r_idx * 3 + k]) for k in range(3)]
+        # Keep any shared-coach matchup in p2 on Championship Complex (slot 0 -> Field 4)
+        # so Coach Miller never faces a 15-minute cross-complex jump between waves.
+        for idx, (_, (ta, tb)) in enumerate(p2_games):
+            if team_coach.get(ta) in shared_coaches or team_coach.get(tb) in shared_coaches:
+                p2_games[0], p2_games[idx] = p2_games[idx], p2_games[0]
+                break
+        wave_games = p1_games + p2_games
         for field_idx, (pool_name, (t1_id, t2_id)) in enumerate(wave_games, start=1):
             schedule.append(
                 {

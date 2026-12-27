@@ -601,7 +601,7 @@ def _solve_disruption_model(
 
     model.Minimize(sum(objective_terms))
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = max(0.25, float(time_limit_s) - 0.55)
+    solver.parameters.max_time_in_seconds = max(0.25, float(time_limit_s) - (1.45 if (work_data.umpires and not respect_assigned_umpires) else 0.55))
     solver.parameters.num_search_workers = 4
     solver.parameters.interleave_search = True
     solver.parameters.random_seed = 42
@@ -676,6 +676,19 @@ def resolve_disruption(
         status_str = _solve_disruption_model(
             work_data, movable_ids, now, int(delay_minutes), preset, time_limit_s, respect_assigned_umpires
         )
+        if status_str in ("OPTIMAL", "FEASIBLE") and not respect_assigned_umpires and work_data.umpires:
+            from diamondops.umpires import assign_umpires
+
+            ump_budget = max(0.6, min(1.2, float(time_limit_s) - (time.perf_counter() - t0) - 0.1))
+            ump_res = assign_umpires(work_data, schedule=work_data.schedule, time_limit_s=ump_budget)
+            if ump_res.status in ("OPTIMAL", "FEASIBLE"):
+                work_data.schedule = ump_res.schedule
+                urgent_warnings.extend(ump_res.warnings)
+            else:
+                for g in work_data.schedule:
+                    if g.id in movable_ids:
+                        g.umpire_ids = []
+                urgent_warnings.append("Umpire triad reassignment timed out; cleared umpire_ids on moved games")
 
     elapsed = round(time.perf_counter() - t0, 4)
     return _build_resolution_result(

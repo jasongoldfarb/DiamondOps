@@ -84,7 +84,7 @@ The legacy `baseball-tournment-data/` folder is intentionally kept untouched as 
 | 02 | [Seeding Engine, Pool Generator, Capacity Planner & Stress Test](docs/issues/02-seeding-pools-capacity-and-stress-test.md) | Implemented (Milestone 1) |
 | 03 | [Two-Stage OR-Tools CP-SAT Schedule Optimizer](docs/issues/03-ortools-schedule-optimizer.md) | Implemented |
 | 04 | [Disruption Re-Solver & Common-Sense Mitigation Presets](docs/issues/04-disruption-resolver-and-mitigation-presets.md) | Implemented |
-| 05 | [Linked Entities, Umpire Triads, Unified CLI & Benchmarks](docs/issues/05-linked-entities-umpires-and-cli.md) | Planned |
+| 05 | [Linked Entities, Umpire Triads, Unified CLI & Benchmarks](docs/issues/05-linked-entities-umpires-and-cli.md) | Implemented |
 
 ---
 
@@ -108,10 +108,21 @@ Regenerate the 4 deterministic 15U benchmark scenarios:
 .venv/bin/python -m diamondops.scenarios
 ```
 
-Run the existing console demos:
+Run the unified CLI:
+
+```bash
+.venv/bin/python -m diamondops validate --data data/scenarios/best_case
+.venv/bin/python -m diamondops plan --data data/scenarios/best_case
+.venv/bin/python -m diamondops seed --data data/scenarios/confusing_play
+.venv/bin/python -m diamondops optimize --data data/scenarios/best_case --stage 1 --assign-umpires
+.venv/bin/python -m diamondops resolve --data data/scenarios/bad_storms --preset all
+.venv/bin/python -m diamondops benchmark --all
+```
+
+Run the modernized console demos:
 
 ```bash
 .venv/bin/python demo.py
 .venv/bin/python demo_capacity.py
-PYTHONPATH=. .venv/bin/python diamondops/demo_capacity.py
+.venv/bin/python demo_offline.py
 ```

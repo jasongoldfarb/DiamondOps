@@ -1,6 +1,6 @@
 # Issue 05: Linked Entities, Umpire Triads, Unified CLI & Scenario Benchmark Suite
 
-**Status:** Planned  
+**Status:** Implemented  
 **Labels:** `umpires`, `linked-entities`, `cli`, `benchmarks`
 
 ## Summary
@@ -45,11 +45,11 @@ Subcommands supporting `--data <dir>`, `--json` output, and `--policy` overrides
 
 ## Acceptance Criteria
 
-- [ ] Multi-team coach double-bookings and tight cross-complex transitions are prevented/flagged.
-- [ ] Umpire triad assignment succeeds across `data/scenarios/best_case` with zero overlaps and respects `certified_divisions`.
-- [ ] All 6 CLI subcommands work cleanly and support `--json`.
-- [ ] `demo.py`, `demo_capacity.py`, and `demo_offline.py` all run cleanly from the repo root.
-- [ ] `python -m diamondops benchmark --all` completes all 4 scenarios with every optimization/re-solve under `< 5s`.
+- [x] Multi-team coach double-bookings and tight cross-complex transitions are prevented/flagged.
+- [x] Umpire triad assignment succeeds across `data/scenarios/best_case` with zero overlaps and respects `certified_divisions`.
+- [x] All 6 CLI subcommands work cleanly and support `--json`.
+- [x] `demo.py`, `demo_capacity.py`, and `demo_offline.py` all run cleanly from the repo root.
+- [x] `python -m diamondops benchmark --all` completes all 4 scenarios with every optimization/re-solve under `< 5s`.
 
 ## Verification Commands
 
