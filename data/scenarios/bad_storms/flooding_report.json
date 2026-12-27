@@ -1,0 +1,26 @@
+{
+  "incident_id": "FLD-15U-01",
+  "reported_at": "2026-07-17T13:00:00",
+  "closed_field_ids": [
+    4,
+    6
+  ],
+  "frozen_in_progress_game_ids": [
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+  ],
+  "impacted_scheduled_game_ids": [
+    22,
+    24,
+    28,
+    30,
+    34,
+    36,
+    40
+  ],
+  "note": "Turf Fields 1-2 drained immediately; grass Fields 4 & 6 flooded."
+}

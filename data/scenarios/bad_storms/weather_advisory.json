@@ -1,0 +1,20 @@
+{
+  "advisory_id": "WX-15U-01",
+  "issued_at": "2026-07-17T06:00:00",
+  "headline": "Morning thunderstorm delay (+1h) across Omaha metro",
+  "lightning_hold_minutes": 30,
+  "games_delayed_morning": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ]
+}

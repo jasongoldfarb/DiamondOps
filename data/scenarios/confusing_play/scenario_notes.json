@@ -1,0 +1,47 @@
+{
+  "pool_a": {
+    "puzzles": [
+      "3-way circular H2H",
+      "rain-shortened innings (4 IP)",
+      "17-1 blowout capped at +-8",
+      "revert_to_head_to_head toggle"
+    ],
+    "triangle_team_ids": [
+      1,
+      9,
+      16
+    ],
+    "expected_winner_ra_ip": 9,
+    "expected_second_with_revert": 16,
+    "expected_second_without_revert": 1
+  },
+  "pool_b": {
+    "puzzles": [
+      "withdrawn team mid-pool",
+      "forfeit_wl_only vs forfeit_full vs void_withdrawn"
+    ],
+    "withdrawn_team_id": 7,
+    "forfeit_contender_id": 18,
+    "full_games_contender_id": 15
+  },
+  "pool_c": {
+    "puzzles": [
+      "ties",
+      "1-0-2 vs 2-1-0 exact Win% / Points tie"
+    ],
+    "tied_contenders": [
+      3,
+      19
+    ]
+  },
+  "pool_d": {
+    "puzzles": [
+      "cross-pool wildcard tiebreaks"
+    ],
+    "pool_winner_id": 4,
+    "wildcard_contenders": [
+      5,
+      12
+    ]
+  }
+}

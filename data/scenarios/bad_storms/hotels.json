@@ -1,0 +1,47 @@
+[
+  {
+    "id": 1,
+    "name": "Hilton Omaha Downtown",
+    "address": "1001 Cass St, Omaha, NE 68102",
+    "lat": 41.2636,
+    "lng": -95.9301,
+    "block_code": "DO-HIL",
+    "rooms_blocked": 48
+  },
+  {
+    "id": 2,
+    "name": "Holiday Inn Express West Omaha",
+    "address": "17677 Wright St, Omaha, NE 68130",
+    "lat": 41.2335,
+    "lng": -96.1912,
+    "block_code": "DO-HIE",
+    "rooms_blocked": 42
+  },
+  {
+    "id": 3,
+    "name": "Courtyard Omaha La Vista",
+    "address": "12560 Westport Pkwy, La Vista, NE 68128",
+    "lat": 41.1844,
+    "lng": -96.1086,
+    "block_code": "DO-CYM",
+    "rooms_blocked": 36
+  },
+  {
+    "id": 4,
+    "name": "Residence Inn Aksarben Village",
+    "address": "1717 S 67th St, Omaha, NE 68106",
+    "lat": 41.2426,
+    "lng": -96.0156,
+    "block_code": "DO-AKS",
+    "rooms_blocked": 36
+  },
+  {
+    "id": 5,
+    "name": "La Quinta Inn Omaha Airport",
+    "address": "2424 Abbott Dr, Omaha, NE 68110",
+    "lat": 41.281,
+    "lng": -95.9083,
+    "block_code": "DO-LQA",
+    "rooms_blocked": 30
+  }
+]

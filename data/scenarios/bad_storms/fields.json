@@ -1,0 +1,98 @@
+[
+  {
+    "id": 1,
+    "name": "Championship Complex - Field 1",
+    "address": "15600 Q St, Omaha, NE 68137",
+    "active": true,
+    "lat": 41.2045,
+    "lng": -96.1568,
+    "complex": "Championship Complex",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Championship Complex - Field 2",
+    "address": "15600 Q St, Omaha, NE 68137",
+    "active": true,
+    "lat": 41.2048,
+    "lng": -96.1558,
+    "complex": "Championship Complex",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Championship Complex - Field 3",
+    "address": "15600 Q St, Omaha, NE 68137",
+    "active": true,
+    "lat": 41.2052,
+    "lng": -96.1548,
+    "complex": "Championship Complex",
+    "surface": "grass",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 21,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Championship Complex - Field 4",
+    "address": "15600 Q St, Omaha, NE 68137",
+    "active": false,
+    "lat": 41.2055,
+    "lng": -96.1538,
+    "complex": "Championship Complex",
+    "surface": "grass",
+    "status": "closed - flooding",
+    "has_lights": true,
+    "curfew_hour": 21,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Riverfront Sports Complex - Field 5",
+    "address": "450 Riverfront Dr, Omaha, NE 68102",
+    "active": true,
+    "lat": 41.2682,
+    "lng": -95.9245,
+    "complex": "Riverfront Sports Complex",
+    "surface": "grass",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 21,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Riverfront Sports Complex - Field 6",
+    "address": "450 Riverfront Dr, Omaha, NE 68102",
+    "active": false,
+    "lat": 41.2686,
+    "lng": -95.9235,
+    "complex": "Riverfront Sports Complex",
+    "surface": "grass",
+    "status": "closed - flooding",
+    "has_lights": false,
+    "curfew_hour": 20,
+    "allowed_divisions": [
+      "15U"
+    ]
+  }
+]

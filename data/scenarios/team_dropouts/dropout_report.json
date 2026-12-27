@@ -1,0 +1,39 @@
+{
+  "report_id": "WD-15U-01",
+  "generated_at": "2026-07-17T19:00:00",
+  "withdrawn_team_ids": [
+    18,
+    21,
+    22,
+    23
+  ],
+  "depleted_pools": {
+    "B": {
+      "active": 4,
+      "withdrawn": 2
+    },
+    "C": {
+      "active": 5,
+      "withdrawn": 1
+    },
+    "D": {
+      "active": 5,
+      "withdrawn": 1
+    }
+  },
+  "forfeit_game_ids": [
+    9,
+    12,
+    17,
+    18,
+    21,
+    24,
+    29,
+    30,
+    32,
+    35
+  ],
+  "cancelled_game_ids": [
+    6
+  ]
+}

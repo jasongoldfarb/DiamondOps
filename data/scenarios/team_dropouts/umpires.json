@@ -1,0 +1,74 @@
+[
+  {
+    "id": 1,
+    "name": "M. Alvarez",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "D. Brooks",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "R. Callahan",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "K. Dawson",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "T. Ellison",
+    "home_complex": "Riverfront Sports Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "J. Foster",
+    "home_complex": "Riverfront Sports Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "S. Grant",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "B. Hughes",
+    "home_complex": "Riverfront Sports Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  }
+]

@@ -1,418 +1,117 @@
-# DiamondOps v3.2
+# DiamondOps v4
 
-> Optimize the tournament. Minimize the chaos.
+> Earn your seed. Earn your schedule. Minimize the chaos.
 
-DiamondOps is a tournament logistics and optimization engine designed to help tournament directors create smarter schedules, reduce travel, improve field utilization, and rapidly adapt to real-world tournament disruptions.
+## Why DiamondOps Exists
 
-Unlike traditional tournament software that focuses primarily on schedule generation, DiamondOps focuses on **schedule optimization**.
+Travel baseball has a seeding and logistics problem that every family feels by Saturday night.
 
-By combining team rankings, travel proximity, field availability, tournament capacity planning, and operational constraints, DiamondOps helps directors make data-driven decisions before and during tournament play.
+After years around competitive **15U** travel baseball weekends, the pattern is hard to miss. Week after week, teams drive hours, pay for host hotels, and battle through pool play—only to run into the same avoidable breakdowns:
 
----
+- **Stacked pools** where top teams get grouped unevenly before a single pitch is thrown.
+- **Opaque, distorted tiebreakers** when 3-way circular head-to-head ties collide with rain-shortened games, 17–1 blowouts, or 7–0 forfeit wins.
+- **Backwards logistics** where an earned #1 seed gets stuck with an 8:00 AM first pitch on a grass field 25 minutes from its hotel while lower seeds draw mid-day turf slots next door.
+- **Mid-tournament chaos** when morning lightning delays hit, grass fields flood, or teams drop out—and directors scramble with manual spreadsheets that create double-bookings and cascading delays.
 
-# Current Proof of Concept
-
-The current DiamondOps console demo includes:
-
-### Travel Optimization Foundations
-
-* Hotel and field address support
-* Automatic geocoding
-* Travel distance calculations
-* Travel matrix groundwork
-* Rank-based field assignment logic
-
-### Tournament Planning
-
-* Total game calculations
-* Bye detection
-* Recommended game duration calculations
-* Min/Max game length constraints
-* Tournament capacity planning
-* Tournament Stress Test analysis
-
-### Operations Simulation
-
-* Field Offline simulation
-* Field availability management
-* Reassignment framework
-
-### Reporting
-
-* Travel reports
-* Capacity reports
-* Stress test reports
-* Tournament planning recommendations
+**DiamondOps** is an open, optimization-driven tournament seeding, capacity, and logistics engine built to fix both sides of the problem: **fair, auditable seeding** and **rewarding earned seeds with better tournament logistics**.
 
 ---
 
-# Quick Start
+## Core Architecture (v4)
 
-Install dependencies:
+DiamondOps is designed as a clean Python 3.9+ library with JSON-serializable models and CLI/API boundaries so a web dashboard can sit on top later.
+
+### 1. Two-Stage Pool → Bracket Workflow
+
+- **Stage 1 (Pre-Tournament)**: Schedules pool play and pre-allocates prime time slots and turf/championship fields to bracket seed paths.
+- **Stage 2 (Post-Pool Live Re-Solve)**: Once pool play ends and actual bracket teams (and their hotels) are known, runs a fast targeted bracket optimization for `Time → Travel → Other`.
+
+### 2. Logistics Priority Hierarchy (`Time > Travel > Other`)
+
+Every scheduling and re-solving decision optimizes a calibrated hierarchy:
+
+1. **Time** — Tiered time buckets (Prime / Shoulder / Early-8AM-or-Late) plus dead-gap penalties (> 3h turnaround), calibrated so a full time-tier upgrade outweighs ~15–20 minutes of travel.
+2. **Travel** — Pool play minimizes weighted travel across both teams; bracket play heavily weights the higher seed subject to a relative travel-regret fairness cap so lower seeds are not excessively penalized.
+3. **Other & Stickiness** — Turf/premier field preference plus strong stickiness keeping higher-seeded teams at the same complex (and ideally the same field) across consecutive games and bracket rounds.
+
+### 3. Configurable Seeding & Tiebreaker Engine (`SeedingPolicy`)
+
+Organizers can tune rules without rewriting code:
+
+- **Pool construction**: Snake-draft by pre-seed avoiding same-organization and same-coach collisions (plus an auditor for externally supplied pools).
+- **Default tiebreaker cascade** (configurable):
+  `Points/Win% → Head-to-Head (revert to H2H when a multi-way tie narrows to 2) → RA/Inning (fallback to RA/Game) → Capped Run Diff (±8) → Runs Scored/Game → Pre-Seed`
+- **Withdrawal / forfeit policy** (configurable):
+  - `forfeit_wl_only` *(default)*: Counts forfeits in W–L / Win% / Points only; excludes them from RA, RD, and innings so a `7-0` forfeit does not distort tiebreakers.
+  - `void_withdrawn`: Ignores games involving withdrawn teams.
+  - `forfeit_full`: Applies full `7-0` score and innings to all stats.
+- **Bracket seeding**: Option for pool winners to seed ahead of runners-up and at-large wildcards, with full human-readable `tiebreak_notes` on every placement.
+
+### 4. Batch-Precomputed Travel Matrix
+
+Because host hotels and complexes are known ahead of time, DiamondOps precomputes an offline hotel × field distance (miles) and drive-time matrix (`travel_matrix.json`). Optimization runs deterministically in milliseconds with zero live geocoding or routing calls.
+
+### 5. Resilient Hard vs. Soft Constraints & Disruption Presets
+
+To avoid brittle `INFEASIBLE` failures during storms:
+
+- **Hard constraints**: Zero team/field/coach/umpire double-booking, division-to-field compatibility, field lighting/curfew (`has_lights`, `curfew_hour`), bracket feeder precedence, and a live freeze horizon (`freeze_horizon_minutes`, default 60 min).
+- **Heavy soft constraints (with explicit warnings under disruption)**: Same-complex doubleheaders, max games/day (> 2), relative travel-regret fairness cap, and inter-complex transit buffers.
+- **Common-sense disruption presets** (OR-Tools CP-SAT planned in Issues 03–04): `minimal_churn`, `compress_and_extend`, and `protect_top_seeds` with game-by-game diff reports.
+
+---
+
+## Simulated 15U Benchmark Scenarios
+
+DiamondOps includes 4 deterministic **15U Omaha-metro** scenarios (24 teams, 4 pools A–D, 8-team single-elimination bracket, 6 fields across 2 complexes, 5 hotels, 8 umpires, precomputed `travel_matrix.json`) under `data/scenarios/`:
+
+| Scenario | Path | What It Tests |
+| :--- | :--- | :--- |
+| **Best Case** | `data/scenarios/best_case/` | Balanced snake-drafted pools, zero org/coach collisions, full field availability, clean 43-game schedule (`0` errors, `0` warnings). |
+| **Bad Storms** | `data/scenarios/bad_storms/` | Morning lightning delay (+2h), flooded grass fields (`Field 4` & `Field 6`), completed morning games, and freeze-horizon games in progress. |
+| **Team Dropouts** | `data/scenarios/team_dropouts/` | 4 Friday-evening withdrawals (including 2 in Pool B leaving an asymmetric 4-team pool), forfeits, and a double-withdrawal cancellation. |
+| **Confusing Play** | `data/scenarios/confusing_play/` | 3-way circular H2H ties, rain-shortened innings, `17-1` blowout cap, H2H revert toggle, forfeit policy fork, ties (`points` vs `win_pct`), and cross-pool wildcard tiebreaks. |
+
+The legacy `baseball-tournment-data/` folder is intentionally kept untouched as a messy external-input regression fixture (catching stacked pools, Team 45's double-booking, mixed 12U/14U bracket placeholders, flooded fields, and withdrawn teams).
+
+---
+
+## Feature Roadmap (`docs/issues/`)
+
+| # | Issue Spec | Status |
+| :---: | :--- | :--- |
+| 01 | [Foundation: Models, Travel Matrix, Validator & 15U Scenarios](docs/issues/01-foundation-models-travel-matrix-and-datasets.md) | Implemented (Milestone 1) |
+| 02 | [Seeding Engine, Pool Generator, Capacity Planner & Stress Test](docs/issues/02-seeding-pools-capacity-and-stress-test.md) | Implemented (Milestone 1) |
+| 03 | [Two-Stage OR-Tools CP-SAT Schedule Optimizer](docs/issues/03-ortools-schedule-optimizer.md) | Planned |
+| 04 | [Disruption Re-Solver & Common-Sense Mitigation Presets](docs/issues/04-disruption-resolver-and-mitigation-presets.md) | Planned |
+| 05 | [Linked Entities, Umpire Triads, Unified CLI & Benchmarks](docs/issues/05-linked-entities-umpires-and-cli.md) | Planned |
+
+---
+
+## Quick Start
+
+Install dependencies (Python 3.9+):
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Run the demos:
+Run the automated test suite:
 
 ```bash
-python demo.py
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-Travel optimization demo
+Regenerate the 4 deterministic 15U benchmark scenarios:
 
 ```bash
-python demo_capacity.py
+.venv/bin/python -m diamondops.scenarios
 ```
 
-Tournament planning and stress testing
+Run the existing console demos:
 
 ```bash
-python demo_offline.py
+.venv/bin/python demo.py
+.venv/bin/python demo_capacity.py
+PYTHONPATH=. .venv/bin/python diamondops/demo_capacity.py
 ```
-
-Field closure simulation
-
----
-
-# Why DiamondOps?
-
-Traditional tournament software typically:
-
-* Assigns fields based on availability rather than competitive standing
-* Ignores hotel and travel logistics
-* Requires extensive manual intervention during field closures
-* Creates cascading schedule disruptions when games run long
-* Struggles with coaches, players, or officials tied to multiple teams
-
-DiamondOps is designed to solve these challenges through optimization-driven scheduling.
-
----
-
-# Core Vision
-
-Tournament success should not only be reflected in standings—it should be reflected in logistics.
-
-Higher-performing teams should not be traveling to the furthest fields while lower seeds receive the most convenient assignments.
-
-DiamondOps aims to reward competitive performance while improving tournament operations for directors, coaches, parents, and officials.
-
----
-
-# Core Features
-
-## Rank-Weighted Field Assignment
-
-Top-performing teams should receive priority access to the most convenient field locations.
-
-DiamondOps uses a weighted optimization model:
-
-```text
-Cost = TravelTime × RankWeight
-```
-
-Benefits:
-
-* Reduced travel burden for top seeds
-* Better tournament experience
-* Objective, data-driven field assignments
-
----
-
-## Travel Impact Report
-
-Before publishing a schedule, DiamondOps can generate a report showing:
-
-* Average travel savings
-* Top-seed proximity gains
-* Field utilization metrics
-* Optimization improvements compared to baseline scheduling
-
-Example:
-
-```text
-Travel Impact Report
-
-Baseline Travel:
-18.4 minutes
-
-DiamondOps Travel:
-11.2 minutes
-
-Savings:
-39%
-
-Top Seed Benefits
-
-#1 Seed: 14 minutes saved
-#2 Seed: 11 minutes saved
-```
-
----
-
-## Tournament Capacity Planner
-
-DiamondOps analyzes:
-
-* Number of teams
-* Guaranteed games
-* Available fields
-* Tournament days
-* Operating hours
-
-and recommends:
-
-* Game durations
-* Buffer times
-* Maximum safe duration
-* Expected tournament completion windows
-
-Example:
-
-```text
-Teams: 24
-Fields: 6
-Days: 3
-
-Recommended Game Length:
-95 minutes
-
-Buffer:
-10 minutes
-
-Maximum Duration:
-105 minutes
-```
-
----
-
-## Bye Detection
-
-DiamondOps automatically calculates bracket requirements and bye counts.
-
-Example:
-
-```text
-14 Teams
-
-Bracket Size: 16
-
-Required Byes: 2
-```
-
-The planner can identify inefficient bracket structures and recommend alternatives.
-
----
-
-## Tournament Stress Test
-
-The Stress Test evaluates tournament load and identifies operational risk.
-
-Example:
-
-```text
-Teams Entered: 18
-
-Capacity:
-96%
-
-Risk:
-CRITICAL
-
-Recommendations:
-
-- Add 1 field
-- Reduce game length by 10 minutes
-- Reduce team count by 3
-```
-
----
-
-## Suggested Team Caps
-
-When tournament capacity becomes constrained, DiamondOps can recommend:
-
-* Ideal team count
-* Additional field requirements
-* Reduced game durations
-* Extended operating hours
-
-Example:
-
-```text
-Current Teams:
-18
-
-Recommended Capacity:
-15
-
-Benefits:
-
-✓ Earlier finish time
-✓ Better weather recovery
-✓ Reduced scheduling pressure
-```
-
----
-
-## Dynamic Re-Scheduling
-
-Tournament operations are unpredictable.
-
-DiamondOps is being designed to support real-time schedule adaptation when:
-
-* Fields become unavailable
-* Weather causes delays
-* Games exceed expected duration
-* Officials become unavailable
-* Teams withdraw
-
-Rather than rebuilding an entire tournament schedule, DiamondOps will perform a targeted re-solve focused only on impacted games.
-
----
-
-## Field Offline Simulation
-
-Current proof-of-concept functionality allows directors to simulate taking a field offline.
-
-Future versions will:
-
-1. Identify impacted games
-2. Calculate scheduling impact
-3. Recommend mitigation options
-4. Re-optimize assignments
-5. Preserve tournament timelines where possible
-
-Example:
-
-```text
-Field Offline:
-Championship Complex
-
-Affected Games:
-8
-
-Recommendations:
-
-- Reduce game duration by 10 minutes
-- Extend play by 45 minutes
-- Move 3 games to alternate fields
-```
-
----
-
-## Resource-Aware Scheduling (Roadmap)
-
-Games should only be scheduled when the required resource triad exists:
-
-```text
-Team A + Team B + Umpire
-```
-
-Future versions will optimize scheduling based on:
-
-* Official availability
-* Field availability
-* Team travel considerations
-
----
-
-## Linked Entity Protection (Roadmap)
-
-Many tournaments involve:
-
-* Coaches managing multiple teams
-* Players competing across divisions
-* Shared staff resources
-
-DiamondOps will support linked entities and automatically prevent scheduling conflicts.
-
----
-
-## Draft → Publish Workflow (Roadmap)
-
-### Draft
-
-* Optimization runs
-* Conflicts identified
-* Travel impact calculated
-* Manual adjustments allowed
-
-### Publish
-
-* Schedule finalized
-* Notifications distributed
-* Teams receive assignments
-
----
-
-# Performance Goals
-
-| Metric                 | Target                    |
-| ---------------------- | ------------------------- |
-| Schedule Re-Solve      | < 5 seconds               |
-| Supported Teams        | 10–100+                   |
-| Field Closure Recovery | Real-Time                 |
-| Conflict Detection     | Instant                   |
-| Travel Optimization    | Top 25% Seeds Prioritized |
-
----
-
-# Success Metrics
-
-## Proximity Gain
-
-Reduction in average travel time for top-seeded teams compared to traditional scheduling methods.
-
-## Delay Mitigation
-
-Reduction in cascading field delays through duration enforcement and buffer management.
-
-## Resolution Speed
-
-Time required to generate an optimized schedule following a disruption.
-
----
-
-# Roadmap
-
-## Phase 1 (Current)
-
-* Console-based demos
-* Capacity planner
-* Stress testing
-* Bye detection
-* Travel optimization foundations
-* Field offline simulation
-
-## Phase 2
-
-* Travel matrix generation
-* Travel Impact Reports
-* Rank-weighted optimization engine
-* Targeted re-solve framework
-
-## Phase 3
-
-* Linked entity conflict detection
-* Umpire optimization
-* Dynamic tournament operations
-
-## Phase 4
-
-* Web dashboard
-* Weather integrations
-* Predictive delay modeling
-* Live tournament operations center
-* Mobile notifications
-
----
-
-# Vision
-
-DiamondOps exists to answer a simple question:
-
-> If a team earns a top seed, shouldn't they also earn better tournament logistics?
-
-By optimizing travel, reducing operational complexity, and helping directors adapt to real-world disruptions, DiamondOps aims to create a better tournament experience for everyone involved.

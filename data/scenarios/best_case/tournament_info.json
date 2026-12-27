@@ -1,0 +1,23 @@
+{
+  "name": "Omaha 15U Classic \u2014 Best Case",
+  "location": "Omaha, NE",
+  "dates": [
+    "2026-07-17",
+    "2026-07-18",
+    "2026-07-19"
+  ],
+  "divisions": [
+    "15U"
+  ],
+  "pool_games_guarantee": 3,
+  "bracket_size": 8,
+  "min_game_length": 75,
+  "max_game_length": 105,
+  "buffer_minutes": 15,
+  "start_hour": 8,
+  "end_hour": 21,
+  "prime_start_hour": 10,
+  "prime_end_hour": 18,
+  "freeze_horizon_minutes": 60,
+  "description": "Clean balanced baseline scenario with zero conflicts."
+}
