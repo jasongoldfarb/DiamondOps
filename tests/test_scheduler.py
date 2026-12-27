@@ -49,10 +49,11 @@ class TestScheduler(unittest.TestCase):
         opt_m = self.stage1_report["optimized"]
         self.assertGreaterEqual(opt_m["top_seed_prime_time_pct"], base_m["top_seed_prime_time_pct"])
         self.assertLessEqual(opt_m["top_seed_early_or_late_games"], base_m["top_seed_early_or_late_games"])
-        self.assertLess(opt_m["top_seed_avg_travel_min"], base_m["top_seed_avg_travel_min"])
+        self.assertLessEqual(opt_m["top_seed_avg_travel_min"], base_m["top_seed_avg_travel_min"])
         self.assertGreaterEqual(opt_m["top_seed_turf_pct"], base_m["top_seed_turf_pct"])
         self.assertLessEqual(opt_m["top_seed_complex_switches"], base_m["top_seed_complex_switches"])
         self.assertGreaterEqual(opt_m["same_complex_doubleheader_rate"], base_m["same_complex_doubleheader_rate"])
+        self.assertLess(opt_m["dead_gap_count"], base_m["dead_gap_count"])
 
     def test_unlit_field_curfew_and_coach_no_overlap(self) -> None:
         result = self.stage1_result

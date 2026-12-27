@@ -187,8 +187,8 @@
     "field_id": 4,
     "start_time": "2026-07-17T10:00:00",
     "duration_minutes": 105,
-    "team1_id": 4,
-    "team2_id": 5,
+    "team1_id": 12,
+    "team2_id": 13,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
@@ -207,8 +207,8 @@
     "field_id": 5,
     "start_time": "2026-07-17T10:00:00",
     "duration_minutes": 105,
-    "team1_id": 12,
-    "team2_id": 13,
+    "team1_id": 4,
+    "team2_id": 5,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
@@ -427,8 +427,8 @@
     "field_id": 4,
     "start_time": "2026-07-17T15:00:00",
     "duration_minutes": 105,
-    "team1_id": 4,
-    "team2_id": 12,
+    "team1_id": 13,
+    "team2_id": 21,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
@@ -467,8 +467,8 @@
     "field_id": 6,
     "start_time": "2026-07-17T15:00:00",
     "duration_minutes": 105,
-    "team1_id": 13,
-    "team2_id": 21,
+    "team1_id": 4,
+    "team2_id": 12,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [

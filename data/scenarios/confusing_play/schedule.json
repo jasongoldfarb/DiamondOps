@@ -268,8 +268,8 @@
     "field_id": 4,
     "start_time": "2026-07-17T10:00:00",
     "duration_minutes": 105,
-    "team1_id": 4,
-    "team2_id": 5,
+    "team1_id": 12,
+    "team2_id": 13,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
@@ -278,10 +278,10 @@
     "status": "completed",
     "result": {
       "team1_score": 6,
-      "team2_score": 1,
+      "team2_score": 3,
       "innings_played": 6.0,
-      "winner_id": 4,
-      "loser_id": 5,
+      "winner_id": 12,
+      "loser_id": 13,
       "is_forfeit": false,
       "is_tie": false,
       "rain_shortened": false
@@ -297,8 +297,8 @@
     "field_id": 5,
     "start_time": "2026-07-17T10:00:00",
     "duration_minutes": 105,
-    "team1_id": 12,
-    "team2_id": 13,
+    "team1_id": 4,
+    "team2_id": 5,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
@@ -307,10 +307,10 @@
     "status": "completed",
     "result": {
       "team1_score": 6,
-      "team2_score": 3,
+      "team2_score": 1,
       "innings_played": 6.0,
-      "winner_id": 12,
-      "loser_id": 13,
+      "winner_id": 4,
+      "loser_id": 5,
       "is_forfeit": false,
       "is_tie": false,
       "rain_shortened": false
@@ -616,8 +616,8 @@
     "field_id": 4,
     "start_time": "2026-07-17T15:00:00",
     "duration_minutes": 105,
-    "team1_id": 4,
-    "team2_id": 12,
+    "team1_id": 13,
+    "team2_id": 21,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
@@ -626,10 +626,10 @@
     "status": "completed",
     "result": {
       "team1_score": 5,
-      "team2_score": 2,
+      "team2_score": 3,
       "innings_played": 6.0,
-      "winner_id": 4,
-      "loser_id": 12,
+      "winner_id": 13,
+      "loser_id": 21,
       "is_forfeit": false,
       "is_tie": false,
       "rain_shortened": false
@@ -674,8 +674,8 @@
     "field_id": 6,
     "start_time": "2026-07-17T15:00:00",
     "duration_minutes": 105,
-    "team1_id": 13,
-    "team2_id": 21,
+    "team1_id": 4,
+    "team2_id": 12,
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
@@ -684,10 +684,10 @@
     "status": "completed",
     "result": {
       "team1_score": 5,
-      "team2_score": 3,
+      "team2_score": 2,
       "innings_played": 6.0,
-      "winner_id": 13,
-      "loser_id": 21,
+      "winner_id": 4,
+      "loser_id": 12,
       "is_forfeit": false,
       "is_tie": false,
       "rain_shortened": false

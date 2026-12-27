@@ -54,6 +54,7 @@ from diamondops.travel import (
     save_travel_matrix,
     travel_miles,
 )
+from diamondops.umpires import UmpireAssignmentResult, assign_umpires
 from diamondops.validator import validate_tournament
 
 __all__ = [
@@ -68,6 +69,7 @@ __all__ = [
     "TravelEntry",
     "TravelMatrix",
     "Umpire",
+    "UmpireAssignmentResult",
     "ValidationIssue",
     "BracketMatchup",
     "BracketSeedingResult",
@@ -79,6 +81,7 @@ __all__ = [
     "StandingsReport",
     "TeamStanding",
     "assign_fields",
+    "assign_umpires",
     "audit_pools",
     "bracket_games",
     "build_impact_report",
