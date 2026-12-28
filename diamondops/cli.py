@@ -71,7 +71,8 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     guarantee = args.guarantee if args.guarantee is not None else data.config.pool_games_guarantee
     bracket_size = args.bracket_size if args.bracket_size is not None else data.config.bracket_size
     days = max(1, len(data.config.dates))
-    open_fields = sum(1 for f in data.fields if f.is_available)
+    open_field_objs = [f for f in data.fields if f.is_available]
+    open_fields = len(open_field_objs)
     active_teams = sum(1 for t in data.teams if t.is_active)
 
     report = suggest_game_duration(
@@ -85,6 +86,8 @@ def _cmd_plan(args: argparse.Namespace) -> int:
         max_game_length=data.config.max_game_length,
         buffer=data.config.buffer_minutes,
         bracket_size=bracket_size,
+        field_configs=open_field_objs,
+        unlit_curfew_hour=data.config.unlit_curfew_hour,
     )
     sweep = stress_test(
         teams=active_teams,
@@ -97,6 +100,8 @@ def _cmd_plan(args: argparse.Namespace) -> int:
         max_game_length=data.config.max_game_length,
         buffer=data.config.buffer_minutes,
         bracket_size=bracket_size,
+        field_configs=open_field_objs,
+        unlit_curfew_hour=data.config.unlit_curfew_hour,
     )
     if args.json:
         _emit_json({"health_report": report, "stress_test": sweep})

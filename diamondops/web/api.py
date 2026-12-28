@@ -623,6 +623,7 @@ def get_overview(
         else (bracket_size if bracket_size is not None else data.config.bracket_size)
     )
 
+    open_field_objs = [f for f in data.fields if f.is_available]
     health_report = suggest_game_duration(
         teams=active_teams,
         guarantee=eff_guarantee,
@@ -635,6 +636,8 @@ def get_overview(
         buffer=data.config.buffer_minutes,
         bracket_size=eff_bracket,
         all_teams_bracket=all_teams_bracket,
+        field_configs=open_field_objs,
+        unlit_curfew_hour=data.config.unlit_curfew_hour,
     )
     sweep = stress_test(
         teams=active_teams,
@@ -649,6 +652,8 @@ def get_overview(
         step=4,
         bracket_size=eff_bracket,
         all_teams_bracket=all_teams_bracket,
+        field_configs=open_field_objs,
+        unlit_curfew_hour=data.config.unlit_curfew_hour,
     )
 
     storm_active = (
@@ -683,6 +688,9 @@ def get_overview(
             delay_minutes=delay_minutes,
             bracket_size=eff_bracket,
             all_teams_bracket=all_teams_bracket,
+            all_fields=data.fields,
+            open_field_objs=open_field_objs,
+            unlit_curfew_hour=data.config.unlit_curfew_hour,
         )
 
     display_util = storm_impact["after"]["utilization"] if storm_impact else health_report["utilization"]
@@ -714,6 +722,7 @@ def get_overview(
             "buffer_minutes": data.config.buffer_minutes,
             "start_hour": data.config.start_hour,
             "end_hour": data.config.end_hour,
+            "unlit_curfew_hour": data.config.unlit_curfew_hour,
             "prime_start_hour": data.config.prime_start_hour,
             "prime_end_hour": data.config.prime_end_hour,
             "freeze_horizon_minutes": data.config.freeze_horizon_minutes,

@@ -79,7 +79,7 @@ def assign_umpires(
             continue
         st = datetime.fromisoformat(g.start_time)
         en = st + timedelta(minutes=int(g.duration_minutes))
-        req = bracket_umpires if g.round.strip().lower() in ("semifinal", "championship") else pool_umpires
+        req = bracket_umpires if g.round.strip().lower() != "pool_play" else pool_umpires
         target_games.append((g, (st, en), req))
 
     if not target_games:

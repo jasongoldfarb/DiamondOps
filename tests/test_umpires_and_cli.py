@@ -31,8 +31,24 @@ class TestUmpiresAndCLI(unittest.TestCase):
 
         ump_by_id = {u.id: u for u in data.umpires}
         for g in res.schedule:
+            expected_count = 2 if g.round != "pool_play" else 1
+            self.assertEqual(len(g.umpire_ids), expected_count, f"Game {g.id} ({g.round}) umpire count")
             for uid in g.umpire_ids:
                 self.assertIn(g.division, ump_by_id[uid].certified_divisions)
+
+    def test_validator_flags_tight_field_turnaround_warning(self) -> None:
+        data = TournamentData(
+            config=TournamentConfig(dates=["2026-07-17"], divisions=["15U"], buffer_minutes=30),
+            hotels=[Hotel(id=1, name="H", address="", lat=41.2, lng=-96.1)],
+            fields=[Field(id=1, name="F1", complex="A", address="", lat=41.2, lng=-96.1)],
+            teams=[Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 5)],
+            schedule=[
+                Game(id=1, round="pool_play", field_id=1, start_time="2026-07-17T08:00:00", duration_minutes=105, team1_id=1, team2_id=2),
+                Game(id=2, round="pool_play", field_id=1, start_time="2026-07-17T10:00:00", duration_minutes=105, team1_id=3, team2_id=4),
+            ],
+        )
+        issues = validate_tournament(data)
+        self.assertTrue(any(i.code == "FIELD_TURNAROUND_BUFFER" and i.severity == "warning" for i in issues))
 
     def test_assign_umpires_understaffed_warns_gracefully(self) -> None:
         data = TournamentData(

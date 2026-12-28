@@ -7,6 +7,7 @@ from pathlib import Path
 from diamondops.models import Field, Hotel, Team, TournamentConfig, TournamentData
 from diamondops.travel import (
     build_travel_matrix,
+    estimate_complex_drive_minutes,
     estimate_drive_minutes,
     get_team_drive_minutes,
     load_travel_matrix,
@@ -36,15 +37,28 @@ class TestModelsAndTravel(unittest.TestCase):
         hilton = Hotel(id=1, name="Hilton Omaha Downtown", address="", lat=41.2636, lng=-95.9301)
         champ = Field(id=1, name="Championship Complex - Field 1", address="", lat=41.2045, lng=-96.1568)
         dist = travel_miles(hilton, champ)
-        # ~12.46 miles (~20.05 km)
-        self.assertGreater(dist, 11.5)
-        self.assertLess(dist, 13.5)
+        # ~12.46 straight-line miles * 1.25 road circuity = ~15.58 road miles (~20.05 km straight-line)
+        self.assertAlmostEqual(dist, 15.58, delta=0.1)
 
     def test_travel_miles_raises_on_missing_coordinates(self) -> None:
         h = Hotel(id=1, name="NoCoords", address="", lat=None, lng=-95.9)
         f = Field(id=1, name="Field 1", address="", lat=41.2, lng=-96.1)
         with self.assertRaises(ValueError):
             travel_miles(h, f)
+
+    def test_road_circuity_and_complex_drive_estimates(self) -> None:
+        h = Hotel(id=1, name="Hilton", address="", lat=41.2636, lng=-95.9301)
+        f1 = Field(id=1, name="Champ - F1", address="", complex="Championship", lat=41.2045, lng=-96.1568)
+        f2 = Field(id=2, name="Champ - F2", address="", complex="Championship", lat=41.2048, lng=-96.1558)
+        f5 = Field(id=5, name="River - F5", address="", complex="Riverfront", lat=41.2682, lng=-95.9245)
+        f_nc = Field(id=6, name="NoCoords", address="", complex="Other")
+
+        with self.assertRaises(ValueError):
+            travel_miles(h, f1, road_circuity=0.0)
+        self.assertAlmostEqual(estimate_drive_minutes(15.0), 25.0, places=1)
+        self.assertEqual(estimate_complex_drive_minutes(f1, f2), 0.0)
+        self.assertGreater(estimate_complex_drive_minutes(f1, f5) or 0.0, 20.0)
+        self.assertIsNone(estimate_complex_drive_minutes(f1, f_nc))
 
     def test_travel_matrix_build_and_round_trip(self) -> None:
         hotels = [

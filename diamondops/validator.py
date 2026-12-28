@@ -99,6 +99,39 @@ def _check_transit_buffers(
                 )
 
 
+def _check_field_turnaround_buffers(
+    grouped: Dict[object, List[Tuple[Game, Tuple[datetime, datetime]]]],
+    buffer_minutes: int,
+    issues: List[ValidationIssue],
+) -> None:
+    if buffer_minutes <= 0:
+        return
+    for field_id, items in sorted(grouped.items(), key=lambda kv: str(kv[0])):
+        ordered = sorted(items, key=lambda pair: (pair[1][0], pair[0].id))
+        for i in range(len(ordered) - 1):
+            g1, w1 = ordered[i]
+            g2, w2 = ordered[i + 1]
+            if w1[0].date() != w2[0].date():
+                continue
+            gap_minutes = (w2[0] - w1[1]).total_seconds() / 60.0
+            if 0.0 <= gap_minutes < buffer_minutes:
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="FIELD_TURNAROUND_BUFFER",
+                        message=(
+                            f"Field {field_id} has only {gap_minutes:.0f}m turnaround between "
+                            f"Game {g1.id} and Game {g2.id} (< {buffer_minutes}m buffer)"
+                        ),
+                        entity_ids={
+                            "field_id": field_id,
+                            "game_ids": [g1.id, g2.id],
+                            "gap_minutes": round(gap_minutes, 1),
+                        },
+                    )
+                )
+
+
 def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) -> List[ValidationIssue]:
     """Validate structural integrity, conflicts, pool balance, curfews, and division rules."""
     issues: List[ValidationIssue] = []
@@ -208,7 +241,7 @@ def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) 
         min_pool = min(pool_means, key=lambda p: pool_means[p])
         max_pool = max(pool_means, key=lambda p: pool_means[p])
         spread = pool_means[max_pool] - pool_means[min_pool]
-        threshold = max(4.0, len(data.teams) * 0.15)
+        threshold = max(2.5, len(data.teams) * 0.12)
         if spread > threshold:
             issues.append(
                 ValidationIssue(
@@ -365,9 +398,10 @@ def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) 
         if is_scheduled and field_obj is not None:
             end_dt = window[1]
             end_minutes = end_dt.hour * 60 + end_dt.minute
-            curfew_minutes = field_obj.curfew_hour * 60
+            curfew_minutes = int(round(float(field_obj.curfew_hour) * 60))
+            unlit_minutes = int(round(float(data.config.unlit_curfew_hour) * 60))
             if not field_obj.has_lights:
-                curfew_minutes = min(curfew_minutes, UNLIT_CURFEW_MINUTES)
+                curfew_minutes = min(curfew_minutes, unlit_minutes)
             if end_dt.date() > window[0].date() or end_minutes > curfew_minutes:
                 issues.append(
                     ValidationIssue(
@@ -397,6 +431,7 @@ def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) 
     _check_overlap_group(field_windows, "FIELD_DOUBLE_BOOKED", "Field", "field_id", issues)
     _check_overlap_group(coach_windows, "COACH_DOUBLE_BOOKED", "Coach", "head_coach", issues)
     _check_overlap_group(umpire_windows, "UMPIRE_DOUBLE_BOOKED", "Umpire", "umpire_id", issues)
+    _check_field_turnaround_buffers(field_windows, int(data.config.buffer_minutes), issues)
     _check_transit_buffers(
         coach_windows, field_by_id, transit_buffer_minutes, "COACH_TRANSIT_BUFFER", "Coach", "head_coach", issues
     )

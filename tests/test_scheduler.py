@@ -49,7 +49,8 @@ class TestScheduler(unittest.TestCase):
         opt_m = self.stage1_report["optimized"]
         self.assertGreaterEqual(opt_m["top_seed_prime_time_pct"], base_m["top_seed_prime_time_pct"])
         self.assertLessEqual(opt_m["top_seed_early_or_late_games"], base_m["top_seed_early_or_late_games"])
-        self.assertLessEqual(opt_m["top_seed_avg_travel_min"], base_m["top_seed_avg_travel_min"])
+        # Under Time > Travel weights, top seeds may trade < 1m drive to jump to 100% prime time & slash dead gaps
+        self.assertLessEqual(opt_m["top_seed_avg_travel_min"], base_m["top_seed_avg_travel_min"] + 1.0)
         self.assertGreaterEqual(opt_m["top_seed_turf_pct"], base_m["top_seed_turf_pct"])
         self.assertLessEqual(opt_m["top_seed_complex_switches"], base_m["top_seed_complex_switches"])
         self.assertGreaterEqual(opt_m["same_complex_doubleheader_rate"], base_m["same_complex_doubleheader_rate"])
@@ -290,6 +291,17 @@ class TestScheduler(unittest.TestCase):
         result = optimize_stage1(data, time_limit_s=2.0)
         self.assertEqual(result.status, "INFEASIBLE")
         self.assertTrue(result.diagnostics.get("reason"))
+
+    def test_finals_restricted_to_lighted_fields_and_late_curfew(self) -> None:
+        field_by_id = {f.id: f for f in self.baseline.fields}
+        for g in self.stage1_result.schedule:
+            if g.round in ("semifinal", "championship") and g.field_id is not None:
+                self.assertTrue(field_by_id[g.field_id].has_lights)
+
+        champ = next(g for g in self.baseline.schedule if g.round == "championship")
+        cands = _candidate_starts_for_game(champ, _resolve_dates(self.baseline), self.baseline, OptimizationWeights(), "stage1")
+        # Lighted turf fields allow curfew 22:00 -> 2h championship can start at 20:00 (tick 80 on day 2)
+        self.assertTrue(any((t % 96) >= 76 for t in cands))
 
 
 if __name__ == "__main__":

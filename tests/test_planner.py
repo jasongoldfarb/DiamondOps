@@ -115,6 +115,67 @@ class TestPlanner(unittest.TestCase):
             for key in ("teams", "games_required", "game_length", "available_slots", "utilization", "risk", "status"):
                 self.assertIn(key, row)
 
+    def test_per_field_curfews_odd_pool_note_and_additive_storm_delta(self) -> None:
+        from diamondops.models import Field
+
+        fields = [
+            Field(id=1, name="F1", address="", has_lights=True, curfew_hour=22),
+            Field(id=2, name="F2", address="", has_lights=False, curfew_hour=20),
+        ]
+        rep = suggest_game_duration(
+            teams=5,
+            guarantee=3,
+            fields=2,
+            days=1,
+            start_hour=8,
+            end_hour=21,
+            min_game_length=75,
+            max_game_length=105,
+            buffer=30,
+            field_configs=fields,
+            unlit_curfew_hour=19.0,
+        )
+        self.assertEqual(rep["odd_pool_matchup_note"], "1 team plays an extra pool game to balance matchups")
+        self.assertIn(rep["odd_pool_matchup_note"], rep["recommendations"])
+        # At 105m: F1=780//135=5, F2 (unlit 19:00)=660//135=4 -> 9 slots (8/9=88.9% >= 85%)
+        # Auto-steps to 100m (130m slot): F1=780//130=6, F2=660//130=5 -> 11 slots (8/11=72.7%)
+        self.assertEqual(rep["max_game_length_utilization"], 88.9)
+        self.assertEqual(rep["game_length"], 100)
+        self.assertEqual(rep["available_slots"], 11)
+
+        all_f = [
+            Field(id=1, name="F1", address="", has_lights=True, curfew_hour=22),
+            Field(id=2, name="F2", address="", has_lights=True, curfew_hour=21),
+            Field(id=3, name="F3", address="", has_lights=False, curfew_hour=20),
+        ]
+        impact = compute_storm_capacity_impact(
+            teams=10,
+            guarantee=3,
+            total_fields=3,
+            open_fields=2,
+            dates=["2026-07-17", "2026-07-18"],
+            start_hour=8,
+            end_hour=21,
+            min_game_length=75,
+            max_game_length=105,
+            buffer=30,
+            now_iso="2026-07-17T13:00:00",
+            completed_games=4,
+            delay_minutes=30,
+            all_fields=all_f,
+            open_field_objs=all_f[:2],
+            unlit_curfew_hour=20.5,
+        )
+        d = impact["delta"]
+        self.assertEqual(
+            impact["before"]["original_slots"]
+            - d["flooded_field_slots_lost"]
+            - d["elapsed_slots"]
+            - d["delay_slots_lost"]
+            + d["compression_slots_gained"],
+            impact["after"]["remaining_slots"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

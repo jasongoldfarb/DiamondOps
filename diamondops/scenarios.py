@@ -254,10 +254,10 @@ def _pool_matchups(pool_teams: List[Team]) -> List[Tuple[int, int]]:
 def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
     """
     Build a conflict-free 43-game 15U schedule (36 pool play + 7 bracket).
-    Slot stride = 120 minutes (105m game + 15m buffer) across 6 fields.
+    Slot stride = 135 minutes (105m game + 30m buffer) across 6 fields.
     Pool play: Fri 7/17 (4 waves x 6 = 24 games) + Sat 7/18 AM (2 waves x 6 = 12 games).
-    Bracket: Sat 7/18 PM (4 QF) + Sun 7/19 (2 SF + 1 Champ).
-    Zero team, field, or coach overlaps; zero curfew violations (even unlit Field 6 ends <= 18:00).
+    Bracket: Sat 7/18 PM (4 QF at 15:00, leaving a 12:30 storm-makeup wave) + Sun 7/19 (2 SF + 1 Champ).
+    Zero team, field, or coach overlaps; zero curfew violations (even unlit Field 6 ends <= 17:00).
     """
     by_pool: Dict[str, List[Team]] = {"A": [], "B": [], "C": [], "D": []}
     for t in teams:
@@ -290,11 +290,11 @@ def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
     waves = [
         # (iso_start, pool_pair, round_index_0_based)
         ("2026-07-17T08:00:00", chosen_pair[0], 0),
-        ("2026-07-17T10:00:00", chosen_pair[1], 0),
+        ("2026-07-17T10:15:00", chosen_pair[1], 0),
         ("2026-07-17T13:00:00", chosen_pair[0], 1),
-        ("2026-07-17T15:00:00", chosen_pair[1], 1),
+        ("2026-07-17T15:15:00", chosen_pair[1], 1),
         ("2026-07-18T08:00:00", chosen_pair[0], 2),
-        ("2026-07-18T10:00:00", chosen_pair[1], 2),
+        ("2026-07-18T10:15:00", chosen_pair[1], 2),
     ]
 
     team_coach = {t.id: t.head_coach for t in teams}
@@ -337,15 +337,15 @@ def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
             )
             gid += 1
 
-    # 8-team single-elim bracket (Quarterfinals Sat PM, Semis + Champ Sun)
+    # 8-team single-elim bracket (Quarterfinals Sat 15:00, Semis + Champ Sun; 2 umpires on all bracket games)
     qf_specs = [
-        (1, "2026-07-18T14:00:00", "Seed #1", "Seed #8"),
-        (2, "2026-07-18T14:00:00", "Seed #4", "Seed #5"),
-        (3, "2026-07-18T14:00:00", "Seed #2", "Seed #7"),
-        (4, "2026-07-18T14:00:00", "Seed #3", "Seed #6"),
+        (1, "2026-07-18T15:00:00", "Seed #1", "Seed #8", [1, 7]),
+        (2, "2026-07-18T15:00:00", "Seed #4", "Seed #5", [2, 8]),
+        (3, "2026-07-18T15:00:00", "Seed #2", "Seed #7", [3, 9]),
+        (4, "2026-07-18T15:00:00", "Seed #3", "Seed #6", [4, 10]),
     ]
     qf_ids: List[int] = []
-    for fid, start_iso, ph1, ph2 in qf_specs:
+    for fid, start_iso, ph1, ph2, ump_ids in qf_specs:
         schedule.append(
             {
                 "id": gid,
@@ -359,7 +359,7 @@ def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
                 "team2_id": None,
                 "team1_placeholder": ph1,
                 "team2_placeholder": ph2,
-                "umpire_ids": [fid],
+                "umpire_ids": ump_ids,
                 "status": "scheduled",
                 "result": None,
                 "feeder_game1_id": None,
@@ -454,9 +454,10 @@ def _tournament_info(name: str, description: str) -> Dict[str, Any]:
         "bracket_size": 8,
         "min_game_length": 75,
         "max_game_length": 105,
-        "buffer_minutes": 15,
+        "buffer_minutes": 30,
         "start_hour": 8,
         "end_hour": 21,
+        "unlit_curfew_hour": 20.5,
         "prime_start_hour": 10,
         "prime_end_hour": 18,
         "freeze_horizon_minutes": 60,

@@ -203,6 +203,7 @@ def _parse_policy(raw: Optional[Dict[str, Any]]) -> SeedingPolicy:
         pool_winners_seed_first=bool(raw.get("pool_winners_seed_first", default.pool_winners_seed_first)),
         avoid_same_org_in_pool=bool(raw.get("avoid_same_org_in_pool", default.avoid_same_org_in_pool)),
         avoid_same_coach_in_pool=bool(raw.get("avoid_same_coach_in_pool", default.avoid_same_coach_in_pool)),
+        regulation_innings=float(raw.get("regulation_innings", default.regulation_innings)),
     )
 
 
@@ -222,9 +223,10 @@ def _parse_config(info: Optional[Dict[str, Any]], team_divisions: List[str], nam
         bracket_size=int(info.get("bracket_size", 8)),
         min_game_length=int(info.get("min_game_length", 75)),
         max_game_length=int(info.get("max_game_length", 105)),
-        buffer_minutes=int(info.get("buffer_minutes", 15)),
-        start_hour=int(info.get("start_hour", 8)),
-        end_hour=int(info.get("end_hour", 21)),
+        buffer_minutes=int(info.get("buffer_minutes", 30)),
+        start_hour=float(info.get("start_hour", 8.0)),
+        end_hour=float(info.get("end_hour", 21.0)),
+        unlit_curfew_hour=float(info.get("unlit_curfew_hour", 20.5)),
         prime_start_hour=int(info.get("prime_start_hour", 10)),
         prime_end_hour=int(info.get("prime_end_hour", 18)),
         freeze_horizon_minutes=int(info.get("freeze_horizon_minutes", 60)),
