@@ -112,12 +112,16 @@ def create_app() -> FastAPI:
         guarantee: Optional[int] = Query(default=None, ge=1, le=12),
         bracket_size: Optional[int] = Query(default=None, ge=0, le=64),
         bracket_format: Optional[str] = Query(default=None),
+        fields_override: Optional[int] = Query(default=None, ge=1, le=40),
+        extra_hours: int = Query(default=0, ge=0, le=4),
     ) -> Response:
         payload = get_overview(
             scenario_id=scenario,
             guarantee=guarantee,
             bracket_size=bracket_size,
             bracket_format=bracket_format,
+            fields_override=fields_override,
+            extra_hours=extra_hours,
         )
         return StrictJSONResponse(payload)
 

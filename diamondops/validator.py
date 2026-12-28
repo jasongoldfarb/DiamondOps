@@ -135,7 +135,30 @@ def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) 
     # 2. Team references, pool balance, and pool org/coach collisions
     pools: Dict[str, List[Team]] = defaultdict(list)
     for team in data.teams:
-        if team.hotel_id not in hotel_by_id:
+        if team.is_local:
+            if team.hotel_id is not None and team.hotel_id not in hotel_by_id:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="UNKNOWN_REFERENCE",
+                        message=f"Team '{team.name}' (id={team.id}) references unknown hotel_id={team.hotel_id}",
+                        entity_ids={"team_id": team.id, "hotel_id": team.hotel_id},
+                    )
+                )
+            elif (
+                team.hotel_id is None
+                and (team.home_lat is None or team.home_lng is None)
+                and data.travel_matrix is None
+            ):
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="MISSING_COORDINATES",
+                        message=f"Local team '{team.name}' (id={team.id}) is missing home_lat/home_lng coordinates",
+                        entity_ids={"team_id": team.id},
+                    )
+                )
+        elif team.hotel_id is None or team.hotel_id not in hotel_by_id:
             issues.append(
                 ValidationIssue(
                     severity="error",

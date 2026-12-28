@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from diamondops.models import Field, Game, Team, TournamentData, TravelMatrix
 from diamondops.seeding import BracketSeedingResult
-from diamondops.travel import ensure_travel_matrix
+from diamondops.travel import ensure_travel_matrix, get_team_drive_minutes
 
 TICKS_PER_DAY = 96  # 15-minute increments
 UNLIT_CURFEW_MINUTES = 20 * 60 + 30  # 20:30
@@ -239,13 +239,22 @@ def _collect_soft_warnings(
             t_obj = team_by_id[tid]
             team_games_by_day[(tid, day_str)].append((st, en, g))
             if travel_matrix is not None and compat:
-                mins = travel_matrix.get_minutes(t_obj.hotel_id, g.field_id)
-                best = min(travel_matrix.get_minutes(t_obj.hotel_id, f.id) for f in compat)
-                if mins - best > weights.travel_regret_cap_minutes + 0.05:
-                    warnings.append(
-                        f"Travel regret: Team '{t_obj.name}' Game {g.id} drive {mins:.1f}m "
-                        f"exceeds best option {best:.1f}m by {mins - best:.1f}m"
+                mins = get_team_drive_minutes(t_obj, g.field_id, travel_matrix, field_by_id=field_by_id)
+                cand_mins = [
+                    m
+                    for m in (
+                        get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=field_by_id)
+                        for f in compat
                     )
+                    if m is not None
+                ]
+                if mins is not None and cand_mins:
+                    best = min(cand_mins)
+                    if mins - best > weights.travel_regret_cap_minutes + 0.05:
+                        warnings.append(
+                            f"Travel regret: Team '{t_obj.name}' Game {g.id} drive {mins:.1f}m "
+                            f"exceeds best option {best:.1f}m by {mins - best:.1f}m"
+                        )
 
     for (tid, day_str), items in sorted(team_games_by_day.items()):
         ordered = sorted(items, key=lambda x: x[0])
@@ -508,11 +517,21 @@ def _add_game_vars_and_hard_constraints(
         mv.objective_terms.append(tc_var)
 
         if travel_matrix is not None and t_weights:
+            compat_by_id = {f.id: f for f in compat}
             for tid, tw in t_weights.items():
-                hotel_id = team_by_id[tid].hotel_id
-                best_mins = min(travel_matrix.get_minutes(hotel_id, f.id) for f in compat)
+                t_obj = team_by_id[tid]
+                field_mins = {
+                    f.id: get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=compat_by_id)
+                    for f in compat
+                }
+                valid_mins = [m for m in field_mins.values() if m is not None]
+                if not valid_mins:
+                    continue
+                best_mins = min(valid_mins)
                 for f in compat:
-                    mins = travel_matrix.get_minutes(hotel_id, f.id)
+                    mins = field_mins[f.id]
+                    if mins is None:
+                        continue
                     travel_cost = int(round(mins * weights.travel_per_minute * tw))
                     regret = max(0.0, mins - best_mins - weights.travel_regret_cap_minutes)
                     regret_cost = int(round(regret * weights.travel_regret_penalty_per_min))

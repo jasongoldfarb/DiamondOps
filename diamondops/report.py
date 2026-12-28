@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from diamondops.models import Field, Team, TournamentData
-from diamondops.travel import ensure_travel_matrix
+from diamondops.travel import ensure_travel_matrix, get_team_drive_minutes
 from diamondops.validator import validate_tournament
 
 
@@ -80,7 +80,7 @@ def evaluate_schedule_metrics(
             if is_prime:
                 all_prime += 1
 
-            mins = matrix.get_minutes(t_obj.hotel_id, g.field_id) if matrix else None
+            mins = get_team_drive_minutes(t_obj, g.field_id, matrix, field_by_id=field_by_id)
             if mins is not None:
                 all_travel.append(mins)
 

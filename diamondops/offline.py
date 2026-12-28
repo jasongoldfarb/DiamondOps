@@ -22,7 +22,7 @@ from diamondops.scheduler import (
     _tick_to_iso,
     _time_tier_cost,
 )
-from diamondops.travel import ensure_travel_matrix
+from diamondops.travel import ensure_travel_matrix, get_team_drive_minutes
 from diamondops.validator import validate_tournament
 
 VALID_PRESETS = ("minimal_churn", "compress_and_extend", "protect_top_seeds")
@@ -558,7 +558,9 @@ def _solve_disruption_model(
                     if tid is None or tid not in team_by_id:
                         continue
                     tw = 5 if (preset == "protect_top_seeds" and team_by_id[tid].seed <= top_cutoff) else 1
-                    f_cost += int(round(travel_matrix.get_minutes(team_by_id[tid].hotel_id, f.id) * 10 * tw))
+                    mins = get_team_drive_minutes(team_by_id[tid], f.id, travel_matrix, field_by_id=field_by_id)
+                    if mins is not None:
+                        f_cost += int(round(mins * 10 * tw))
             if f.surface.strip().lower() != "turf":
                 f_cost += 600 if (preset == "protect_top_seeds" and has_top_seed) else 50
             if orig_f is not None and f.id != orig_f.id:

@@ -256,7 +256,14 @@
 
   async function loadScenario(
     scenarioId,
-    { guarantee = null, bracketSize = null, bracketFormat = null, preserveResults = false } = {}
+    {
+      guarantee = null,
+      bracketSize = null,
+      bracketFormat = null,
+      fieldsOverride = null,
+      extraHours = null,
+      preserveResults = false,
+    } = {}
   ) {
     state.scenarioId = scenarioId;
     if (!preserveResults) {
@@ -276,6 +283,8 @@
     if (guarantee !== null) params.set("guarantee", String(guarantee));
     if (bracketFormat !== null) params.set("bracket_format", String(bracketFormat));
     if (bracketSize !== null) params.set("bracket_size", String(bracketSize));
+    if (fieldsOverride !== null) params.set("fields_override", String(fieldsOverride));
+    if (extraHours !== null && Number(extraHours) > 0) params.set("extra_hours", String(extraHours));
 
     try {
       const data = await apiGet(`/api/overview?${params.toString()}`);
@@ -353,11 +362,19 @@
       banner.className = "context-banner hidden";
     }
 
+    const teamSubParts = [];
+    if (k.withdrawn_teams > 0) teamSubParts.push(`${k.withdrawn_teams} withdrawn`);
+    if (k.local_teams > 0) {
+      teamSubParts.push(`${k.hotel_teams} hotel • ${k.local_teams} local`);
+    } else if (!teamSubParts.length) {
+      teamSubParts.push("All active");
+    }
+
     const kpiCards = [
       {
         label: "Teams",
         value: `${k.active_teams}/${k.total_teams}`,
-        sub: k.withdrawn_teams > 0 ? `${k.withdrawn_teams} withdrawn` : "All active",
+        sub: teamSubParts.join(" • "),
         tone: k.withdrawn_teams > 0 ? "tone-warn" : "tone-good",
       },
       {
@@ -391,9 +408,9 @@
         tone: k.risk === "CRITICAL" ? "tone-bad" : k.risk === "HIGH" || k.risk === "MEDIUM" ? "tone-warn" : "tone-good",
       },
       {
-        label: "Avg Travel",
+        label: "Avg Drive",
         value: k.has_travel_matrix ? `${k.overall_avg_travel_min.toFixed(1)}m` : "N/A",
-        sub: k.has_travel_matrix ? `Top-seed: ${k.top_seed_avg_travel_min.toFixed(1)}m` : "No travel matrix",
+        sub: k.has_travel_matrix ? `Top-seed: ${k.top_seed_avg_travel_min.toFixed(1)}m (hotel/local)` : "No travel matrix",
         tone: "tone-info",
       },
       {
@@ -573,6 +590,18 @@
       customWrap.classList.remove("hidden");
       $("capBracketInput").value = cap.effective_bracket_size;
     }
+
+    const fInput = $("capFieldsInput");
+    if (fInput) fInput.value = cap.effective_fields ?? state.overview.kpis.open_fields;
+    const hSel = $("capExtraHoursSelect");
+    if (hSel) hSel.value = String(cap.effective_extra_hours || 0);
+    const resetBtn = $("capResetBtn");
+    if (resetBtn) {
+      const isModified =
+        (cap.effective_fields !== undefined && cap.effective_fields !== cap.default_open_fields) ||
+        (cap.effective_extra_hours || 0) > 0;
+      resetBtn.classList.toggle("hidden", !isModified);
+    }
   }
 
   function renderCapacity() {
@@ -619,12 +648,18 @@
         ? `<ul class="cap-recs">${h.recommendations.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
         : `<span class="delta-good">Healthy slot buffer (${h.remaining_slots} spare slots).</span>`;
 
+      const expandSafe = cap.room_to_expand_safe || 0;
+      const expandHtml =
+        expandSafe > 0
+          ? `<span class="expand-banner open">Room to expand: +${expandSafe} more teams safely (up to ${h.recommended_team_cap} at &lt;85% util • max ${h.max_supported_teams})</span>`
+          : `<span class="expand-banner tight">At safe registration cap (${h.teams} teams • max ${h.max_supported_teams})</span>`;
+
       $("capacitySummary").innerHTML = `
         <span class="badge ${riskClass}">Risk: ${escapeHtml(h.risk)} (${h.utilization}%)</span>
+        ${expandHtml}
         <span><strong>${h.games_required}</strong> games (${h.pool_games} pool + ${h.bracket_games} bracket • ${escapeHtml(fmtLabel)})</span>
         <span>Rec. length: <strong>${h.game_length}m</strong> + ${h.buffer}m buffer</span>
-        <span><strong>${h.available_slots}</strong> slots (${h.slots_per_field_per_day}/field/day)</span>
-        <span>Max teams: <strong>${h.max_supported_teams}</strong> (safe cap: ${h.recommended_team_cap})</span>
+        <span><strong>${h.available_slots}</strong> slots (${h.slots_per_field_per_day}/field/day on ${cap.effective_fields} fields)</span>
         <div style="width:100%">${recs}</div>
       `;
     }
@@ -650,15 +685,18 @@
   function triggerCapacityRecalc() {
     const g = Number($("capGuaranteeSelect").value) || 3;
     const fmtVal = $("capBracketFormatSelect").value;
+    const fVal = Number($("capFieldsInput").value) || null;
+    const extraH = Number($("capExtraHoursSelect").value) || 0;
+    const common = { fieldsOverride: fVal, extraHours: extraH, preserveResults: true };
     if (fmtVal === "all_teams") {
-      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "all_teams", preserveResults: true });
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "all_teams", ...common });
     } else if (fmtVal === "top_8") {
-      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: 8, preserveResults: true });
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: 8, ...common });
     } else if (fmtVal === "top_16") {
-      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: 16, preserveResults: true });
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: 16, ...common });
     } else {
       const br = Number($("capBracketInput").value) || 8;
-      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: br, preserveResults: true });
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: br, ...common });
     }
   }
 
@@ -722,6 +760,12 @@
     renderBracketTree(data.bracket);
 
     const grid = $("poolStandingsGrid");
+    const teamMetaById = {};
+    if (state.overview && state.overview.teams) {
+      state.overview.teams.forEach((t) => {
+        teamMetaById[t.id] = t;
+      });
+    }
     const pools = Object.entries(data.pool_standings || {});
     grid.innerHTML = pools
       .map(([poolName, rows]) => {
@@ -733,13 +777,18 @@
               const up = s.pool_rank < prev;
               shiftHtml = `<span class="rank-shift ${up ? "rank-up" : "rank-down"}">${up ? "▲" : "▼"}${Math.abs(prev - s.pool_rank)}</span>`;
             }
+            const tMeta = teamMetaById[s.team_id];
+            const localBadge =
+              tMeta && tMeta.is_local
+                ? `<span class="local-pill" title="Local commute: ${escapeHtml(tMeta.origin_label || "Local area")}">Local</span>`
+                : "";
             const notes = (s.tiebreak_notes || [])
               .map((n) => `<span class="tie-pill">${escapeHtml(n)}</span>`)
               .join("");
             return `<tr>
               <td><strong>#${s.pool_rank}</strong>${shiftHtml}</td>
               <td>
-                <strong>${escapeHtml(s.team_name)}</strong>
+                <strong>${escapeHtml(s.team_name)}</strong>${localBadge}
                 ${!s.is_active ? `<span class="badge badge-danger">WD</span>` : ""}
                 <div class="muted">Seed #${s.pre_seed}${s.overall_seed ? ` • Bracket #${s.overall_seed}` : ""}</div>
                 ${notes ? `<div>${notes}</div>` : ""}
@@ -944,7 +993,37 @@
       .join("");
 
     const warnBox = $("optWarningsBox");
-    if (opt && opt.soft_warnings && opt.soft_warnings.length) {
+    const groups = (opt && opt.warning_groups) || [];
+    if (groups.length) {
+      warnBox.classList.remove("hidden");
+      const pills = groups
+        .map((g) => {
+          const cls = g.severity === "warning" ? "badge-warning" : "badge-info";
+          return `<span class="badge ${cls}">${g.count} ${escapeHtml(g.title)}</span>`;
+        })
+        .join("");
+      const detailsHtml = groups
+        .map(
+          (g) => `<details class="tradeoff-group ${escapeHtml(g.severity)}" ${g.default_expanded ? "open" : ""}>
+            <summary>
+              <span>${escapeHtml(g.title)} <span class="muted">— ${escapeHtml(g.subtitle)}</span></span>
+              <span class="badge ${g.severity === "warning" ? "badge-warning" : "badge-info"}">${g.count}</span>
+            </summary>
+            <ul class="tradeoff-list">${g.items.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+          </details>`
+        )
+        .join("");
+      warnBox.innerHTML = `
+        <div class="tradeoffs-head">
+          <div>
+            <h3>Schedule Tradeoffs</h3>
+            <p class="muted">Real-world compromises when balancing prime time, drive distance (hotel or local area), and turf availability.</p>
+          </div>
+          <div class="tradeoff-pills">${pills}</div>
+        </div>
+        ${detailsHtml}
+      `;
+    } else if (opt && opt.soft_warnings && opt.soft_warnings.length) {
       warnBox.classList.remove("hidden");
       warnBox.innerHTML = opt.soft_warnings.map(escapeHtml).join("<br>");
     } else {
@@ -1395,6 +1474,14 @@
       if (!isCustom) triggerCapacityRecalc();
     });
     $("capBracketInput").addEventListener("change", triggerCapacityRecalc);
+    $("capFieldsInput").addEventListener("change", triggerCapacityRecalc);
+    $("capExtraHoursSelect").addEventListener("change", triggerCapacityRecalc);
+    const capResetBtn = $("capResetBtn");
+    if (capResetBtn) {
+      capResetBtn.addEventListener("click", () => {
+        loadScenario(state.scenarioId, { preserveResults: true });
+      });
+    }
 
     $("resolveNowInput").addEventListener("input", (e) => {
       const previewEl = $("resolveNowPreview");

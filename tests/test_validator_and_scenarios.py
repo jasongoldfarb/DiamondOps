@@ -15,7 +15,8 @@ class TestValidatorAndScenarios(unittest.TestCase):
         self.assertEqual(len(data.umpires), 8)
         self.assertEqual(len(data.schedule), 43)
         self.assertIsNotNone(data.travel_matrix)
-        self.assertEqual(len(data.travel_matrix), 30)
+        # (5 hotels + 2 local team origins) * 6 fields = 42
+        self.assertEqual(len(data.travel_matrix), 42)
 
         issues = validate_tournament(data)
         self.assertEqual(issues, [], f"Expected clean best_case, got: {issues}")

@@ -373,7 +373,13 @@ def _serialize_field(field_obj: Field) -> Dict[str, Any]:
     }
 
 
-def _serialize_team(team: Team) -> Dict[str, Any]:
+def _serialize_team(team: Team, hotel_by_id: Optional[Dict[int, Any]] = None) -> Dict[str, Any]:
+    if team.is_local:
+        origin_label = team.home_address or "Local Area"
+    elif hotel_by_id and team.hotel_id is not None and team.hotel_id in hotel_by_id:
+        origin_label = hotel_by_id[team.hotel_id].name
+    else:
+        origin_label = "Host Hotel"
     return {
         "id": team.id,
         "name": team.name,
@@ -381,11 +387,114 @@ def _serialize_team(team: Team) -> Dict[str, Any]:
         "pool": team.pool,
         "division": team.division,
         "hotel_id": team.hotel_id,
+        "is_local": team.is_local,
+        "home_address": team.home_address,
+        "origin_label": origin_label,
         "organization": team.organization,
         "head_coach": team.head_coach,
         "status": team.status,
         "is_active": team.is_active,
     }
+
+
+def _format_human_date_in_text(text: str) -> str:
+    from datetime import datetime as _dt
+
+    def _repl(match: re.Match) -> str:
+        try:
+            d = _dt.fromisoformat(match.group(0))
+            return f"{d.strftime('%a')}, {d.strftime('%b')} {d.day}"
+        except ValueError:
+            return match.group(0)
+
+    return re.sub(r"\b\d{4}-\d{2}-\d{2}\b", _repl, text)
+
+
+def _group_schedule_warnings(warnings: Sequence[str]) -> List[Dict[str, Any]]:
+    buckets: Dict[str, Dict[str, Any]] = {
+        "daily_load": {
+            "key": "daily_load",
+            "title": "3-Game Days",
+            "subtitle": "Teams scheduled for more than 2 games in one day",
+            "severity": "warning",
+            "default_expanded": True,
+            "items": [],
+        },
+        "complex_switch": {
+            "key": "complex_switch",
+            "title": "Same-Day Complex Switches",
+            "subtitle": "Teams changing complexes between games on the same day",
+            "severity": "warning",
+            "default_expanded": True,
+            "items": [],
+        },
+        "dead_gap": {
+            "key": "dead_gap",
+            "title": "Long Waits (> 3h)",
+            "subtitle": "Teams waiting more than 3 hours between games",
+            "severity": "warning",
+            "default_expanded": True,
+            "items": [],
+        },
+        "longer_commute": {
+            "key": "longer_commute",
+            "title": "Longer Commutes",
+            "subtitle": "Games at the farther complex (>12m longer than closest complex)",
+            "severity": "info",
+            "default_expanded": False,
+            "items": [],
+        },
+        "other": {
+            "key": "other",
+            "title": "Other Notes",
+            "subtitle": "Additional scheduling notes",
+            "severity": "info",
+            "default_expanded": True,
+            "items": [],
+        },
+    }
+
+    regret_re = re.compile(
+        r"^Travel regret: Team '([^']+)' Game (\d+) drive ([\d.]+)m exceeds best option ([\d.]+)m by ([\d.]+)m$"
+    )
+    for raw in warnings:
+        m = regret_re.match(raw)
+        if m:
+            team_name, gid, drive_m, best_m, _extra = m.groups()
+            buckets["longer_commute"]["items"].append(
+                f"{team_name} (Game #{gid}): {drive_m}m drive vs. {best_m}m closest complex"
+            )
+        elif raw.startswith("Daily load:"):
+            cleaned = _format_human_date_in_text(raw.replace("Daily load:", "", 1).strip())
+            buckets["daily_load"]["items"].append(cleaned)
+        elif raw.startswith("Complex switch:"):
+            cleaned = _format_human_date_in_text(
+                raw.replace("Complex switch:", "", 1).strip().replace("->", "→")
+            )
+            buckets["complex_switch"]["items"].append(cleaned)
+        elif raw.startswith("Dead gap:"):
+            cleaned = _format_human_date_in_text(raw.replace("Dead gap:", "", 1).strip())
+            buckets["dead_gap"]["items"].append(cleaned)
+        else:
+            buckets["other"]["items"].append(_format_human_date_in_text(raw))
+
+    order = ("daily_load", "complex_switch", "dead_gap", "longer_commute", "other")
+    result: List[Dict[str, Any]] = []
+    for k in order:
+        b = buckets[k]
+        if b["items"]:
+            result.append(
+                {
+                    "key": b["key"],
+                    "title": b["title"],
+                    "subtitle": b["subtitle"],
+                    "severity": b["severity"],
+                    "default_expanded": b["default_expanded"],
+                    "count": len(b["items"]),
+                    "items": b["items"],
+                }
+            )
+    return result
 
 
 def _serialize_umpire(ump: Umpire) -> Dict[str, Any]:
@@ -461,6 +570,8 @@ def get_overview(
     guarantee: Optional[int] = None,
     bracket_size: Optional[int] = None,
     bracket_format: Optional[str] = None,
+    fields_override: Optional[int] = None,
+    extra_hours: int = 0,
 ) -> Dict[str, Any]:
     path = resolve_scenario_path(scenario_id)
     meta = SCENARIO_REGISTRY[scenario_id]
@@ -472,6 +583,10 @@ def get_overview(
         raise ValueError("bracket_size must be >= 0")
     if bracket_format not in (None, "all_teams", "top_n"):
         raise ValueError("bracket_format must be 'all_teams' or 'top_n'")
+    if fields_override is not None and fields_override < 1:
+        raise ValueError("fields_override must be >= 1")
+    if not (0 <= int(extra_hours) <= 4):
+        raise ValueError("extra_hours must be between 0 and 4")
 
     eff_guarantee = guarantee if guarantee is not None else data.config.pool_games_guarantee
     eff_format = (
@@ -492,9 +607,15 @@ def get_overview(
     metrics = evaluate_schedule_metrics(data)
 
     active_teams = sum(1 for t in data.teams if t.is_active)
+    local_teams = sum(1 for t in data.teams if t.is_local)
+    hotel_teams = len(data.teams) - local_teams
     open_fields = sum(1 for f in data.fields if f.is_available)
     dates = data.config.dates or sorted({g.start_time[:10] for g in data.schedule if g.start_time})
     days = max(1, len(dates))
+    eff_fields = int(fields_override) if fields_override is not None else open_fields
+    eff_extra_hours = int(extra_hours)
+    eff_end_hour = min(23, data.config.end_hour + eff_extra_hours)
+    hotel_by_id = {h.id: h for h in data.hotels}
 
     eff_bracket = (
         active_teams
@@ -505,10 +626,10 @@ def get_overview(
     health_report = suggest_game_duration(
         teams=active_teams,
         guarantee=eff_guarantee,
-        fields=open_fields,
+        fields=eff_fields,
         days=days,
         start_hour=data.config.start_hour,
-        end_hour=data.config.end_hour,
+        end_hour=eff_end_hour,
         min_game_length=data.config.min_game_length,
         max_game_length=data.config.max_game_length,
         buffer=data.config.buffer_minutes,
@@ -518,13 +639,14 @@ def get_overview(
     sweep = stress_test(
         teams=active_teams,
         guarantee=eff_guarantee,
-        fields=open_fields,
+        fields=eff_fields,
         days=days,
         start_hour=data.config.start_hour,
-        end_hour=data.config.end_hour,
+        end_hour=eff_end_hour,
         min_game_length=data.config.min_game_length,
         max_game_length=data.config.max_game_length,
         buffer=data.config.buffer_minutes,
+        step=4,
         bracket_size=eff_bracket,
         all_teams_bracket=all_teams_bracket,
     )
@@ -549,10 +671,10 @@ def get_overview(
             teams=active_teams,
             guarantee=eff_guarantee,
             total_fields=len(data.fields),
-            open_fields=open_fields,
+            open_fields=eff_fields,
             dates=dates,
             start_hour=data.config.start_hour,
-            end_hour=data.config.end_hour,
+            end_hour=eff_end_hour,
             min_game_length=data.config.min_game_length,
             max_game_length=data.config.max_game_length,
             buffer=data.config.buffer_minutes,
@@ -600,6 +722,8 @@ def get_overview(
         "kpis": {
             "active_teams": active_teams,
             "total_teams": len(data.teams),
+            "local_teams": local_teams,
+            "hotel_teams": hotel_teams,
             "withdrawn_teams": len(data.teams) - active_teams,
             "open_fields": open_fields,
             "total_fields": len(data.fields),
@@ -646,12 +770,17 @@ def get_overview(
             "effective_guarantee": eff_guarantee,
             "effective_bracket_size": eff_bracket,
             "effective_bracket_format": eff_format,
+            "effective_fields": eff_fields,
+            "effective_extra_hours": eff_extra_hours,
+            "default_open_fields": open_fields,
+            "room_to_expand_safe": max(0, health_report["recommended_team_cap"] - active_teams),
+            "room_to_expand_max": max(0, health_report["max_supported_teams"] - active_teams),
             "health_report": health_report,
             "storm_impact": storm_impact,
             "stress_test": sweep,
         },
         "fields": [_serialize_field(f) for f in data.fields],
-        "teams": [_serialize_team(t) for t in data.teams],
+        "teams": [_serialize_team(t, hotel_by_id=hotel_by_id) for t in data.teams],
         "umpires": [_serialize_umpire(u) for u in data.umpires],
         "schedule": _serialize_schedule(data, data.schedule),
         "metrics": metrics,
@@ -754,6 +883,7 @@ def run_optimize(
         "objective_value": res.objective_value,
         "impact_report": impact,
         "soft_warnings": list(res.soft_warnings),
+        "warning_groups": _group_schedule_warnings(res.soft_warnings),
         "diagnostics": res.diagnostics,
         "baseline_schedule": _serialize_schedule(data, data.schedule),
         "optimized_schedule": _serialize_schedule(opt_data, res.schedule),

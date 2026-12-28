@@ -185,7 +185,20 @@
               <span>Top N</span>
               <input id="capBracketInput" type="number" min="2" max="64" value="8">
             </label>
+            <label class="field-inline" title="What-if total playable fields">
+              <span>Fields</span>
+              <input id="capFieldsInput" type="number" min="1" max="40" value="6">
+            </label>
+            <label class="field-inline" title="Extend daily operating window on lighted fields">
+              <span>Extra Hours</span>
+              <select id="capExtraHoursSelect" aria-label="Extra operating hours">
+                <option value="0">+0h (Standard)</option>
+                <option value="1">+1h (Lighted)</option>
+                <option value="2">+2h (Extended)</option>
+              </select>
+            </label>
             <button id="capRecalcBtn" class="btn btn-secondary" type="button">Recalculate</button>
+            <button id="capResetBtn" class="btn btn-outline btn-sm hidden" type="button">Reset</button>
           </div>
         </div>
         <div id="capacitySummary" class="capacity-summary"></div>
@@ -278,7 +291,7 @@
         <div class="card-head wrap">
           <div>
             <h2>Schedule Optimizer</h2>
-            <p class="muted">Priority order: <strong>Time → Travel → Other</strong> (turf preference, complex continuity &amp; umpire crews).</p>
+            <p class="muted">Priority order: <strong>Time → Drive Time (hotel or local area) → Other</strong> (turf, complex continuity &amp; umpire crews).</p>
           </div>
           <div id="optSolveMeta" class="badge badge-neutral">Ready to optimize</div>
         </div>
@@ -303,7 +316,7 @@
       </div>
 
       <div id="optImpactKpis" class="kpi-strip"></div>
-      <div id="optWarningsBox" class="context-banner warning hidden"></div>
+      <div id="optWarningsBox" class="card tradeoffs-card hidden"></div>
 
       <div class="card">
         <div class="card-head wrap">

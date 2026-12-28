@@ -77,11 +77,12 @@ def _parse_field(raw: Dict[str, Any], default_divisions: List[str]) -> Field:
 
 
 def _parse_team(raw: Dict[str, Any], default_division: str) -> Team:
+    raw_hotel_id = raw.get("hotel_id")
     return Team(
         id=int(raw["id"]),
         name=str(raw["name"]),
         seed=int(raw["seed"]),
-        hotel_id=int(raw["hotel_id"]),
+        hotel_id=int(raw_hotel_id) if raw_hotel_id is not None else None,
         division=str(raw.get("division", default_division)),
         pool=str(raw["pool"]) if raw.get("pool") is not None else None,
         organization=str(raw["organization"]) if raw.get("organization") is not None else None,
@@ -89,6 +90,10 @@ def _parse_team(raw: Dict[str, Any], default_division: str) -> Team:
         status=str(raw.get("status", "active")),
         withdrawn_at=raw.get("withdrawn_at"),
         withdrawal_reason=raw.get("withdrawal_reason"),
+        is_local=bool(raw.get("is_local", False)),
+        home_address=str(raw["home_address"]) if raw.get("home_address") is not None else None,
+        home_lat=float(raw["home_lat"]) if raw.get("home_lat") is not None else None,
+        home_lng=float(raw["home_lng"]) if raw.get("home_lng") is not None else None,
     )
 
 

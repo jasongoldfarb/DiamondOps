@@ -3,14 +3,18 @@
     "id": 1,
     "name": "Omaha Patriots 15U",
     "seed": 1,
-    "hotel_id": 1,
+    "hotel_id": null,
     "division": "15U",
     "pool": "A",
     "organization": "Patriots Baseball",
     "head_coach": "Coach Miller",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": true,
+    "home_address": "West Omaha / Elkhorn, NE",
+    "home_lat": 41.2588,
+    "home_lng": -96.2015
   },
   {
     "id": 2,
@@ -23,7 +27,11 @@
     "head_coach": "Coach Rivera",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 3,
@@ -36,7 +44,11 @@
     "head_coach": "Coach Thompson",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 4,
@@ -49,7 +61,11 @@
     "head_coach": "Coach Carter",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 5,
@@ -62,7 +78,11 @@
     "head_coach": "Coach Nelson",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 6,
@@ -75,7 +95,11 @@
     "head_coach": "Coach Baker",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 7,
@@ -88,7 +112,11 @@
     "head_coach": "Coach Adams",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 8,
@@ -101,7 +129,11 @@
     "head_coach": "Coach Mitchell",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 9,
@@ -114,7 +146,11 @@
     "head_coach": "Coach Roberts",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 10,
@@ -127,7 +163,11 @@
     "head_coach": "Coach Turner",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 11,
@@ -140,7 +180,11 @@
     "head_coach": "Coach Phillips",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 12,
@@ -153,20 +197,28 @@
     "head_coach": "Coach Campbell",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 13,
     "name": "Omaha Patriots National 15U",
     "seed": 13,
-    "hotel_id": 3,
+    "hotel_id": null,
     "division": "15U",
     "pool": "D",
     "organization": "Patriots Baseball",
     "head_coach": "Coach Miller",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": true,
+    "home_address": "Papillion / La Vista, NE",
+    "home_lat": 41.1544,
+    "home_lng": -96.0422
   },
   {
     "id": 14,
@@ -179,7 +231,11 @@
     "head_coach": "Coach Parker",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 15,
@@ -192,7 +248,11 @@
     "head_coach": "Coach Evans",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 16,
@@ -205,7 +265,11 @@
     "head_coach": "Coach Edwards",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 17,
@@ -218,7 +282,11 @@
     "head_coach": "Coach Collins",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 18,
@@ -231,7 +299,11 @@
     "head_coach": "Coach Stewart",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 19,
@@ -244,7 +316,11 @@
     "head_coach": "Coach Sanchez",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 20,
@@ -257,7 +333,11 @@
     "head_coach": "Coach Morris",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 21,
@@ -270,7 +350,11 @@
     "head_coach": "Coach Rogers",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 22,
@@ -283,7 +367,11 @@
     "head_coach": "Coach Reed",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 23,
@@ -296,7 +384,11 @@
     "head_coach": "Coach Cook",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   },
   {
     "id": 24,
@@ -309,6 +401,10 @@
     "head_coach": "Coach Morgan",
     "status": "active",
     "withdrawn_at": null,
-    "withdrawal_reason": null
+    "withdrawal_reason": null,
+    "is_local": false,
+    "home_address": null,
+    "home_lat": null,
+    "home_lng": null
   }
 ]

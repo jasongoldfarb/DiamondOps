@@ -72,6 +72,18 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(default_best["capacity"]["health_report"]["pool_games"], 36)
         self.assertEqual(default_best["capacity"]["health_report"]["bracket_games"], 23)
         self.assertEqual(default_best["capacity"]["health_report"]["games_required"], 59)
+        self.assertEqual(default_best["kpis"]["local_teams"], 2)
+        self.assertEqual(default_best["kpis"]["hotel_teams"], 22)
+        self.assertGreaterEqual(default_best["capacity"]["room_to_expand_safe"], 0)
+        expanded = get_overview("best_case", fields_override=8, extra_hours=1)
+        self.assertGreater(
+            expanded["capacity"]["health_report"]["available_slots"],
+            default_best["capacity"]["health_report"]["available_slots"],
+        )
+        self.assertGreater(
+            expanded["capacity"]["health_report"]["recommended_team_cap"],
+            default_best["capacity"]["health_report"]["recommended_team_cap"],
+        )
 
         storms = get_overview("bad_storms")
         self.assertIsNotNone(storms["capacity"]["storm_impact"])
@@ -128,6 +140,9 @@ class TestWebAPI(unittest.TestCase):
         res1 = run_optimize("best_case", stage=1, assign_umpires=True, time_limit_s=5.0)
         self.assertIn(res1["status"], ("OPTIMAL", "FEASIBLE"))
         self.assertIn("umpire_assignment", res1["diagnostics"])
+        self.assertIn("warning_groups", res1)
+        if any("Travel regret" in w for w in res1["soft_warnings"]):
+            self.assertTrue(any(g["title"] == "Longer Commutes" for g in res1["warning_groups"]))
         self.assertEqual(len(res1["optimized_schedule"]), len(res1["baseline_schedule"]))
         json.dumps(res1, allow_nan=False)
 
@@ -222,6 +237,11 @@ class TestFastAPIServer(unittest.TestCase):
 
         r_ov_bad_fmt = self.client.get("/api/overview?scenario=best_case&bracket_format=bogus")
         self.assertEqual(r_ov_bad_fmt.status_code, 400)
+
+        r_ov_expand = self.client.get("/api/overview?scenario=best_case&fields_override=8&extra_hours=1")
+        self.assertEqual(r_ov_expand.status_code, 200)
+        self.assertEqual(r_ov_expand.json()["capacity"]["effective_fields"], 8)
+        self.assertEqual(r_ov_expand.json()["capacity"]["effective_extra_hours"], 1)
 
         r_404 = self.client.get("/api/overview?scenario=missing_id")
         self.assertEqual(r_404.status_code, 404)

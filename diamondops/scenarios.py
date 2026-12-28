@@ -185,19 +185,43 @@ def _base_teams() -> List[Team]:
         (23, "Columbia Bats 15U", 3, "Columbia Bats", "Coach Cook"),
         (24, "Davenport Riverdogs 15U", 4, "Quad Cities Club", "Coach Morgan"),
     ]
-    raw_teams = [
-        Team(
-            id=tid,
-            name=name,
-            seed=tid,
-            hotel_id=hotel_id,
-            division="15U",
-            organization=org,
-            head_coach=coach,
-            status="active",
-        )
-        for tid, name, hotel_id, org, coach in specs
-    ]
+    raw_teams: List[Team] = []
+    local_origins = {
+        1: ("West Omaha / Elkhorn, NE", 41.2588, -96.2015),
+        13: ("Papillion / La Vista, NE", 41.1544, -96.0422),
+    }
+    for tid, name, hotel_id, org, coach in specs:
+        if tid in local_origins:
+            addr, lat, lng = local_origins[tid]
+            raw_teams.append(
+                Team(
+                    id=tid,
+                    name=name,
+                    seed=tid,
+                    hotel_id=None,
+                    division="15U",
+                    organization=org,
+                    head_coach=coach,
+                    status="active",
+                    is_local=True,
+                    home_address=addr,
+                    home_lat=lat,
+                    home_lng=lng,
+                )
+            )
+        else:
+            raw_teams.append(
+                Team(
+                    id=tid,
+                    name=name,
+                    seed=tid,
+                    hotel_id=hotel_id,
+                    division="15U",
+                    organization=org,
+                    head_coach=coach,
+                    status="active",
+                )
+            )
     pools, _ = generate_snake_pools(raw_teams, num_pools=4, policy=SeedingPolicy())
     for pool_name, members in pools.items():
         for t in members:
@@ -442,7 +466,7 @@ def _tournament_info(name: str, description: str) -> Dict[str, Any]:
 
 def _generate_best_case(root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]) -> None:
     out = root / "best_case"
-    matrix = build_travel_matrix(hotels, fields)
+    matrix = build_travel_matrix(hotels, fields, teams=teams)
     schedule = _build_base_schedule(teams)
     _write_json(out / "tournament_info.json", _tournament_info("Omaha 15U Classic — Best Case", "Clean balanced baseline scenario with zero conflicts."))
     _write_json(out / "hotels.json", [asdict(h) for h in hotels])
@@ -455,7 +479,7 @@ def _generate_best_case(root: Path, hotels: List[Hotel], fields: List[Field], te
 
 def _generate_bad_storms(root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]) -> None:
     out = root / "bad_storms"
-    matrix = build_travel_matrix(hotels, fields)
+    matrix = build_travel_matrix(hotels, fields, teams=teams)
     storm_fields = [asdict(f) for f in fields]
     closed_ids = [4, 6]
     for f in storm_fields:
@@ -525,7 +549,7 @@ def _generate_bad_storms(root: Path, hotels: List[Hotel], fields: List[Field], t
 
 def _generate_team_dropouts(root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]) -> None:
     out = root / "team_dropouts"
-    matrix = build_travel_matrix(hotels, fields)
+    matrix = build_travel_matrix(hotels, fields, teams=teams)
     by_pool: Dict[str, List[Team]] = {"A": [], "B": [], "C": [], "D": []}
     for t in teams:
         by_pool[t.pool or "A"].append(t)
@@ -649,7 +673,7 @@ def _generate_confusing_play(root: Path, hotels: List[Hotel], fields: List[Field
     - Pool D: Cross-pool wildcard tiebreak puzzle.
     """
     out = root / "confusing_play"
-    matrix = build_travel_matrix(hotels, fields)
+    matrix = build_travel_matrix(hotels, fields, teams=teams)
     teams_out = [asdict(t) for t in teams]
     schedule = _build_base_schedule(teams)
 

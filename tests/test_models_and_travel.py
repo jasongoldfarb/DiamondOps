@@ -4,14 +4,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from diamondops.models import Field, Hotel, Team
+from diamondops.models import Field, Hotel, Team, TournamentConfig, TournamentData
 from diamondops.travel import (
     build_travel_matrix,
     estimate_drive_minutes,
+    get_team_drive_minutes,
     load_travel_matrix,
     save_travel_matrix,
     travel_miles,
 )
+from diamondops.validator import validate_tournament
 
 
 class TestModelsAndTravel(unittest.TestCase):
@@ -65,6 +67,46 @@ class TestModelsAndTravel(unittest.TestCase):
             self.assertEqual(len(loaded), 4)
             self.assertEqual(loaded.get_miles(2, 1), matrix.get_miles(2, 1))
             self.assertEqual(loaded.get_minutes(2, 2), matrix.get_minutes(2, 2))
+
+    def test_local_team_origin_travel_and_validation(self) -> None:
+        hotels = [Hotel(id=1, name="Downtown Hotel", address="", lat=41.2636, lng=-95.9301)]
+        fields = [
+            Field(id=1, name="West Turf", address="", lat=41.2045, lng=-96.1568),
+            Field(id=2, name="East Grass", address="", lat=41.2682, lng=-95.9245),
+        ]
+        local_team = Team(
+            id=1,
+            name="Omaha Local 15U",
+            seed=1,
+            hotel_id=None,
+            is_local=True,
+            home_address="West Omaha / Elkhorn, NE",
+            home_lat=41.2588,
+            home_lng=-96.2015,
+        )
+        hotel_team = Team(id=2, name="Visitor 15U", seed=2, hotel_id=1)
+        matrix = build_travel_matrix(hotels, fields, teams=[local_team, hotel_team])
+        local_west = get_team_drive_minutes(local_team, 1, matrix)
+        local_east = get_team_drive_minutes(local_team, 2, matrix)
+        visitor_west = get_team_drive_minutes(hotel_team, 1, matrix)
+        self.assertIsNotNone(local_west)
+        self.assertIsNotNone(local_east)
+        self.assertIsNotNone(visitor_west)
+        # Local West Omaha team is closer to West Turf than to East Grass
+        self.assertLess(local_west, local_east)
+        # Fallback direct calculation without precomputed matrix entry
+        direct = get_team_drive_minutes(local_team, 1, None, field_by_id={f.id: f for f in fields})
+        self.assertEqual(direct, local_west)
+
+        data = TournamentData(
+            config=TournamentConfig(name="Local Test"),
+            hotels=hotels,
+            fields=fields,
+            teams=[local_team, hotel_team],
+            travel_matrix=matrix,
+        )
+        issues = validate_tournament(data)
+        self.assertEqual([i for i in issues if i.severity == "error"], [])
 
 
 if __name__ == "__main__":

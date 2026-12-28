@@ -40,7 +40,7 @@ class Team:
     id: int
     name: str
     seed: int
-    hotel_id: int
+    hotel_id: Optional[int] = None
     division: str = "15U"
     pool: Optional[str] = None
     organization: Optional[str] = None
@@ -48,6 +48,10 @@ class Team:
     status: str = "active"
     withdrawn_at: Optional[str] = None
     withdrawal_reason: Optional[str] = None
+    is_local: bool = False
+    home_address: Optional[str] = None
+    home_lat: Optional[float] = None
+    home_lng: Optional[float] = None
 
     @property
     def is_active(self) -> bool:
