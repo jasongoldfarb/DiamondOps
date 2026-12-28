@@ -29,7 +29,6 @@
     s1Day: null,
     s1View: "grid",
     s1TeamId: "all",
-    extraDelayMin: 0,
     resolveData: null,
     isResolving: false,
     previewPreset: "minimal_churn",
@@ -550,7 +549,7 @@
         scenario_id: "bad_storms",
         preset: "all",
         closed_field_ids: extraClosed,
-        delay_minutes: state.extraDelayMin,
+        delay_minutes: 0,
         time_limit_s: 5.0,
       });
       state.resolveData = data;
@@ -914,14 +913,12 @@
       state.s1Mode = "baseline";
       state.s1Day = null;
       state.s1TeamId = "all";
-      state.extraDelayMin = 0;
       state.resolveData = null;
       state.confirmedPreset = null;
       state.finalsResult = null;
       state.s3Day = null;
       state.s3TeamId = "all";
       state.s3UpdateTeamId = "all";
-      document.querySelectorAll("#delayPills .pill").forEach((p) => p.classList.toggle("active", p.dataset.delay === "0"));
       renderStep1();
       goToStep(1);
     });
@@ -951,12 +948,6 @@
     });
 
     // Step 2 controls
-    document.querySelectorAll("#delayPills .pill").forEach((b) => {
-      b.addEventListener("click", () => {
-        state.extraDelayMin = Number(b.dataset.delay) || 0;
-        document.querySelectorAll("#delayPills .pill").forEach((x) => x.classList.toggle("active", x === b));
-      });
-    });
     $("generateOptionsBtn").addEventListener("click", generateRecoveryOptions);
 
     // Step 3 controls

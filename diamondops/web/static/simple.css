@@ -380,14 +380,12 @@ h2 {
   cursor: not-allowed;
 }
 
-.day-pills, .pill-bar {
+.day-pills {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
-
-.pill-bar { margin-bottom: 0; }
 
 .pill {
   border: 1px solid var(--border);
@@ -698,22 +696,8 @@ h2 {
 .storm-controls {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-}
-
-.delay-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.ctrl-label {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--muted);
 }
 
 .extra-fields-details summary {

@@ -217,6 +217,8 @@ class TestFastAPIServer(unittest.TestCase):
         self.assertIn("Copy Umpire Update", r_index.text)
         self.assertIn("Optimize Sunday Finals", r_index.text)
         self.assertIn("/classic", r_index.text)
+        self.assertNotIn('id="delayPills"', r_index.text)
+        self.assertNotIn("Extra Delay", r_index.text)
 
         r_simple_css = self.client.get("/static/simple.css")
         self.assertEqual(r_simple_css.status_code, 200)
