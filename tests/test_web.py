@@ -194,7 +194,7 @@ class TestFastAPIServer(unittest.TestCase):
         self.assertIn("Welcome to DiamondOps", r_index.text)
         self.assertIn("Plan &amp; Build Schedule", r_index.text)
         self.assertIn("Recover from Storm", r_index.text)
-        self.assertIn("Seed Sunday's Bracket", r_index.text)
+        self.assertNotIn("Seed Sunday's Bracket", r_index.text)
         self.assertIn("Optimize Finals", r_index.text)
         self.assertIn("Tournament Overview", r_index.text)
         self.assertIn("Schedule &amp; Optimizer", r_index.text)

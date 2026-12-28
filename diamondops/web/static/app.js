@@ -190,22 +190,13 @@
       summary: "A morning thunderstorm delay just hit and grass Fields 4 & 6 are flooded.",
       tryThis: "Review lost capacity (108 → 60 slots) and click Re-route games → on a flooded field card, or compare all 3 recovery plans.",
       actionLabel: "Compare 3 Recovery Plans",
-      nextLabel: "Next: Saturday Night — Pool Ties →",
-      nextStep: "ties",
-    },
-    ties: {
-      badge: "Step 3 • Saturday Night",
-      badgeCls: "badge-danger",
-      summary: "Pool play is complete with a 3-way circular tie in Pool A, a dropout in Pool B, and an exact tie in Pool C.",
-      tryThis: "Flip Forfeit Policy or Revert to H2H below to watch team rankings and bracket matchups shift live.",
-      actionLabel: null,
       nextLabel: "Next: Sunday Morning — Optimize Finals →",
       nextStep: "finals",
     },
     finals: {
-      badge: "Step 4 • Sunday Morning",
+      badge: "Step 3 • Sunday Morning",
       badgeCls: "badge-success",
-      summary: "Actual bracket teams and their hotels are locked—now Sunday's elimination games are optimized for earned seeds.",
+      summary: "Bracket teams and their hotel or local origins are locked—Sunday's elimination games are optimized for earned seeds.",
       tryThis: "Toggle Before (Baseline) vs. After (Optimized) in the schedule grid to see top seeds on turf championship fields.",
       actionLabel: null,
       nextLabel: "Restart Weekend (Step 1) ↺",
@@ -376,9 +367,6 @@
           <span class="impact-pill">${inc.forfeit_games} forfeits</span>
           <span class="impact-pill">${inc.cancelled_games} cancelled</span>
         </div>`;
-    } else if (extra.scenario_notes) {
-      banner.className = "context-banner";
-      banner.innerHTML = `<strong>Tiebreaker Lab Dataset:</strong> Features 3-way circular head-to-head ties, rain-shortened innings (4 IP), a 17–1 blowout capped at ±8, a withdrawn team in Pool B, and exact Win%/Points ties in Pool C. Open <strong>Standings &amp; Bracket</strong> to test live rule toggles.`;
     } else {
       banner.className = "context-banner hidden";
     }
@@ -1416,13 +1404,8 @@
       await loadScenario("bad_storms");
       switchTab("overview");
       showToast("Friday storm active — review affected fields or compare recovery plans.");
-    } else if (stepKey === "ties") {
-      state.activeTab = "overview";
-      await loadScenario("confusing_play");
-      switchTab("seeding");
-      showToast("Try flipping Forfeit Policy or Revert to H2H to watch seeds shift!");
     } else if (stepKey === "finals") {
-      await loadScenario("confusing_play");
+      await loadScenario("best_case");
       switchTab("optimizer");
       $("optStageSelect").value = "2";
       $("optAssignUmpires").checked = true;
