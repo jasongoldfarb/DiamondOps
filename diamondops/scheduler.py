@@ -742,11 +742,18 @@ def _extract_solution(
         travel_matrix=travel_matrix,
         weights=weights,
     )
+    obj_val = float(solver.ObjectiveValue())
+    best_bound = float(solver.BestObjectiveBound())
+    gap_pct = (
+        0.0
+        if obj_val <= 0.0
+        else round(max(0.0, (obj_val - best_bound) / max(abs(obj_val), 1e-9)) * 100.0, 2)
+    )
     return ScheduleOptimizationResult(
         stage=stage,
         status=status_str,
         solve_seconds=elapsed,
-        objective_value=float(solver.ObjectiveValue()),
+        objective_value=obj_val,
         schedule=schedule,
         soft_warnings=warnings,
         diagnostics={
@@ -754,6 +761,8 @@ def _extract_solution(
             "total_games": len(schedule),
             "num_booleans": solver.NumBooleans(),
             "num_branches": solver.NumBranches(),
+            "best_objective_bound": round(best_bound, 2),
+            "optimality_gap_pct": gap_pct,
         },
     )
 
