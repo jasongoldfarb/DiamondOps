@@ -673,7 +673,7 @@ def _solve_disruption_model(
     solver.parameters.max_time_in_seconds = max(0.25, float(time_limit_s) - (1.45 if (work_data.umpires and not respect_assigned_umpires) else 0.55))
     solver.parameters.num_search_workers = 4
     solver.parameters.interleave_search = True
-    solver.parameters.random_seed = 42
+    solver.parameters.random_seed = 13
 
     code = solver.Solve(model)
     status_map = {

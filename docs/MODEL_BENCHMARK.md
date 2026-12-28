@@ -139,7 +139,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 | **Hard-constraint safety** | **100% guaranteed** zero double-bookings, dusk curfew compliance, freeze-horizon protection, lighted finals, and feeder precedence. Greedy/SA dropped games (`PARTIAL`) under tight constraints. |
 | **Mid-storm recovery** | Proved global **`OPTIMAL` in `1.035s`** (`0` postponed, `5,363`) on `bad_storms` `minimal_churn`, vs. Greedy, SA `5s`, and SA `30s` all postponing **2 games** (`111,638`). |
 | **Scaling & generalization** | On unseen `kc_uneven_32` (`60s`): **`37,666` (`68%` better than `5s`), `100%` prime, `0` dead gaps, `0` switches**. On `64` teams / `16` fields / `103` games (`29.8s`): **`100%` prime, `0` dead gaps, `0` switches**. |
-| **Interpretability & defensibility** | Highest accountability for directors and coaches: every rule and `Time > Travel > Turf` weight is explicit and deterministic (`random_seed=42`), with mathematical optimality bounds (`BestObjectiveBound`). |
+| **Interpretability & defensibility** | Highest accountability for directors and coaches: every rule and `Time > Travel > Turf` weight is explicit and deterministic (`random_seed=13`), with mathematical optimality bounds (`BestObjectiveBound`). |
 
 ### Operating Policy Going Forward
 
