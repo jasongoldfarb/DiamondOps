@@ -174,7 +174,7 @@ def assign_umpires(
     solver.parameters.max_time_in_seconds = max(0.25, float(time_limit_s) - 0.35)
     solver.parameters.num_search_workers = 4
     solver.parameters.interleave_search = True
-    solver.parameters.random_seed = 42
+    solver.parameters.random_seed = 13
 
     code = solver.Solve(model)
     elapsed = round(time.perf_counter() - t0, 4)

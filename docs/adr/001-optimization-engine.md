@@ -49,7 +49,7 @@ We adopt **Google OR-Tools CP-SAT** (`ortools.sat.python.cp_model`) across:
 1. **Interval Modeling (`IntervalVar` + `AddNoOverlap`):** Every game is modeled as a flexible time block on candidate fields. `AddNoOverlap` guarantees natively that no field, team, shared coach, or umpire can ever occupy two overlapping blocks (including buffers).
 2. **SAT Conflict Learning:** Whenever a tentative placement hits a dead end (e.g., moving Game #22 bumps a curfew on Field 5), the solver records that exact conflict pattern as a learned clause so it never wastes time retrying the same broken combination elsewhere.
 3. **Mathematical Lower Bounds (`BestObjectiveBound`):** Alongside its best schedule found so far, CP-SAT maintains a proven theoretical minimum score. Comparing the two gives an exact **optimality gap %** — proving mathematically whether a better schedule could even exist (`OPTIMAL` = `0.00%` gap).
-4. **Multi-Core Large Neighborhood Search (LNS):** Across 4 parallel search workers (`random_seed = 42`), CP-SAT periodically freezes most of the schedule and re-optimizes targeted clusters of games together — untangling chain reactions that 1- or 2-game local swaps cannot escape.
+4. **Multi-Core Large Neighborhood Search (LNS):** Across 4 parallel search workers (`random_seed = 13`), CP-SAT periodically freezes most of the schedule and re-optimizes targeted clusters of games together — untangling chain reactions that 1- or 2-game local swaps cannot escape.
 
 ---
 
@@ -123,7 +123,7 @@ We are documenting CP-SAT's real weaknesses observed during testing, not just it
 ### Operating Policy
 - **Interactive previews & live storm recovery:** `5s` budget, `30m` start stride (`~1–2s` typical proven `OPTIMAL` recovery).
 - **Pre-tournament schedule publishing (`24–64+` teams):** `30–60s` budget, `15m` start stride, followed by fresh `assign_umpires()`.
-- **Determinism:** Keep `random_seed = 42` for reproducible audit trails.
+- **Determinism:** Keep `random_seed = 13` for reproducible audit trails.
 
 ### When We Would Revisit This Decision
 Re-open ADR-001 if any of the following triggers occur:

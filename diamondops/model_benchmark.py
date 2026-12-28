@@ -600,7 +600,7 @@ def solve_simulated_annealing(
     closed_field_ids: Optional[Sequence[int]] = None,
     withdrawn_team_ids: Optional[Sequence[int]] = None,
     time_limit_s: float = 5.0,
-    seed: int = 42,
+    seed: int = 13,
     weights: Optional[OptimizationWeights] = None,
 ) -> Dict[str, Any]:
     """Time-budgeted Simulated Annealing metaheuristic starting from Greedy feasible schedule."""
