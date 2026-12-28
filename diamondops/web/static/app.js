@@ -2,7 +2,6 @@
   "use strict";
 
   const state = {
-    scenarios: [],
     scenarioId: "best_case",
     activeStep: "pre",
     activeTab: "overview",
@@ -165,14 +164,14 @@
     }
   }
 
-  function renderScenarioSelectors() {
-    const sel = $("scenarioSelect");
-    sel.innerHTML = state.scenarios
-      .map(
-        (s) =>
-          `<option value="${escapeHtml(s.id)}" ${s.id === state.scenarioId ? "selected" : ""}>${escapeHtml(s.label)}</option>`
-      )
-      .join("");
+  function updateTournamentHeader(ov) {
+    const pill = $("tournamentContextPill");
+    if (!pill || !ov) return;
+    if (ov.scenario && ov.scenario.is_legacy) {
+      pill.textContent = `Import Audit • ${ov.kpis.total_teams} Teams • ${ov.kpis.total_fields} Fields`;
+    } else {
+      pill.textContent = `${ov.tournament.name} • ${ov.kpis.total_teams} Teams • ${ov.kpis.total_fields} Fields`;
+    }
   }
 
   const STEP_GUIDES = {
@@ -299,7 +298,6 @@
       state.diffGameFilterIds = null;
       state.diffFilterLabel = "";
     }
-    renderScenarioSelectors();
 
     const params = new URLSearchParams({ scenario: scenarioId });
     if (guarantee !== null) params.set("guarantee", String(guarantee));
@@ -311,6 +309,7 @@
     try {
       const data = await apiGet(`/api/overview?${params.toString()}`);
       state.overview = data;
+      updateTournamentHeader(data);
       const pathEl = $("engineDatasetPath");
       if (pathEl && data.scenario) pathEl.textContent = data.scenario.path;
       renderOverview();
@@ -485,7 +484,7 @@
 
   function renderValidationList() {
     const val = state.overview.validation;
-    $("validationSummary").textContent = `${val.error_count} must-fix ${val.error_count === 1 ? "issue" : "issues"}, ${val.warning_count} ${val.warning_count === 1 ? "advisory" : "advisories"} across ${state.overview.scenario.label}`;
+    $("validationSummary").textContent = `${val.error_count} must-fix ${val.error_count === 1 ? "issue" : "issues"}, ${val.warning_count} ${val.warning_count === 1 ? "advisory" : "advisories"} across ${state.overview.tournament.name}`;
 
     $("validationCodeChips").innerHTML = Object.entries(val.code_counts)
       .map(([code, cnt]) => `<span class="code-chip" title="${escapeHtml(code)}">${escapeHtml(formatIssueCode(code))}: ${cnt}</span>`)
@@ -1432,24 +1431,8 @@
     renderContextGuideBar();
   }
 
-  function stepForScenarioId(sid) {
-    if (sid === "best_case") return "pre";
-    if (sid === "bad_storms") return "storm";
-    if (sid === "confusing_play") return "ties";
-    if (sid === "team_dropouts") return "custom_dropouts";
-    if (sid === "legacy_messy_baseline") return "custom_import";
-    return "pre";
-  }
-
   /* ================= WIRE UP ================= */
   function bindEvents() {
-    $("scenarioSelect").addEventListener("change", async (e) => {
-      const sid = e.target.value;
-      state.activeStep = stepForScenarioId(sid);
-      await loadScenario(sid);
-      renderContextGuideBar();
-    });
-
     document.querySelectorAll(".story-card").forEach((card) => {
       card.addEventListener("click", () => selectStep(card.dataset.step));
     });
@@ -1572,9 +1555,6 @@
     try {
       const health = await apiGet("/api/health");
       $("apiHealthBadge").classList.toggle("offline", health.status !== "ok");
-      const listRes = await apiGet("/api/scenarios");
-      state.scenarios = listRes.scenarios || [];
-      renderScenarioSelectors();
       await selectStep("pre");
     } catch (err) {
       $("apiHealthBadge").classList.add("offline");
