@@ -27,7 +27,7 @@
     },
     compress_and_extend: {
       title: "Compress & Extend",
-      tagline: "Shorten games on affected days (+1h lighted curfew); keep Sunday Finals full length.",
+      tagline: "Auto-steps pool play (1h 30m → 1h 15m → 1h drop-dead) + 1h lighted curfew; all bracket games stay full length.",
     },
     protect_top_seeds: {
       title: "Protect Top Seeds",
@@ -1342,6 +1342,9 @@
         const stCls = p.status === "OPTIMAL" || p.status === "FEASIBLE" ? "badge-success" : "badge-danger";
         const errCls = (m.validator_error_count || 0) === 0 ? "delta-good" : "delta-bad";
         const postpCls = (m.postponed_count || 0) === 0 ? "delta-good" : "delta-bad";
+        const tierBadge = m.compression_tier
+          ? `<div><span class="badge badge-info">${escapeHtml(m.compression_tier)}</span></div>`
+          : "";
 
         return `<div class="preset-card ${selected ? "selected" : ""}">
           <div class="card-head" style="margin-bottom:0">
@@ -1351,6 +1354,7 @@
             </div>
             <span class="badge ${stCls}">${escapeHtml(p.status)} • ${p.solve_seconds.toFixed(2)}s</span>
           </div>
+          ${tierBadge}
           <div class="preset-metrics">
             <div class="pm-box"><div class="pm-label">Moved</div><div class="pm-val">${m.moved_count ?? 0}</div></div>
             <div class="pm-box"><div class="pm-label">Unchanged</div><div class="pm-val">${m.unaffected_count ?? 0}</div></div>
@@ -1434,7 +1438,16 @@
           d.old_start !== d.new_start
             ? `${escapeHtml(formatTimeShort(d.old_start))} → <strong>${escapeHtml(formatTimeShort(d.new_start))}</strong>`
             : escapeHtml(formatTimeShort(d.new_start));
-        const durTxt = d.duration_change ? `${d.duration_change > 0 ? "+" : ""}${d.duration_change}m` : "—";
+        let durTxt = "—";
+        if (d.duration_change && d.old_duration && d.new_duration) {
+          let label = "";
+          if (d.new_duration <= 60) label = " (1h drop-dead)";
+          else if (d.new_duration === 75) label = " (1h 15m)";
+          else if (d.new_duration === 90) label = " (1h 30m)";
+          durTxt = `${d.old_duration}m → <strong>${d.new_duration}m</strong>${label}`;
+        } else if (d.new_duration) {
+          durTxt = `Full (${d.new_duration}m)`;
+        }
         const stCls = String(d.new_status).toLowerCase().includes("postponed")
           ? "badge-warning"
           : String(d.new_status).toLowerCase() === "forfeit" || String(d.new_status).toLowerCase() === "cancelled"
