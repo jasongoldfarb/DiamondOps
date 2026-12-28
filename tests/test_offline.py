@@ -51,6 +51,7 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
             self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"), f"{preset} failed: {res.status}")
             self.assertLess(res.solve_seconds, 5.0)
             self.assertEqual(res.metrics["validator_error_count"], 0, f"{preset} had validator errors")
+            self.assertEqual(res.metrics["postponed_count"], 0, f"{preset} unnecessarily postponed games: {res.postponed_games}")
             self.assertTrue(json.dumps(res.metrics, allow_nan=False))
             self.assertTrue(res.plain_english_summary)
 
@@ -74,9 +75,28 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
 
         self.assertEqual(results["minimal_churn"].metrics["unaffected_moved_count"], 0)
         self.assertGreater(results["compress_and_extend"].metrics["duration_compressed_count"], 0)
-        # Unaffected Sunday Championship game must keep full 120-minute duration under compress_and_extend
-        ce_champ = next(g for g in results["compress_and_extend"].updated_schedule if g.round == "championship")
-        self.assertEqual(ce_champ.duration_minutes, 120)
+        self.assertTrue(
+            str(results["compress_and_extend"].metrics.get("compression_tier", "")).startswith("Tier 1"),
+            f"Expected Tier 1 for bad_storms, got {results['compress_and_extend'].metrics}",
+        )
+        self.assertEqual(results["compress_and_extend"].metrics.get("pool_game_length_minutes"), 90)
+        # Under compress_and_extend, only pool-play games may compress (>= 60m drop-dead floor);
+        # ALL bracket games (QF, SF, Championship) must retain full original length.
+        orig_dur_by_id = {g.id: g.duration_minutes for g in data.schedule}
+        for g in results["compress_and_extend"].updated_schedule:
+            if g.round.strip().lower() != "pool_play":
+                self.assertEqual(
+                    g.duration_minutes,
+                    orig_dur_by_id[g.id],
+                    f"Bracket game {g.id} ({g.round}) should stay full length",
+                )
+            else:
+                self.assertGreaterEqual(g.duration_minutes, 60)
+        for diff in results["compress_and_extend"].game_diffs:
+            if diff.duration_change < 0:
+                self.assertEqual(diff.round, "pool_play")
+                self.assertEqual(diff.old_duration, orig_dur_by_id[diff.game_id])
+                self.assertEqual(diff.new_duration, orig_dur_by_id[diff.game_id] + diff.duration_change)
 
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -222,6 +242,49 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
         g1 = res.updated_schedule[0]
         self.assertEqual(g1.original_start_time, "2026-07-17T10:00:00")
         self.assertGreaterEqual(datetime.fromisoformat(g1.start_time), datetime.fromisoformat("2026-07-17T11:30:00"))
+
+    def test_compress_steps_down_to_tier3_drop_dead_pool_only(self) -> None:
+        hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
+        fields = [
+            Field(id=1, name="Flooded", complex="A", address="", lat=41.2045, lng=-96.1568, active=False, status="closed - flooding"),
+            Field(id=2, name="Turf", complex="A", address="", lat=41.2048, lng=-96.1558, surface="turf", has_lights=True, curfew_hour=21),
+        ]
+        teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 13)]
+        # 5 pool games in Fri 14:00..20:00 (360m window, 10m buffer, unlit curfew=20):
+        # 90+10=100 fits 3, 75+10=85 fits 4, 60+10=70 fits all 5 (Tier 3 ONLY!).
+        # With 3 dates and start_hour=14, Sat pool play (<=14:00) and Sun pool play have 0 slots.
+        fields[1].has_lights = False
+        fields[1].curfew_hour = 20
+        games = [
+            Game(id=i, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=2 * i - 1, team2_id=2 * i)
+            for i in range(1, 6)
+        ]
+        games.append(
+            Game(id=6, round="championship", field_id=2, start_time="2026-07-19T14:00:00", duration_minutes=105, team1_id=1, team2_id=2)
+        )
+        data = TournamentData(
+            config=TournamentConfig(
+                dates=["2026-07-17", "2026-07-18", "2026-07-19"],
+                start_hour=14,
+                end_hour=20,
+                min_game_length=60,
+                max_game_length=105,
+                buffer_minutes=10,
+            ),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=games,
+        )
+        res = resolve_disruption(data, now="2026-07-17T13:00:00", preset="compress_and_extend", time_limit_s=5.0)
+        self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertEqual(res.metrics["postponed_count"], 0)
+        self.assertEqual(res.metrics["compression_tier"], "Tier 3 — Severe (1h drop-dead pool)")
+        self.assertEqual(res.metrics["pool_game_length_minutes"], 60)
+        by_id = {g.id: g for g in res.updated_schedule}
+        for i in range(1, 6):
+            self.assertEqual(by_id[i].duration_minutes, 60)
+        self.assertEqual(by_id[6].duration_minutes, 105)
 
     def test_no_movable_games_returns_optimal_no_op(self) -> None:
         data = load_tournament("data/scenarios/best_case")

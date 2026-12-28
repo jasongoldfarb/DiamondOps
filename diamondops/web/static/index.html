@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DiamondOps — Director Command Center</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
+            <rect x="18" y="2" width="22.6" height="22.6" rx="4" transform="rotate(45 18 2)" fill="#1d9b5f" stroke="#eef6f2" stroke-width="2.2"/>
+            <rect x="18" y="9" width="12.7" height="12.7" rx="1.5" transform="rotate(45 18 9)" fill="#d6b37f" stroke="#ffffff" stroke-width="1.4"/>
+            <circle cx="18" cy="18" r="2.1" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">DiamondOps</div>
+          <div class="brand-subtitle">Tournament Director Command Center</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="tournament-pill" id="tournamentContextPill">Omaha 15U Summer Classic • 24 Teams • 6 Fields</div>
+        <div class="status-dot-wrap" id="apiHealthBadge" title="Scheduling engine ready">
+          <span class="status-dot"></span>
+          <span>Ready</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="welcomeCard" class="welcome-card" aria-label="Welcome to DiamondOps">
+      <div class="welcome-head">
+        <div>
+          <h1 class="welcome-title">Welcome to DiamondOps</h1>
+          <p class="welcome-lead">
+            DiamondOps helps travel-baseball tournament directors build balanced schedules that reward earned seeds—and recover fast when storms, flooded fields, or team dropouts hit mid-weekend.
+          </p>
+        </div>
+        <button id="hideWelcomeBtn" class="btn btn-outline btn-sm" type="button">Hide Guide</button>
+      </div>
+      <div class="welcome-steps">
+        <div class="welcome-step">
+          <span class="ws-num">1</span>
+          <span>Follow the <strong>3 weekend steps</strong> below in order (or jump anywhere).</span>
+        </div>
+        <div class="welcome-step">
+          <span class="ws-num">2</span>
+          <span>Tweak pool games, tiebreaker rules, field closures, or rain delays live.</span>
+        </div>
+        <div class="welcome-step">
+          <span class="ws-num">3</span>
+          <span>Compare <strong>Before vs. After</strong> schedules and recovery plans before notifying teams.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="story-strip" aria-label="15U tournament weekend walkthrough">
+      <div class="story-header">
+        <div>
+          <h2 class="story-title">Run a 15U Tournament Weekend</h2>
+          <p class="story-subtitle">Walk through a full 24-team Omaha tournament from Thursday setup to Sunday finals.</p>
+        </div>
+        <button id="showWelcomeBtn" class="btn btn-outline btn-sm hidden" type="button">Show Guide</button>
+      </div>
+
+      <div class="story-grid">
+        <button class="story-card active" data-step="pre" type="button">
+          <span class="story-kicker kicker-info">Step 1 • Pre-Tournament</span>
+          <span class="story-name">Plan &amp; Build Schedule</span>
+          <span class="story-desc">Verify field capacity and balanced pools, then generate a fair Friday–Sunday schedule with umpire crews.</span>
+        </button>
+
+        <button class="story-card" data-step="storm" type="button">
+          <span class="story-kicker kicker-warning">Step 2 • Friday 1:00 PM</span>
+          <span class="story-name">Recover from Storm</span>
+          <span class="story-desc">Inspect flooded grass fields, lost capacity, and affected teams, then compare 3 recovery plans (0 postponed).</span>
+        </button>
+
+        <button class="story-card" data-step="finals" type="button">
+          <span class="story-kicker kicker-success">Step 3 • Sunday Morning</span>
+          <span class="story-name">Optimize Finals</span>
+          <span class="story-desc">Lock bracket teams and origins, then optimize Sunday's finals to reward earned top seeds.</span>
+        </button>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">
+        Tournament Overview
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">
+        Schedule &amp; Optimizer
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="resolver">
+        Live Disruptions
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="seeding">
+        Standings &amp; Bracket
+      </button>
+    </nav>
+
+    <section id="contextGuideBar" class="context-guide-bar" aria-live="polite"></section>
+
+    <div id="globalToast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: OVERVIEW & HEALTH -->
+    <section id="tab-overview" class="tab-panel active" role="tabpanel">
+      <div id="scenarioBanner" class="context-banner hidden"></div>
+      <div id="overviewKpis" class="kpi-strip"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Schedule Conflicts &amp; Action Items</h2>
+              <p class="muted" id="validationSummary">Loading checks…</p>
+            </div>
+            <div class="filter-pills" id="validationSeverityFilters">
+              <button class="pill-btn active" data-sev="all" type="button">All</button>
+              <button class="pill-btn" data-sev="error" type="button">Must Fix</button>
+              <button class="pill-btn" data-sev="warning" type="button">Advisories</button>
+            </div>
+          </div>
+          <div id="validationCodeChips" class="chip-row"></div>
+          <div id="validationList" class="alert-list"></div>
+          <div class="card-inline-footer">
+            <button id="loadBrokenImportBtn" type="button" class="inline-link-btn">
+              Want to see the auditor catch 350+ issues? Test on a broken 84-team import →
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Pool Balance Audit</h2>
+              <p class="muted" id="poolAuditSummary">Mean pre-seed spread &amp; org/coach collisions</p>
+            </div>
+            <span id="poolBalanceBadge" class="badge">Checking…</span>
+          </div>
+          <div id="poolBalanceBars" class="pool-bars"></div>
+          <div id="poolCollisionsBox" class="collisions-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Capacity Health &amp; Stress Test</h2>
+            <p class="muted">Live slot rounding check across open fields and operating hours.</p>
+          </div>
+          <div class="inline-controls wrap">
+            <label class="field-inline">
+              <span>Pool Games</span>
+              <select id="capGuaranteeSelect" aria-label="Pool games per team">
+                <option value="2">2 games</option>
+                <option value="3" selected>3 games</option>
+              </select>
+            </label>
+            <label class="field-inline">
+              <span>Bracket Format</span>
+              <select id="capBracketFormatSelect" aria-label="Bracket format">
+                <option value="all_teams" selected>All teams (Single Elim)</option>
+                <option value="top_8">Top 8</option>
+                <option value="top_16">Top 16</option>
+                <option value="top_n">Custom Top N</option>
+              </select>
+            </label>
+            <label class="field-inline hidden" id="capCustomBracketWrap">
+              <span>Top N</span>
+              <input id="capBracketInput" type="number" min="2" max="64" value="8">
+            </label>
+            <label class="field-inline" title="What-if total playable fields">
+              <span>Fields</span>
+              <input id="capFieldsInput" type="number" min="1" max="40" value="6">
+            </label>
+            <label class="field-inline" title="Extend daily operating window on lighted fields">
+              <span>Extra Hours</span>
+              <select id="capExtraHoursSelect" aria-label="Extra operating hours">
+                <option value="0">+0h (Standard)</option>
+                <option value="1">+1h (Lighted)</option>
+                <option value="2">+2h (Extended)</option>
+              </select>
+            </label>
+            <button id="capRecalcBtn" class="btn btn-secondary" type="button">Recalculate</button>
+            <button id="capResetBtn" class="btn btn-outline btn-sm hidden" type="button">Reset</button>
+          </div>
+        </div>
+        <div id="capacitySummary" class="capacity-summary"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="stressTestTable">
+            <thead>
+              <tr>
+                <th>Teams</th>
+                <th>Games Req.</th>
+                <th>Rec. Length</th>
+                <th>Avail. Slots</th>
+                <th>Utilization</th>
+                <th>Risk</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SEEDING & TIEBREAKER LAB -->
+    <section id="tab-seeding" class="tab-panel" role="tabpanel">
+      <div class="card control-card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Live Seeding Policy</h2>
+            <p class="muted">Toggle rules to watch circular ties, forfeits, and bracket matchups update in real time.</p>
+          </div>
+          <span id="seedDeltaNotice" class="badge badge-info hidden"></span>
+        </div>
+
+        <div class="policy-toolbar">
+          <label class="control-group">
+            <span>Forfeit Policy</span>
+            <select id="forfeitPolicySelect">
+              <option value="forfeit_wl_only">W–L only (protect run tiebreakers)</option>
+              <option value="void_withdrawn">Ignore withdrawn-team games</option>
+              <option value="forfeit_full">Full 7–0 forfeit counts in all stats</option>
+            </select>
+          </label>
+
+          <label class="control-group">
+            <span>Ranking Metric</span>
+            <select id="rankingMetricSelect">
+              <option value="win_pct">Win %</option>
+              <option value="points">Points (2W / 1T / 0L)</option>
+            </select>
+          </label>
+
+          <label class="control-group compact">
+            <span>RD Cap (±)</span>
+            <input id="runDiffCapInput" type="number" min="1" max="30" value="8">
+          </label>
+
+          <label class="toggle-check">
+            <input id="revertH2hToggle" type="checkbox" checked>
+            <span>Revert to H2H when narrowed to 2</span>
+          </label>
+
+          <label class="toggle-check">
+            <input id="poolWinnersFirstToggle" type="checkbox" checked>
+            <span>Pool winners seed first</span>
+          </label>
+
+          <button id="applySeedingBtn" class="btn btn-primary" type="button">Apply Rules</button>
+        </div>
+      </div>
+
+      <div id="seedingWarnings" class="context-banner warning hidden"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Elimination Bracket Tree</h2>
+            <p class="muted" id="bracketSubtitle">First-round seeding &amp; path to the championship</p>
+          </div>
+          <span id="bracketSizeBadge" class="badge badge-success">8-Team Bracket</span>
+        </div>
+        <div id="bracketTree" class="bracket-tree"></div>
+      </div>
+
+      <div id="poolStandingsGrid" class="pool-standings-grid"></div>
+    </section>
+
+    <!-- TAB 3: SCHEDULE OPTIMIZER IMPACT -->
+    <section id="tab-optimizer" class="tab-panel" role="tabpanel">
+      <div class="card control-card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Schedule Optimizer</h2>
+            <p class="muted">Priority order: <strong>Time → Drive Time (hotel or local area) → Other</strong> (turf, complex continuity &amp; umpire crews).</p>
+          </div>
+          <div id="optSolveMeta" class="badge badge-neutral">Ready to optimize</div>
+        </div>
+        <div class="how-strip">
+          1. Choose Full Weekend or Sunday Bracket &nbsp;→&nbsp; 2. Click <strong>Optimize Schedule</strong> &nbsp;→&nbsp; 3. Flip <strong>Before / After</strong> to see which games moved.
+        </div>
+        <div class="policy-toolbar">
+          <label class="control-group">
+            <span>What to Optimize</span>
+            <select id="optStageSelect">
+              <option value="1">Build Full Weekend Schedule (Fri–Sun)</option>
+              <option value="2">Optimize Sunday Bracket Only (Post-Pool)</option>
+            </select>
+          </label>
+          <label class="toggle-check">
+            <input id="optAssignUmpires" type="checkbox" checked>
+            <span>Assign certified umpire crews</span>
+          </label>
+          <button id="runOptimizeBtn" class="btn btn-primary" type="button">Optimize Schedule</button>
+        </div>
+      </div>
+
+      <div id="optImpactKpis" class="kpi-strip"></div>
+      <div id="optWarningsBox" class="card tradeoffs-card hidden"></div>
+
+      <div class="card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Schedule Grid (Complex × Field × Time)</h2>
+            <p class="muted" id="scheduleGridSubtitle">Showing baseline schedule</p>
+          </div>
+          <div class="inline-controls wrap">
+            <div class="segmented" id="gridCompareToggle">
+              <button class="seg-btn active" data-mode="baseline" type="button">Before (Baseline)</button>
+              <button class="seg-btn" data-mode="optimized" type="button" disabled>After (Optimized)</button>
+            </div>
+            <div class="filter-pills" id="scheduleDayFilters"></div>
+            <label class="toggle-check compact-check">
+              <input id="highlightTopSeedsToggle" type="checkbox" checked>
+              <span>Highlight Top Seeds</span>
+            </label>
+          </div>
+        </div>
+        <div id="scheduleGridContainer" class="schedule-grid-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STORM / DROPOUT RE-SOLVER -->
+    <section id="tab-resolver" class="tab-panel" role="tabpanel">
+      <div class="card control-card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Live Disruptions (Weather &amp; Dropouts)</h2>
+            <p class="muted">Protect past/completed games &amp; freeze horizons while comparing 3 recovery plans.</p>
+          </div>
+          <button id="runResolveAllBtn" class="btn btn-primary" type="button">Generate 3 Recovery Plans</button>
+        </div>
+        <div class="how-strip">
+          1. Review current incident (or add extra delays/closures) &nbsp;→&nbsp; 2. Click <strong>Generate 3 Recovery Plans</strong> &nbsp;→&nbsp; 3. Click a plan to inspect affected games.
+        </div>
+        <div id="resolverIncidentSummary" class="incident-strip calm"></div>
+        <div class="card-inline-sub">
+          <button id="loadDropoutScenarioBtn" type="button" class="inline-link-btn">
+            Simulate mid-weekend withdrawals? Load 4-Team Withdrawal Demo →
+          </button>
+        </div>
+
+        <div class="resolver-controls" style="grid-template-columns: 1fr 1.25fr;">
+          <div class="resolver-col">
+            <div class="control-group">
+              <span>Tournament Clock</span>
+              <div id="resolveClockDisplay" class="clock-pill">—</div>
+              <details class="clock-edit">
+                <summary>Edit time</summary>
+                <input id="resolveNowInput" type="text" placeholder="2026-07-17T13:00:00">
+              </details>
+            </div>
+            <label class="control-group" style="margin-top:10px">
+              <span>Additional Weather Delay: <strong id="delayValueLabel">0 min</strong></span>
+              <input id="resolveDelaySlider" type="range" min="0" max="180" step="15" value="0">
+              <div class="range-ticks"><span>0m</span><span>60m</span><span>120m</span><span>180m</span></div>
+            </label>
+          </div>
+
+          <div class="resolver-col">
+            <div class="control-label">Close Additional Fields</div>
+            <div id="resolveFieldsList" class="checkbox-grid"></div>
+          </div>
+        </div>
+
+        <details class="optional-drawer" id="withdrawTeamsDrawer">
+          <summary>
+            <span>Add Team Withdrawals (optional)</span>
+            <span id="withdrawCountBadge" class="badge badge-neutral">0</span>
+          </summary>
+          <input id="teamFilterInput" class="mini-input" type="search" placeholder="Filter teams…">
+          <div id="resolveTeamsList" class="checkbox-grid scroll-box"></div>
+        </details>
+      </div>
+
+      <div id="presetCardsGrid" class="preset-grid"></div>
+
+      <div class="card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Affected Games (Before → After)</h2>
+            <p class="muted" id="diffTableSubtitle">Click "Generate 3 Recovery Plans" to inspect every moved, postponed, or forfeited game.</p>
+          </div>
+          <div class="inline-controls wrap">
+            <div id="diffActiveGameFilter" class="filter-chip hidden"></div>
+            <div class="filter-pills" id="diffFilterPills">
+              <button class="pill-btn active" data-diff="all" type="button">All</button>
+              <button class="pill-btn" data-diff="moved" type="button">Moved</button>
+              <button class="pill-btn" data-diff="postponed" type="button">Postponed</button>
+              <button class="pill-btn" data-diff="forfeit" type="button">Forfeited</button>
+              <button class="pill-btn" data-diff="cancelled" type="button">Cancelled</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="diffTable">
+            <thead>
+              <tr>
+                <th>Game</th>
+                <th>Round</th>
+                <th>Teams</th>
+                <th>Field Change</th>
+                <th>Time Change</th>
+                <th>Game Length</th>
+                <th>Status</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="8" class="empty-cell">No recovery plan generated yet. Click <strong>Generate 3 Recovery Plans</strong> above.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-row">
+      <span>DiamondOps • Tournament Operations &amp; Schedule Recovery</span>
+      <div class="footer-links">
+        <button id="engineDetailsToggle" type="button" class="footer-btn" aria-expanded="false" aria-controls="engineDetailsDrawer">
+          About / Engine Details ▾
+        </button>
+        <a class="footer-link" href="/docs" target="_blank" rel="noopener">API Docs ↗</a>
+      </div>
+    </div>
+    <div id="engineDetailsDrawer" class="engine-drawer hidden">
+      <div class="engine-drawer-grid">
+        <div><strong>Backend &amp; Solver:</strong> FastAPI + Uvicorn + Google OR-Tools CP-SAT</div>
+        <div><strong>Optimization Priority:</strong> Time → Travel → Other (turf, complex stickiness, umpire crews)</div>
+        <div><strong>Active Dataset Path:</strong> <code id="engineDatasetPath">data/scenarios/best_case</code></div>
+        <div><strong>Offline Execution:</strong> Zero external CDNs or live routing API calls required</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

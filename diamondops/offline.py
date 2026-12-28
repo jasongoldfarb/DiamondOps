@@ -22,11 +22,17 @@ from diamondops.scheduler import (
     _tick_to_iso,
     _time_tier_cost,
 )
-from diamondops.travel import ensure_travel_matrix
+from diamondops.travel import ensure_travel_matrix, get_team_drive_minutes
 from diamondops.validator import validate_tournament
 
 VALID_PRESETS = ("minimal_churn", "compress_and_extend", "protect_top_seeds")
 IMMUTABLE_STATUSES = {"completed", "in_progress", "cancelled", "forfeit", "bye"}
+MIN_POOL_DROP_DEAD_MINUTES = 60
+COMPRESSION_TIERS: Tuple[Tuple[int, str], ...] = (
+    (90, "Tier 1 — Mild (1h 30m pool)"),
+    (75, "Tier 2 — Moderate (1h 15m pool)"),
+    (60, "Tier 3 — Severe (1h drop-dead pool)"),
+)
 
 
 def take_field_offline(fields: List[Field], field_name: str) -> Optional[Field]:
@@ -54,6 +60,8 @@ class GameDiff:
     old_status: str
     new_status: str
     reason: str
+    old_duration: int = 105
+    new_duration: int = 105
 
 
 @dataclass
@@ -207,7 +215,7 @@ def _classify_games(
             movable.add(g.id)
             reasons[g.id] = "Rebalanced to protect higher seed"
         elif preset == "compress_and_extend":
-            if st.date().isoformat() in affected_days or g.round.strip().lower() == "pool_play":
+            if g.round.strip().lower() == "pool_play":
                 movable.add(g.id)
                 reasons[g.id] = "Adjusted under compress_and_extend"
 
@@ -245,7 +253,7 @@ def _build_disruption_candidates(
         lo = max(start_day_tick, min_tick % TICKS_PER_DAY) if d_idx == min_tick // TICKS_PER_DAY else start_day_tick
         hi = end_day_tick
         if num_days >= 3 and game.round.strip().lower() == "pool_play" and d_idx == 1:
-            hi = min(hi, (13 * 60 + 30) // step)
+            hi = min(hi, (14 * 60) // step)
         elif num_days >= 3 and game.round.strip().lower() == "pool_play" and d_idx >= 2:
             continue
         t = lo
@@ -266,12 +274,14 @@ def _build_diffs_and_summary(
     forfeited_ids: List[int],
     cancelled_ids: List[int],
     reasons: Dict[int, str],
+    compression_tier: Optional[str] = None,
 ) -> Tuple[List[GameDiff], List[int], List[int], List[str], int, int]:
     diffs: List[GameDiff] = []
     moved_ids: List[int] = []
     postponed_ids: List[int] = []
     unaffected_moved = 0
     compressed_count = 0
+    min_compressed_dur: Optional[int] = None
 
     for g in sorted(updated_schedule, key=lambda x: x.id):
         og = orig_by_id[g.id]
@@ -284,6 +294,8 @@ def _build_diffs_and_summary(
 
         if dur_change < 0:
             compressed_count += 1
+            if min_compressed_dur is None or g.duration_minutes < min_compressed_dur:
+                min_compressed_dur = g.duration_minutes
         if g.status == "postponed - TBD":
             postponed_ids.append(g.id)
         elif field_changed or time_changed:
@@ -322,15 +334,33 @@ def _build_diffs_and_summary(
                 old_status=og.status,
                 new_status=g.status,
                 reason=reason,
+                old_duration=og.duration_minutes,
+                new_duration=g.duration_minutes,
             )
         )
 
-    summary = [
-        f"Preset '{preset}': {len(moved_ids)} game(s) reassigned ({unaffected_moved} unaffected), "
-        f"{len(postponed_ids)} postponed TBD."
-    ]
-    if compressed_count:
-        summary.append(f"Compressed {compressed_count} game(s) toward min duration to preserve schedule slots.")
+    if postponed_ids:
+        summary = [
+            f"Preset '{preset}': {len(moved_ids)} game(s) reassigned ({unaffected_moved} unaffected), "
+            f"{len(postponed_ids)} postponed TBD."
+        ]
+    else:
+        summary = [
+            f"Preset '{preset}': {len(moved_ids)} game(s) reassigned ({unaffected_moved} unaffected). "
+            "All games kept on the schedule (0 postponed)."
+        ]
+    if compressed_count and min_compressed_dur is not None:
+        if compression_tier:
+            summary.append(
+                f"Applied {compression_tier}: shortened {compressed_count} pool-play game(s) to "
+                f"{min_compressed_dur}m; all bracket games kept full length."
+            )
+        else:
+            drop_dead_suffix = " (1h drop-dead)" if min_compressed_dur <= MIN_POOL_DROP_DEAD_MINUTES else ""
+            summary.append(
+                f"Shortened {compressed_count} pool-play game(s) to {min_compressed_dur}m{drop_dead_suffix}; "
+                "all bracket games kept full length."
+            )
     if forfeited_ids:
         summary.append(f"Recorded {len(forfeited_ids)} forfeit(s) due to team withdrawals.")
     if cancelled_ids:
@@ -352,15 +382,35 @@ def _build_resolution_result(
     cancelled_ids: List[int],
     urgent_warnings: List[str],
     reasons: Dict[int, str],
+    compression_tier: Optional[str] = None,
+    pool_game_length_minutes: Optional[int] = None,
 ) -> ResolutionResult:
     field_by_id = {f.id: f for f in work_data.fields}
     team_by_id = {t.id: t for t in work_data.teams}
     diffs, moved_ids, postponed_ids, summary, unaff, comp = _build_diffs_and_summary(
         preset, orig_by_id, work_data.schedule, field_by_id, team_by_id,
         impacted_ids, forfeited_ids, cancelled_ids, reasons,
+        compression_tier=compression_tier,
     )
     m = evaluate_schedule_metrics(work_data)
     error_count = sum(1 for i in validate_tournament(work_data) if i.severity == "error")
+
+    metrics: Dict[str, Any] = {
+        "moved_count": len(moved_ids),
+        "unaffected_moved_count": unaff,
+        "postponed_count": len(postponed_ids),
+        "forfeited_count": len(forfeited_ids),
+        "cancelled_count": len(cancelled_ids),
+        "duration_compressed_count": comp,
+        "validator_error_count": error_count,
+        "top_seed_avg_travel_min": m["top_seed_avg_travel_min"],
+        "top_seed_turf_pct": m["top_seed_turf_pct"],
+        "solve_seconds": elapsed,
+    }
+    if compression_tier is not None:
+        metrics["compression_tier"] = compression_tier
+    if pool_game_length_minutes is not None:
+        metrics["pool_game_length_minutes"] = pool_game_length_minutes
 
     return ResolutionResult(
         preset=preset,
@@ -373,18 +423,7 @@ def _build_resolution_result(
         game_diffs=diffs,
         soft_warnings=urgent_warnings,
         plain_english_summary=summary,
-        metrics={
-            "moved_count": len(moved_ids),
-            "unaffected_moved_count": unaff,
-            "postponed_count": len(postponed_ids),
-            "forfeited_count": len(forfeited_ids),
-            "cancelled_count": len(cancelled_ids),
-            "duration_compressed_count": comp,
-            "validator_error_count": error_count,
-            "top_seed_avg_travel_min": m["top_seed_avg_travel_min"],
-            "top_seed_turf_pct": m["top_seed_turf_pct"],
-            "solve_seconds": elapsed,
-        },
+        metrics=metrics,
         solve_seconds=elapsed,
     )
 
@@ -397,6 +436,7 @@ def _solve_disruption_model(
     preset: str,
     time_limit_s: float,
     respect_assigned_umpires: bool,
+    pool_target_duration: Optional[int] = None,
 ) -> str:
     """Build and solve the targeted CP-SAT model, updating `work_data.schedule` in place."""
     from ortools.sat.python import cp_model
@@ -416,8 +456,17 @@ def _solve_disruption_model(
     top_cutoff = max(1, math.ceil(len(work_data.teams) * weights.top_seed_fraction))
     max_horizon_tick = (len(dates) + 1) * TICKS_PER_DAY
 
+    min_pool_len = (
+        int(pool_target_duration)
+        if pool_target_duration is not None
+        else max(MIN_POOL_DROP_DEAD_MINUTES, int(work_data.config.min_game_length))
+    )
     target_dur = {
-        g.id: (min(g.duration_minutes, work_data.config.min_game_length) if preset == "compress_and_extend" else g.duration_minutes)
+        g.id: (
+            min(g.duration_minutes, min_pool_len)
+            if (preset == "compress_and_extend" and g.round.strip().lower() == "pool_play")
+            else g.duration_minutes
+        )
         for g in work_data.schedule
         if g.id in movable_ids
     }
@@ -445,8 +494,9 @@ def _solve_disruption_model(
             if f.is_available and (not g.division or g.division in f.allowed_divisions)
         ]
         compatible_fields[g.id] = compat
+        stride_min = 15 if (preset == "compress_and_extend" and min_pool_len <= MIN_POOL_DROP_DEAD_MINUTES) else 30
         candidates = _build_disruption_candidates(
-            g, dates, date_to_idx, work_data, now_tick, delay_ticks, dur_ticks, preset, step=step
+            g, dates, date_to_idx, work_data, now_tick, delay_ticks, dur_ticks, preset, step=step, stride_minutes=stride_min
         )
 
         p_var = model.NewBoolVar(f"post_{g.id}")
@@ -558,7 +608,9 @@ def _solve_disruption_model(
                     if tid is None or tid not in team_by_id:
                         continue
                     tw = 5 if (preset == "protect_top_seeds" and team_by_id[tid].seed <= top_cutoff) else 1
-                    f_cost += int(round(travel_matrix.get_minutes(team_by_id[tid].hotel_id, f.id) * 10 * tw))
+                    mins = get_team_drive_minutes(team_by_id[tid], f.id, travel_matrix, field_by_id=field_by_id)
+                    if mins is not None:
+                        f_cost += int(round(mins * 10 * tw))
             if f.surface.strip().lower() != "turf":
                 f_cost += 600 if (preset == "protect_top_seeds" and has_top_seed) else 50
             if orig_f is not None and f.id != orig_f.id:
@@ -670,30 +722,77 @@ def resolve_disruption(
         work_data, datetime.fromisoformat(now), int(delay_minutes), preset
     )
 
+    compression_tier: Optional[str] = None
+    pool_game_length_minutes: Optional[int] = None
+
     if not movable_ids:
         status_str = "OPTIMAL"
+    elif preset == "compress_and_extend":
+        ump_reserve = 0.65 if (not respect_assigned_umpires and work_data.umpires) else 0.0
+        solve_budget = max(1.0, float(time_limit_s) - ump_reserve)
+        tier_shares = (0.55, 0.30, 1.0)
+        tier_floors = (0.8, 0.6, 0.25)
+
+        best_tuple: Optional[Tuple[int, int, str, TournamentData, str, int]] = None
+        for idx, (tier_min, tier_label) in enumerate(COMPRESSION_TIERS):
+            elapsed_so_far = time.perf_counter() - t0
+            remaining_budget = solve_budget - elapsed_so_far
+            if idx > 0 and remaining_budget <= 0.25:
+                break
+            tier_limit = (
+                remaining_budget
+                if idx == len(COMPRESSION_TIERS) - 1
+                else min(remaining_budget, max(tier_floors[idx], solve_budget * tier_shares[idx]))
+            )
+            candidate_data = copy.deepcopy(work_data)
+            cand_status = _solve_disruption_model(
+                candidate_data,
+                movable_ids,
+                now,
+                int(delay_minutes),
+                preset,
+                max(0.25, tier_limit),
+                respect_assigned_umpires,
+                pool_target_duration=tier_min,
+            )
+            if cand_status in ("OPTIMAL", "FEASIBLE"):
+                postp_cnt = sum(1 for g in candidate_data.schedule if g.status == "postponed - TBD")
+                # Lower postponed count wins; tie-break prefers longer (lighter-cut) games.
+                score_key = (postp_cnt, -tier_min)
+                if best_tuple is None or score_key < (best_tuple[0], best_tuple[1]):
+                    best_tuple = (postp_cnt, -tier_min, cand_status, candidate_data, tier_label, tier_min)
+                if postp_cnt == 0:
+                    break
+
+        if best_tuple is not None:
+            _, _, status_str, work_data, compression_tier, pool_game_length_minutes = best_tuple
+        else:
+            status_str = "INFEASIBLE"
     else:
         status_str = _solve_disruption_model(
             work_data, movable_ids, now, int(delay_minutes), preset, time_limit_s, respect_assigned_umpires
         )
-        if status_str in ("OPTIMAL", "FEASIBLE") and not respect_assigned_umpires and work_data.umpires:
-            from diamondops.umpires import assign_umpires
 
-            ump_budget = max(0.6, min(1.2, float(time_limit_s) - (time.perf_counter() - t0) - 0.1))
-            ump_res = assign_umpires(work_data, schedule=work_data.schedule, time_limit_s=ump_budget)
-            if ump_res.status in ("OPTIMAL", "FEASIBLE"):
-                work_data.schedule = ump_res.schedule
-                urgent_warnings.extend(ump_res.warnings)
-            else:
-                for g in work_data.schedule:
-                    if g.id in movable_ids:
-                        g.umpire_ids = []
-                urgent_warnings.append("Umpire triad reassignment timed out; cleared umpire_ids on moved games")
+    if movable_ids and status_str in ("OPTIMAL", "FEASIBLE") and not respect_assigned_umpires and work_data.umpires:
+        from diamondops.umpires import assign_umpires
+
+        ump_budget = max(0.6, min(1.2, float(time_limit_s) - (time.perf_counter() - t0) - 0.1))
+        ump_res = assign_umpires(work_data, schedule=work_data.schedule, time_limit_s=ump_budget)
+        if ump_res.status in ("OPTIMAL", "FEASIBLE"):
+            work_data.schedule = ump_res.schedule
+            urgent_warnings.extend(ump_res.warnings)
+        else:
+            for g in work_data.schedule:
+                if g.id in movable_ids:
+                    g.umpire_ids = []
+            urgent_warnings.append("Umpire triad reassignment timed out; cleared umpire_ids on moved games")
 
     elapsed = round(time.perf_counter() - t0, 4)
     return _build_resolution_result(
         preset, status_str, elapsed, work_data, orig_by_id,
         impacted_ids, forfeited_ids, cancelled_ids, urgent_warnings, reasons,
+        compression_tier=compression_tier,
+        pool_game_length_minutes=pool_game_length_minutes,
     )
 
 
