@@ -85,6 +85,7 @@ The legacy `baseball-tournment-data/` folder is intentionally kept untouched as 
 | 03 | [Two-Stage OR-Tools CP-SAT Schedule Optimizer](docs/issues/03-ortools-schedule-optimizer.md) | Implemented |
 | 04 | [Disruption Re-Solver & Common-Sense Mitigation Presets](docs/issues/04-disruption-resolver-and-mitigation-presets.md) | Implemented |
 | 05 | [Linked Entities, Umpire Triads, Unified CLI & Benchmarks](docs/issues/05-linked-entities-umpires-and-cli.md) | Implemented |
+| 06 | [Toy Director Dashboard Front End (Interactive Demo UI)](docs/issues/06-toy-director-dashboard.md) | Implemented |
 
 ---
 
@@ -118,6 +119,18 @@ Run the unified CLI:
 .venv/bin/python -m diamondops resolve --data data/scenarios/bad_storms --preset all
 .venv/bin/python -m diamondops benchmark --all
 ```
+
+### Interactive Director Dashboard (FastAPI + Zero-Build UI)
+
+Launch the offline web showcase and interactive OpenAPI documentation:
+
+```bash
+.venv/bin/python -m diamondops serve --host 127.0.0.1 --port 8080 --open
+```
+
+- **Dashboard UI**: `http://127.0.0.1:8080/`
+- **Interactive API Docs (Swagger / OpenAPI)**: `http://127.0.0.1:8080/docs`
+- Includes **4 one-click Guided Stories** (*Catch Hidden Chaos*, *Untangle Confusing Ties*, *Optimize 15U Schedule*, *Survive Friday Storm*), live `SeedingPolicy` toggles, Before/After CP-SAT schedule grid, and side-by-side disruption preset comparison across all 4 `15U` scenarios plus the read-only legacy fixture.
 
 Run the modernized console demos:
 

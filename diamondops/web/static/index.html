@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DiamondOps — Director Command Center</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
+            <rect x="18" y="2" width="22.6" height="22.6" rx="4" transform="rotate(45 18 2)" fill="#1d9b5f" stroke="#eef6f2" stroke-width="2.2"/>
+            <rect x="18" y="9" width="12.7" height="12.7" rx="1.5" transform="rotate(45 18 9)" fill="#d6b37f" stroke="#ffffff" stroke-width="1.4"/>
+            <circle cx="18" cy="18" r="2.1" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">DiamondOps</div>
+          <div class="brand-subtitle">Tournament Director Command Center</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="scenario-picker" for="scenarioSelect">
+          <span class="picker-label">Scenario</span>
+          <select id="scenarioSelect" aria-label="Select tournament scenario"></select>
+        </label>
+        <a class="docs-link" href="/docs" target="_blank" rel="noopener">API Docs ↗</a>
+        <div class="status-dot-wrap" id="apiHealthBadge" title="API status">
+          <span class="status-dot"></span>
+          <span>Live Engine</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="story-strip" aria-label="Guided demo stories">
+      <div class="story-header">
+        <div>
+          <h1 class="story-title">Watch It Fix Chaos</h1>
+          <p class="story-subtitle">One-click stories showing fair seeding, earned-seed schedules, and storm recovery in seconds.</p>
+        </div>
+        <div class="quick-pills" id="quickScenarioPills" aria-label="Quick scenario switcher"></div>
+      </div>
+
+      <div class="story-grid">
+        <button class="story-card" data-story="chaos" type="button">
+          <span class="story-kicker kicker-danger">Story 1 • Audit</span>
+          <span class="story-name">Catch Hidden Chaos</span>
+          <span class="story-desc">Inspect the raw messy legacy file: double-books, stacked pools &amp; mixed divisions.</span>
+        </button>
+
+        <button class="story-card" data-story="ties" type="button">
+          <span class="story-kicker kicker-info">Story 2 • Seeding</span>
+          <span class="story-name">Untangle Confusing Ties</span>
+          <span class="story-desc">Toggle forfeit rules &amp; H2H revert live on circular 3-way ties and 17–1 blowouts.</span>
+        </button>
+
+        <button class="story-card" data-story="optimize" type="button">
+          <span class="story-kicker kicker-success">Story 3 • Logistics</span>
+          <span class="story-name">Optimize 15U Schedule</span>
+          <span class="story-desc">Run CP-SAT Stage 1 + umpire triads and compare Before vs. After prime time &amp; travel.</span>
+        </button>
+
+        <button class="story-card" data-story="storm" type="button">
+          <span class="story-kicker kicker-warning">Story 4 • Recovery</span>
+          <span class="story-name">Survive Friday Storm</span>
+          <span class="story-desc">Compare all 3 mitigation presets after flooded grass fields &amp; a 2-hour delay.</span>
+        </button>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">
+        Overview &amp; Health
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="seeding">
+        Seeding &amp; Tiebreaker Lab
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">
+        Schedule Optimizer Impact
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="resolver">
+        Storm / Dropout Re-Solver
+      </button>
+    </nav>
+
+    <div id="globalToast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: OVERVIEW & HEALTH -->
+    <section id="tab-overview" class="tab-panel active" role="tabpanel">
+      <div id="scenarioBanner" class="context-banner hidden"></div>
+      <div id="overviewKpis" class="kpi-strip"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Validator Alerts</h2>
+              <p class="muted" id="validationSummary">Loading checks…</p>
+            </div>
+            <div class="filter-pills" id="validationSeverityFilters">
+              <button class="pill-btn active" data-sev="all" type="button">All</button>
+              <button class="pill-btn" data-sev="error" type="button">Errors</button>
+              <button class="pill-btn" data-sev="warning" type="button">Warnings</button>
+            </div>
+          </div>
+          <div id="validationCodeChips" class="chip-row"></div>
+          <div id="validationList" class="alert-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Pool Balance Audit</h2>
+              <p class="muted" id="poolAuditSummary">Mean pre-seed spread &amp; org/coach collisions</p>
+            </div>
+            <span id="poolBalanceBadge" class="badge">Checking…</span>
+          </div>
+          <div id="poolBalanceBars" class="pool-bars"></div>
+          <div id="poolCollisionsBox" class="collisions-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Capacity Health &amp; Stress Test</h2>
+            <p class="muted">Live slot rounding check across open fields and operating hours.</p>
+          </div>
+          <div class="inline-controls">
+            <label class="field-inline">
+              <span>Guarantee</span>
+              <input id="capGuaranteeInput" type="number" min="1" max="12" value="3">
+            </label>
+            <label class="field-inline">
+              <span>Bracket</span>
+              <input id="capBracketInput" type="number" min="0" max="64" value="8">
+            </label>
+            <button id="capRecalcBtn" class="btn btn-secondary" type="button">Recalculate</button>
+          </div>
+        </div>
+        <div id="capacitySummary" class="capacity-summary"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="stressTestTable">
+            <thead>
+              <tr>
+                <th>Teams</th>
+                <th>Games Req.</th>
+                <th>Rec. Length</th>
+                <th>Avail. Slots</th>
+                <th>Utilization</th>
+                <th>Risk</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SEEDING & TIEBREAKER LAB -->
+    <section id="tab-seeding" class="tab-panel" role="tabpanel">
+      <div class="card control-card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Live Seeding Policy</h2>
+            <p class="muted">Toggle rules to watch circular ties, forfeits, and bracket matchups update in real time.</p>
+          </div>
+          <span id="seedDeltaNotice" class="badge badge-info hidden"></span>
+        </div>
+
+        <div class="policy-toolbar">
+          <label class="control-group">
+            <span>Forfeit Policy</span>
+            <select id="forfeitPolicySelect">
+              <option value="forfeit_wl_only">forfeit_wl_only (W–L only, safe stats)</option>
+              <option value="void_withdrawn">void_withdrawn (ignore withdrawn games)</option>
+              <option value="forfeit_full">forfeit_full (7–0 counts in all stats)</option>
+            </select>
+          </label>
+
+          <label class="control-group">
+            <span>Ranking Metric</span>
+            <select id="rankingMetricSelect">
+              <option value="win_pct">Win %</option>
+              <option value="points">Points (2W / 1T / 0L)</option>
+            </select>
+          </label>
+
+          <label class="control-group compact">
+            <span>RD Cap (±)</span>
+            <input id="runDiffCapInput" type="number" min="1" max="30" value="8">
+          </label>
+
+          <label class="toggle-check">
+            <input id="revertH2hToggle" type="checkbox" checked>
+            <span>Revert to H2H when narrowed to 2</span>
+          </label>
+
+          <label class="toggle-check">
+            <input id="poolWinnersFirstToggle" type="checkbox" checked>
+            <span>Pool winners seed first</span>
+          </label>
+
+          <button id="applySeedingBtn" class="btn btn-primary" type="button">Apply Rules</button>
+        </div>
+      </div>
+
+      <div id="seedingWarnings" class="context-banner warning hidden"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Elimination Bracket Tree</h2>
+            <p class="muted" id="bracketSubtitle">First-round seeding &amp; path to the championship</p>
+          </div>
+          <span id="bracketSizeBadge" class="badge badge-success">8-Team Bracket</span>
+        </div>
+        <div id="bracketTree" class="bracket-tree"></div>
+      </div>
+
+      <div id="poolStandingsGrid" class="pool-standings-grid"></div>
+    </section>
+
+    <!-- TAB 3: SCHEDULE OPTIMIZER IMPACT -->
+    <section id="tab-optimizer" class="tab-panel" role="tabpanel">
+      <div class="card control-card">
+        <div class="card-head wrap">
+          <div>
+            <h2>OR-Tools CP-SAT Schedule Optimizer</h2>
+            <p class="muted">Priority hierarchy: <strong>Time → Travel → Other</strong> (turf, stickiness &amp; umpire triads).</p>
+          </div>
+          <div id="optSolveMeta" class="badge badge-neutral">Ready to optimize</div>
+        </div>
+        <div class="policy-toolbar">
+          <label class="control-group">
+            <span>Optimization Stage</span>
+            <select id="optStageSelect">
+              <option value="1">Stage 1 — Pre-Tournament Pool + Bracket</option>
+              <option value="2">Stage 2 — Post-Pool Bracket Live Re-Solve</option>
+            </select>
+          </label>
+          <label class="toggle-check">
+            <input id="optAssignUmpires" type="checkbox" checked>
+            <span>Assign certified umpire triads</span>
+          </label>
+          <label class="control-group compact">
+            <span>Time Limit (s)</span>
+            <input id="optTimeLimit" type="number" min="1" max="15" step="0.5" value="5">
+          </label>
+          <button id="runOptimizeBtn" class="btn btn-primary" type="button">Run Optimizer</button>
+        </div>
+      </div>
+
+      <div id="optImpactKpis" class="kpi-strip"></div>
+      <div id="optWarningsBox" class="context-banner warning hidden"></div>
+
+      <div class="card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Schedule Grid (Complex × Field × Time)</h2>
+            <p class="muted" id="scheduleGridSubtitle">Showing baseline schedule</p>
+          </div>
+          <div class="inline-controls wrap">
+            <div class="segmented" id="gridCompareToggle">
+              <button class="seg-btn active" data-mode="baseline" type="button">Before (Baseline)</button>
+              <button class="seg-btn" data-mode="optimized" type="button" disabled>After (Optimized)</button>
+            </div>
+            <div class="filter-pills" id="scheduleDayFilters"></div>
+            <label class="toggle-check compact-check">
+              <input id="highlightTopSeedsToggle" type="checkbox" checked>
+              <span>Highlight Top Seeds</span>
+            </label>
+          </div>
+        </div>
+        <div id="scheduleGridContainer" class="schedule-grid-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STORM / DROPOUT RE-SOLVER -->
+    <section id="tab-resolver" class="tab-panel" role="tabpanel">
+      <div class="card control-card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Disruption Controls &amp; Re-Solver</h2>
+            <p class="muted">Protect past/completed games &amp; freeze horizons while comparing 3 mitigation strategies.</p>
+          </div>
+          <button id="runResolveAllBtn" class="btn btn-primary" type="button">Compare All 3 Presets</button>
+        </div>
+
+        <div class="resolver-controls">
+          <div class="resolver-col">
+            <label class="control-group">
+              <span>Current Timestamp ("Now")</span>
+              <input id="resolveNowInput" type="text" placeholder="2026-07-17T13:00:00">
+            </label>
+            <label class="control-group">
+              <span>Additional Weather Delay: <strong id="delayValueLabel">0 min</strong></span>
+              <input id="resolveDelaySlider" type="range" min="0" max="180" step="15" value="0">
+              <div class="range-ticks"><span>0m</span><span>60m</span><span>120m</span><span>180m</span></div>
+            </label>
+          </div>
+
+          <div class="resolver-col">
+            <div class="control-label">Close Additional Fields</div>
+            <div id="resolveFieldsList" class="checkbox-grid"></div>
+          </div>
+
+          <div class="resolver-col">
+            <div class="control-label">Withdraw Teams</div>
+            <input id="teamFilterInput" class="mini-input" type="search" placeholder="Filter teams…">
+            <div id="resolveTeamsList" class="checkbox-grid scroll-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="presetCardsGrid" class="preset-grid"></div>
+
+      <div class="card">
+        <div class="card-head wrap">
+          <div>
+            <h2>Game-by-Game Diff Table</h2>
+            <p class="muted" id="diffTableSubtitle">Run "Compare All 3 Presets" to inspect every moved, postponed, or forfeited game.</p>
+          </div>
+          <div class="filter-pills" id="diffFilterPills">
+            <button class="pill-btn active" data-diff="all" type="button">All</button>
+            <button class="pill-btn" data-diff="moved" type="button">Moved</button>
+            <button class="pill-btn" data-diff="postponed" type="button">Postponed</button>
+            <button class="pill-btn" data-diff="forfeit" type="button">Forfeited</button>
+            <button class="pill-btn" data-diff="cancelled" type="button">Cancelled</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="diffTable">
+            <thead>
+              <tr>
+                <th>Game</th>
+                <th>Round</th>
+                <th>Teams</th>
+                <th>Field Change</th>
+                <th>Time Change</th>
+                <th>Dur.</th>
+                <th>Status</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="8" class="empty-cell">No resolution run yet. Click <strong>Compare All 3 Presets</strong> above.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>DiamondOps • Zero-build FastAPI + OR-Tools CP-SAT Showcase • All calculations run offline on local JSON data.</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

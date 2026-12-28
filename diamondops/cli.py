@@ -367,6 +367,13 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     return 0 if passed else 1
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from diamondops.web.server import serve_dashboard
+
+    serve_dashboard(host=args.host, port=args.port, open_browser=args.open)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="diamondops", description="DiamondOps Tournament Optimization CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -419,6 +426,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--time-limit", type=float, default=5.0)
     p_bench.add_argument("--json", action="store_true")
     p_bench.set_defaults(func=_cmd_benchmark)
+
+    p_serve = sub.add_parser("serve", help="Launch the FastAPI Director Dashboard web UI")
+    p_serve.add_argument("--host", default="127.0.0.1")
+    p_serve.add_argument("--port", type=int, default=8080)
+    p_serve.add_argument("--open", action="store_true")
+    p_serve.set_defaults(func=_cmd_serve)
 
     return parser
 

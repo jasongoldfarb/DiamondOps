@@ -1,0 +1,1058 @@
+(() => {
+  "use strict";
+
+  const state = {
+    scenarios: [],
+    scenarioId: "best_case",
+    activeTab: "overview",
+    overview: null,
+    seeding: null,
+    prevRanks: {},
+    optimize: null,
+    gridMode: "baseline",
+    gridDay: "all",
+    valSeverity: "all",
+    resolve: null,
+    selectedPreset: null,
+    diffFilter: "all",
+  };
+
+  const PRESET_META = {
+    minimal_churn: {
+      title: "Minimal Churn",
+      tagline: "Move only directly impacted games; protect everything else.",
+    },
+    compress_and_extend: {
+      title: "Compress & Extend",
+      tagline: "Fit affected days using lighted-field +1h curfew; protect Sunday Finals.",
+    },
+    protect_top_seeds: {
+      title: "Protect Top Seeds",
+      tagline: "Rebalance unaffected slots so top seeds keep prime time & turf.",
+    },
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(val) {
+    if (val === null || val === undefined) return "";
+    return String(val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    const el = $("globalToast");
+    el.textContent = msg;
+    el.style.background = isError ? "#991b1b" : "#0f2438";
+    el.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+  }
+
+  async function apiGet(url) {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function apiPost(url, body) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  function formatRound(roundName) {
+    return String(roundName || "")
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  function formatTimeShort(iso) {
+    if (!iso) return "TBD";
+    if (iso.length >= 16) return `${iso.slice(5, 10)} ${iso.slice(11, 16)}`;
+    return iso;
+  }
+
+  function switchTab(tabId) {
+    state.activeTab = tabId;
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      const active = btn.dataset.tab === tabId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      panel.classList.toggle("active", panel.id === `tab-${tabId}`);
+    });
+    if (tabId === "seeding" && !state.seeding) {
+      fetchSeeding(false);
+    }
+    if (tabId === "optimizer") {
+      renderOptimizerTab();
+    }
+  }
+
+  function renderScenarioSelectors() {
+    const sel = $("scenarioSelect");
+    sel.innerHTML = state.scenarios
+      .map(
+        (s) =>
+          `<option value="${escapeHtml(s.id)}" ${s.id === state.scenarioId ? "selected" : ""}>${escapeHtml(s.label)}</option>`
+      )
+      .join("");
+
+    const pills = $("quickScenarioPills");
+    pills.innerHTML = state.scenarios
+      .map(
+        (s) =>
+          `<button type="button" class="quick-pill ${s.id === state.scenarioId ? "active" : ""} ${s.is_legacy ? "legacy" : ""}" data-sid="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`
+      )
+      .join("");
+
+    pills.querySelectorAll(".quick-pill").forEach((btn) => {
+      btn.addEventListener("click", () => loadScenario(btn.dataset.sid));
+    });
+  }
+
+  async function loadScenario(scenarioId, { guarantee = null, bracketSize = null, preserveResults = false } = {}) {
+    state.scenarioId = scenarioId;
+    if (!preserveResults) {
+      state.seeding = null;
+      state.prevRanks = {};
+      state.optimize = null;
+      state.resolve = null;
+      state.selectedPreset = null;
+      state.gridMode = "baseline";
+      state.gridDay = "all";
+    }
+    renderScenarioSelectors();
+
+    const params = new URLSearchParams({ scenario: scenarioId });
+    if (guarantee !== null) params.set("guarantee", String(guarantee));
+    if (bracketSize !== null) params.set("bracket_size", String(bracketSize));
+
+    try {
+      const data = await apiGet(`/api/overview?${params.toString()}`);
+      state.overview = data;
+      renderOverview();
+      renderResolverControls();
+      renderOptimizerTab();
+      if (!preserveResults) {
+        renderPresetCards();
+        renderDiffTable();
+      }
+      if (state.activeTab === "seeding") {
+        await fetchSeeding(false);
+      }
+    } catch (err) {
+      showToast(`Failed to load scenario: ${err.message}`, true);
+    }
+  }
+
+  /* ================= TAB 1: OVERVIEW ================= */
+  function renderOverview() {
+    const ov = state.overview;
+    if (!ov) return;
+    const k = ov.kpis;
+    const t = ov.tournament;
+
+    // Context banner
+    const banner = $("scenarioBanner");
+    const extra = ov.extra_reports || {};
+    if (ov.scenario.is_legacy) {
+      banner.className = "context-banner danger";
+      banner.innerHTML = `<strong>Read-Only Chaos Fixture (${escapeHtml(ov.scenario.path)}):</strong> Raw external tournament data intentionally kept untouched to prove DiamondOps catches stacked pools, double-booked teams/fields, and mixed 12U/14U bracket placeholders automatically.`;
+    } else if (extra.flooding_report) {
+      banner.className = "context-banner warning";
+      banner.innerHTML = `<strong>Active Weather Incident (${escapeHtml(extra.flooding_report.incident_id)}):</strong> ${escapeHtml(extra.flooding_report.note)} Reported at <code>${escapeHtml(extra.flooding_report.reported_at)}</code>. Open <strong>Storm / Dropout Re-Solver</strong> to compare mitigation presets.`;
+    } else if (extra.dropout_report) {
+      const wd = extra.dropout_report.withdrawn_team_ids || [];
+      banner.className = "context-banner warning";
+      banner.innerHTML = `<strong>Withdrawals Reported (${escapeHtml(extra.dropout_report.report_id)}):</strong> ${wd.length} teams withdrew (${escapeHtml((extra.dropout_report.forfeit_game_ids || []).length)} forfeits, ${escapeHtml((extra.dropout_report.cancelled_game_ids || []).length)} cancelled).`;
+    } else if (extra.scenario_notes) {
+      banner.className = "context-banner";
+      banner.innerHTML = `<strong>Tiebreaker Lab Dataset:</strong> Features 3-way circular H2H ties, rain-shortened innings (4 IP), a 17–1 blowout capped at ±8, a withdrawn team in Pool B, and exact Win%/Points ties in Pool C. Open <strong>Seeding &amp; Tiebreaker Lab</strong> to test live policy toggles.`;
+    } else {
+      banner.className = "context-banner hidden";
+    }
+
+    const kpiCards = [
+      {
+        label: "Teams",
+        value: `${k.active_teams}/${k.total_teams}`,
+        sub: k.withdrawn_teams > 0 ? `${k.withdrawn_teams} withdrawn` : "All active",
+        tone: k.withdrawn_teams > 0 ? "tone-warn" : "tone-good",
+      },
+      {
+        label: "Fields Open",
+        value: `${k.open_fields}/${k.total_fields}`,
+        sub: k.closed_fields > 0 ? `${k.closed_fields} closed/flooded` : "All playable",
+        tone: k.closed_fields > 0 ? "tone-warn" : "tone-good",
+      },
+      {
+        label: "Games",
+        value: `${k.total_games}`,
+        sub: `${t.dates.length} day(s) • ${t.divisions.join(", ")}`,
+        tone: "tone-info",
+      },
+      {
+        label: "Validator Errors",
+        value: `${k.error_count}`,
+        sub: `${k.warning_count} warning(s)`,
+        tone: k.error_count > 0 ? "tone-bad" : "tone-good",
+      },
+      {
+        label: "Pool Balance",
+        value: k.is_balanced ? "Balanced" : "Stacked",
+        sub: `Spread: ${ov.pool_audit.seed_spread.toFixed(1)}`,
+        tone: k.is_balanced ? "tone-good" : "tone-bad",
+      },
+      {
+        label: "Capacity Util.",
+        value: `${k.utilization.toFixed(1)}%`,
+        sub: `Risk: ${k.risk}`,
+        tone: k.risk === "CRITICAL" ? "tone-bad" : k.risk === "HIGH" || k.risk === "MEDIUM" ? "tone-warn" : "tone-good",
+      },
+      {
+        label: "Avg Travel",
+        value: k.has_travel_matrix ? `${k.overall_avg_travel_min.toFixed(1)}m` : "N/A",
+        sub: k.has_travel_matrix ? `Top-seed: ${k.top_seed_avg_travel_min.toFixed(1)}m` : "No travel matrix",
+        tone: "tone-info",
+      },
+      {
+        label: "Umpires",
+        value: `${k.umpires_count}`,
+        sub: k.umpires_count > 0 ? "Certified pool ready" : "Unstaffed baseline",
+        tone: k.umpires_count > 0 ? "tone-good" : "tone-warn",
+      },
+    ];
+
+    $("overviewKpis").innerHTML = kpiCards
+      .map(
+        (c) =>
+          `<div class="kpi-card ${c.tone}">
+            <div class="kpi-label">${escapeHtml(c.label)}</div>
+            <div class="kpi-value">${escapeHtml(c.value)}</div>
+            <div class="kpi-sub">${escapeHtml(c.sub)}</div>
+          </div>`
+      )
+      .join("");
+
+    renderValidationList();
+    renderPoolAudit();
+    renderCapacity();
+  }
+
+  function renderValidationList() {
+    const val = state.overview.validation;
+    $("validationSummary").textContent = `${val.error_count} error(s), ${val.warning_count} warning(s) across ${state.overview.scenario.label}`;
+
+    $("validationCodeChips").innerHTML = Object.entries(val.code_counts)
+      .map(([code, cnt]) => `<span class="code-chip">${escapeHtml(code)}: ${cnt}</span>`)
+      .join("");
+
+    const filtered = val.issues.filter(
+      (i) => state.valSeverity === "all" || i.severity === state.valSeverity
+    );
+
+    const listEl = $("validationList");
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="alert-item clean">No ${state.valSeverity === "all" ? "validation issues" : escapeHtml(state.valSeverity + "s")} found. Tournament data is clean!</div>`;
+      return;
+    }
+
+    const capped = filtered.slice(0, 60);
+    listEl.innerHTML =
+      capped
+        .map(
+          (i) =>
+            `<div class="alert-item ${escapeHtml(i.severity)}">
+              <span class="alert-code">${escapeHtml(i.severity.toUpperCase())} • ${escapeHtml(i.code)}</span>
+              <span>${escapeHtml(i.message)}</span>
+            </div>`
+        )
+        .join("") +
+      (filtered.length > capped.length
+        ? `<div class="alert-item">Showing first ${capped.length} of ${filtered.length} alerts.</div>`
+        : "");
+  }
+
+  function renderPoolAudit() {
+    const pa = state.overview.pool_audit;
+    const badge = $("poolBalanceBadge");
+    badge.className = `badge ${pa.is_balanced ? "badge-success" : "badge-danger"}`;
+    badge.textContent = pa.is_balanced ? `Balanced (spread ${pa.seed_spread})` : `Stacked (spread ${pa.seed_spread})`;
+
+    const entries = Object.entries(pa.pool_mean_seeds);
+    const maxMean = Math.max(1, ...entries.map(([, v]) => v));
+    $("poolBalanceBars").innerHTML = entries
+      .map(([pool, mean]) => {
+        const pct = Math.min(100, (mean / maxMean) * 100);
+        const count = pa.pool_counts[pool] || 0;
+        return `<div class="pool-bar-row">
+          <strong>Pool ${escapeHtml(pool)} (${count})</strong>
+          <div class="pool-bar-track"><div class="pool-bar-fill ${pa.is_balanced ? "" : "imbalanced"}" style="width:${pct.toFixed(1)}%"></div></div>
+          <span>μ = ${Number(mean).toFixed(1)}</span>
+        </div>`;
+      })
+      .join("");
+
+    const colItems = [];
+    for (const [pool, list] of Object.entries(pa.org_collisions || {})) {
+      list.forEach((c) => colItems.push(`Pool ${pool} org collision: ${c.name}`));
+    }
+    for (const [pool, list] of Object.entries(pa.coach_collisions || {})) {
+      list.forEach((c) => colItems.push(`Pool ${pool} coach collision: ${c.name}`));
+    }
+    $("poolCollisionsBox").innerHTML = colItems.length
+      ? `<strong>Collisions:</strong> ${colItems.slice(0, 8).map(escapeHtml).join(" • ")}`
+      : `<span class="delta-good">Zero organization or head-coach collisions inside any pool.</span>`;
+  }
+
+  function renderCapacity() {
+    const cap = state.overview.capacity;
+    const h = cap.health_report;
+    $("capGuaranteeInput").value = cap.effective_guarantee;
+    $("capBracketInput").value = cap.effective_bracket_size;
+
+    const riskClass = h.risk === "CRITICAL" ? "badge-danger" : h.risk === "HIGH" || h.risk === "MEDIUM" ? "badge-warning" : "badge-success";
+    const recs = (h.recommendations || []).length
+      ? `<ul class="cap-recs">${h.recommendations.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
+      : `<span class="delta-good">Healthy slot buffer (${h.remaining_slots} spare slots).</span>`;
+
+    $("capacitySummary").innerHTML = `
+      <span class="badge ${riskClass}">Risk: ${escapeHtml(h.risk)} (${h.utilization}%)</span>
+      <span><strong>${h.games_required}</strong> games (${h.pool_games} pool + ${h.bracket_games} bracket)</span>
+      <span>Rec. length: <strong>${h.game_length}m</strong> + ${h.buffer}m buffer</span>
+      <span><strong>${h.available_slots}</strong> slots (${h.slots_per_field_per_day}/field/day)</span>
+      <span>Max teams: <strong>${h.max_supported_teams}</strong> (safe cap: ${h.recommended_team_cap})</span>
+      <div style="width:100%">${recs}</div>
+    `;
+
+    const tbody = $("stressTestTable").querySelector("tbody");
+    tbody.innerHTML = cap.stress_test
+      .map((row) => {
+        const isCur = row.teams === h.teams;
+        const rCls = row.risk === "CRITICAL" ? "badge-danger" : row.risk === "HIGH" || row.risk === "MEDIUM" ? "badge-warning" : "badge-success";
+        return `<tr class="${isCur ? "current-row" : ""}">
+          <td>${row.teams}${isCur ? " (current)" : ""}</td>
+          <td>${row.games_required}</td>
+          <td>${row.game_length}m</td>
+          <td>${row.available_slots}</td>
+          <td>${row.utilization}%</td>
+          <td><span class="badge ${rCls}">${escapeHtml(row.risk)}</span></td>
+          <td>${escapeHtml(row.status)}</td>
+        </tr>`;
+      })
+      .join("");
+  }
+
+  /* ================= TAB 2: SEEDING ================= */
+  async function fetchSeeding(trackShift = true) {
+    const oldRanks = {};
+    if (trackShift && state.seeding) {
+      for (const s of state.seeding.overall_standings || []) {
+        oldRanks[s.team_id] = s.pool_rank;
+      }
+    }
+
+    const body = {
+      scenario_id: state.scenarioId,
+      forfeit_policy: $("forfeitPolicySelect").value,
+      ranking_metric: $("rankingMetricSelect").value,
+      revert_to_head_to_head: $("revertH2hToggle").checked,
+      pool_winners_seed_first: $("poolWinnersFirstToggle").checked,
+      run_diff_cap: Number($("runDiffCapInput").value) || 8,
+    };
+
+    try {
+      const data = await apiPost("/api/seed", body);
+      state.prevRanks = trackShift ? oldRanks : {};
+      state.seeding = data;
+      renderSeeding();
+    } catch (err) {
+      showToast(`Seeding error: ${err.message}`, true);
+    }
+  }
+
+  function renderSeeding() {
+    const data = state.seeding;
+    if (!data) return;
+
+    let shifts = 0;
+    if (Object.keys(state.prevRanks).length) {
+      for (const s of data.overall_standings || []) {
+        if (state.prevRanks[s.team_id] !== undefined && state.prevRanks[s.team_id] !== s.pool_rank) {
+          shifts += 1;
+        }
+      }
+    }
+    const shiftBadge = $("seedDeltaNotice");
+    if (shifts > 0) {
+      shiftBadge.classList.remove("hidden");
+      shiftBadge.textContent = `${shifts} team ranking(s) shifted!`;
+    } else {
+      shiftBadge.classList.add("hidden");
+    }
+
+    const warnBox = $("seedingWarnings");
+    const allWarns = [...(data.warnings || []), ...((data.bracket && data.bracket.warnings) || [])];
+    if (allWarns.length) {
+      warnBox.classList.remove("hidden");
+      warnBox.innerHTML = allWarns.map(escapeHtml).join(" • ");
+    } else {
+      warnBox.classList.add("hidden");
+    }
+
+    renderBracketTree(data.bracket);
+
+    const grid = $("poolStandingsGrid");
+    const pools = Object.entries(data.pool_standings || {});
+    grid.innerHTML = pools
+      .map(([poolName, rows]) => {
+        const trs = rows
+          .map((s) => {
+            const prev = state.prevRanks[s.team_id];
+            let shiftHtml = "";
+            if (prev !== undefined && prev !== s.pool_rank) {
+              const up = s.pool_rank < prev;
+              shiftHtml = `<span class="rank-shift ${up ? "rank-up" : "rank-down"}">${up ? "▲" : "▼"}${Math.abs(prev - s.pool_rank)}</span>`;
+            }
+            const notes = (s.tiebreak_notes || [])
+              .map((n) => `<span class="tie-pill">${escapeHtml(n)}</span>`)
+              .join("");
+            return `<tr>
+              <td><strong>#${s.pool_rank}</strong>${shiftHtml}</td>
+              <td>
+                <strong>${escapeHtml(s.team_name)}</strong>
+                ${!s.is_active ? `<span class="badge badge-danger">WD</span>` : ""}
+                <div class="muted">Seed #${s.pre_seed}${s.overall_seed ? ` • Bracket #${s.overall_seed}` : ""}</div>
+                ${notes ? `<div>${notes}</div>` : ""}
+              </td>
+              <td>${s.wins}-${s.losses}-${s.ties}</td>
+              <td>${data.policy.ranking_metric === "points" ? s.points : s.win_pct.toFixed(3)}</td>
+              <td>${s.ra_per_inning.toFixed(2)}</td>
+              <td>${s.capped_run_diff >= 0 ? "+" : ""}${s.capped_run_diff}</td>
+            </tr>`;
+          })
+          .join("");
+
+        return `<div class="card pool-card">
+          <h3><span>Pool ${escapeHtml(poolName)}</span><span class="badge badge-neutral">${rows.length} teams</span></h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Team &amp; Tiebreak Notes</th>
+                  <th>W-L-T</th>
+                  <th>${data.policy.ranking_metric === "points" ? "Pts" : "Win%"}</th>
+                  <th>RA/IP</th>
+                  <th>RD (±${data.policy.run_diff_cap})</th>
+                </tr>
+              </thead>
+              <tbody>${trs}</tbody>
+            </table>
+          </div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function renderBracketTree(bracket) {
+    if (!bracket) return;
+    $("bracketSizeBadge").textContent = `${bracket.bracket_size}-Team Bracket (${bracket.byes} BYE${bracket.byes === 1 ? "" : "s"})`;
+    $("bracketSubtitle").textContent = `Policy: ${state.seeding.policy.forfeit_policy} • ${state.seeding.policy.pool_winners_seed_first ? "Pool winners seeded first" : "Pure record seeding"}`;
+
+    const r1 = bracket.round_one_matchups || [];
+    if (!r1.length) {
+      $("bracketTree").innerHTML = `<div class="muted">Not enough teams to form a bracket.</div>`;
+      return;
+    }
+
+    const r1Html = r1
+      .map(
+        (m) => `<div class="match-card">
+          <div class="match-slot">
+            <span><span class="seed-num">${m.high_seed}</span>${escapeHtml(m.high_team_name)}</span>
+            <span class="muted">Slot ${m.slot}</span>
+          </div>
+          <div class="match-slot ${m.is_bye ? "bye" : ""}">
+            <span>${m.is_bye ? "BYE (auto-advance)" : `<span class="seed-num">${m.low_seed}</span>${escapeHtml(m.low_team_name)}`}</span>
+          </div>
+        </div>`
+      )
+      .join("");
+
+    const semiCount = Math.max(1, Math.floor(r1.length / 2));
+    const sfHtml = Array.from({ length: semiCount }, (_, idx) => {
+      const s1 = idx * 2 + 1;
+      const s2 = idx * 2 + 2;
+      return `<div class="match-card">
+        <div class="match-slot"><span class="muted">Winner of Slot ${s1}</span></div>
+        <div class="match-slot"><span class="muted">${r1.length > 1 ? `Winner of Slot ${s2}` : "Finalist"}</span></div>
+      </div>`;
+    }).join("");
+
+    const champHtml = `<div class="match-card champ">
+      <div class="match-slot"><strong>🏆 Championship</strong></div>
+      <div class="match-slot"><span class="muted">Winner SF 1 vs Winner SF 2</span></div>
+    </div>`;
+
+    $("bracketTree").innerHTML = `
+      <div class="bracket-col"><div class="bracket-col-title">${escapeHtml(formatRound(r1[0].round))}</div>${r1Html}</div>
+      <div class="bracket-col"><div class="bracket-col-title">Semifinals</div>${sfHtml}</div>
+      <div class="bracket-col"><div class="bracket-col-title">Finals</div>${champHtml}</div>
+    `;
+  }
+
+  /* ================= TAB 3: OPTIMIZER ================= */
+  async function runOptimize() {
+    const btn = $("runOptimizeBtn");
+    const meta = $("optSolveMeta");
+    btn.disabled = true;
+    btn.textContent = "Solving CP-SAT…";
+    meta.className = "badge badge-info";
+    meta.textContent = "Running OR-Tools…";
+
+    const stage = Number($("optStageSelect").value);
+    const assignUmpires = $("optAssignUmpires").checked;
+    const timeLimit = Number($("optTimeLimit").value) || 5.0;
+
+    try {
+      const data = await apiPost("/api/optimize", {
+        scenario_id: state.scenarioId,
+        stage,
+        assign_umpires: assignUmpires,
+        time_limit_s: timeLimit,
+      });
+      state.optimize = data;
+      state.gridMode = "optimized";
+      renderOptimizerTab();
+      showToast(`Solved Stage ${stage} (${data.status}) in ${data.solve_seconds.toFixed(2)}s`);
+    } catch (err) {
+      meta.className = "badge badge-danger";
+      meta.textContent = "Solve failed";
+      showToast(`Optimize error: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Run Optimizer";
+    }
+  }
+
+  function renderOptimizerTab() {
+    const ov = state.overview;
+    if (!ov) return;
+    const opt = state.optimize && state.optimize.scenario_id === state.scenarioId ? state.optimize : null;
+
+    // Segmented button state
+    document.querySelectorAll("#gridCompareToggle .seg-btn").forEach((btn) => {
+      if (btn.dataset.mode === "optimized") btn.disabled = !opt;
+      btn.classList.toggle("active", btn.dataset.mode === (opt ? state.gridMode : "baseline"));
+    });
+
+    const meta = $("optSolveMeta");
+    if (opt) {
+      const stCls = opt.status === "OPTIMAL" || opt.status === "FEASIBLE" ? "badge-success" : "badge-danger";
+      meta.className = `badge ${stCls}`;
+      meta.textContent = `${opt.status} • ${opt.solve_seconds.toFixed(3)}s (${opt.stage})`;
+    } else {
+      meta.className = "badge badge-neutral";
+      meta.textContent = "Ready to optimize";
+    }
+
+    // Impact KPI strip
+    const b = opt ? opt.impact_report.baseline : ov.metrics;
+    const o = opt ? opt.impact_report.optimized : null;
+    const d = opt ? opt.impact_report.deltas : null;
+    const ua = opt && opt.diagnostics ? opt.diagnostics.umpire_assignment : null;
+
+    const kpis = [
+      {
+        label: "Top-Seed Travel",
+        value: o ? `${o.top_seed_avg_travel_min.toFixed(1)}m` : `${b.top_seed_avg_travel_min.toFixed(1)}m`,
+        sub: o ? `was ${b.top_seed_avg_travel_min.toFixed(1)}m (${d.top_seed_travel_savings_pct > 0 ? "-" : ""}${Math.abs(d.top_seed_travel_savings_pct)}%)` : "Baseline avg",
+        tone: o && o.top_seed_avg_travel_min <= b.top_seed_avg_travel_min ? "tone-good" : "tone-info",
+      },
+      {
+        label: "Overall Travel",
+        value: o ? `${o.overall_avg_travel_min.toFixed(1)}m` : `${b.overall_avg_travel_min.toFixed(1)}m`,
+        sub: o ? `was ${b.overall_avg_travel_min.toFixed(1)}m (${d.travel_savings_pct >= 0 ? "-" : "+"}${Math.abs(d.travel_savings_pct)}%)` : "Baseline avg",
+        tone: "tone-info",
+      },
+      {
+        label: "Top-Seed Prime Time",
+        value: o ? `${o.top_seed_prime_time_pct.toFixed(1)}%` : `${b.top_seed_prime_time_pct.toFixed(1)}%`,
+        sub: o ? `was ${b.top_seed_prime_time_pct.toFixed(1)}% (${d.top_seed_prime_time_gain_pts >= 0 ? "+" : ""}${d.top_seed_prime_time_gain_pts} pts)` : "10 AM – 6 PM",
+        tone: o && d.top_seed_prime_time_gain_pts >= 0 ? "tone-good" : "tone-info",
+      },
+      {
+        label: "Top-Seed Turf %",
+        value: o ? `${o.top_seed_turf_pct.toFixed(1)}%` : `${b.top_seed_turf_pct.toFixed(1)}%`,
+        sub: o ? `was ${b.top_seed_turf_pct.toFixed(1)}% (${d.top_seed_turf_gain_pts >= 0 ? "+" : ""}${d.top_seed_turf_gain_pts} pts)` : "Premier surface",
+        tone: "tone-good",
+      },
+      {
+        label: "Dead Gaps (>3h)",
+        value: o ? `${o.dead_gap_count}` : `${b.dead_gap_count}`,
+        sub: o ? `was ${b.dead_gap_count} (${d.dead_gap_delta >= 0 ? "+" : ""}${d.dead_gap_delta})` : "Long idle waits",
+        tone: o && o.dead_gap_count <= b.dead_gap_count ? "tone-good" : "tone-warn",
+      },
+      {
+        label: "Early/Late (Top)",
+        value: o ? `${o.top_seed_early_or_late_games}` : `${b.top_seed_early_or_late_games}`,
+        sub: o ? `was ${b.top_seed_early_or_late_games}` : "8AM or late",
+        tone: o && o.top_seed_early_or_late_games <= b.top_seed_early_or_late_games ? "tone-good" : "tone-info",
+      },
+      {
+        label: "Validator Errors",
+        value: o ? `${o.validator_error_count}` : `${b.validator_error_count}`,
+        sub: o ? `was ${b.validator_error_count}` : "Hard constraints",
+        tone: (o ? o.validator_error_count : b.validator_error_count) === 0 ? "tone-good" : "tone-bad",
+      },
+      {
+        label: "Umpire Triads",
+        value: ua ? `${ua.assigned_slots}/${ua.required_slots}` : `${ov.umpires.length} ump.`,
+        sub: ua ? `Home complex: ${ua.home_complex_rate}%` : "Enable to assign",
+        tone: ua ? "tone-good" : "tone-info",
+      },
+    ];
+
+    $("optImpactKpis").innerHTML = kpis
+      .map(
+        (c) => `<div class="kpi-card ${c.tone}">
+          <div class="kpi-label">${escapeHtml(c.label)}</div>
+          <div class="kpi-value">${escapeHtml(c.value)}</div>
+          <div class="kpi-sub">${escapeHtml(c.sub)}</div>
+        </div>`
+      )
+      .join("");
+
+    const warnBox = $("optWarningsBox");
+    if (opt && opt.soft_warnings && opt.soft_warnings.length) {
+      warnBox.classList.remove("hidden");
+      warnBox.innerHTML = opt.soft_warnings.map(escapeHtml).join("<br>");
+    } else {
+      warnBox.classList.add("hidden");
+    }
+
+    const scheduleRows = opt && state.gridMode === "optimized" ? opt.optimized_schedule : ov.schedule;
+    $("scheduleGridSubtitle").textContent =
+      opt && state.gridMode === "optimized"
+        ? `Showing AFTER (Optimized ${opt.stage}) schedule • ${scheduleRows.length} games`
+        : `Showing BEFORE (Baseline) schedule • ${scheduleRows.length} games`;
+
+    renderScheduleGrid(ov.fields, scheduleRows);
+  }
+
+  function renderScheduleGrid(fields, games) {
+    const days = Array.from(new Set(games.map((g) => g.day).filter(Boolean))).sort();
+    const dayFilterEl = $("scheduleDayFilters");
+    dayFilterEl.innerHTML = [`<button class="pill-btn ${state.gridDay === "all" ? "active" : ""}" data-day="all" type="button">All Days</button>`]
+      .concat(
+        days.map(
+          (d) =>
+            `<button class="pill-btn ${state.gridDay === d ? "active" : ""}" data-day="${escapeHtml(d)}" type="button">${escapeHtml(d.slice(5))}</button>`
+        )
+      )
+      .join("");
+    dayFilterEl.querySelectorAll(".pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.gridDay = btn.dataset.day;
+        renderOptimizerTab();
+      });
+    });
+
+    const visibleDays = state.gridDay === "all" ? days : days.filter((d) => d === state.gridDay);
+    const hlTop = $("highlightTopSeedsToggle").checked;
+
+    // Group fields by complex preserving order
+    const complexMap = new Map();
+    fields.forEach((f) => {
+      const cname = f.complex || "Fields";
+      if (!complexMap.has(cname)) complexMap.set(cname, []);
+      complexMap.get(cname).push(f);
+    });
+    const orderedFields = [];
+    const complexSpans = [];
+    for (const [cname, flist] of complexMap.entries()) {
+      complexSpans.push({ name: cname, span: flist.length });
+      flist.forEach((f) => orderedFields.push(f));
+    }
+
+    const wrap = $("scheduleGridContainer");
+    if (!visibleDays.length) {
+      wrap.innerHTML = `<div class="muted">No scheduled games with timestamps to display.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = visibleDays
+      .map((day) => {
+        const dayGames = games.filter((g) => g.day === day && g.field_id !== null && g.time);
+        const times = Array.from(new Set(dayGames.map((g) => g.time))).sort();
+        const cellMap = new Map();
+        dayGames.forEach((g) => {
+          const key = `${g.time}|${g.field_id}`;
+          if (!cellMap.has(key)) cellMap.set(key, []);
+          cellMap.get(key).push(g);
+        });
+
+        const complexRow = complexSpans
+          .map((c) => `<th colspan="${c.span}" class="complex-banner">${escapeHtml(c.name)}</th>`)
+          .join("");
+
+        const fieldRow = orderedFields
+          .map((f) => {
+            const surfCls = f.surface.toLowerCase() === "turf" ? "mb-turf" : "mb-grass";
+            const lightBadge = f.has_lights
+              ? `<span class="mini-badge mb-lights">Lights (${f.curfew_hour}:00)</span>`
+              : `<span class="mini-badge mb-nolights">No Lights</span>`;
+            const statusBadge = !f.is_available ? `<span class="mini-badge mb-closed">CLOSED</span>` : "";
+            return `<th class="field-head">
+              <div class="field-head-name">${escapeHtml(f.name.replace(f.complex + " - ", ""))}</div>
+              <div class="field-badges">
+                <span class="mini-badge ${surfCls}">${escapeHtml(f.surface)}</span>
+                ${lightBadge}${statusBadge}
+              </div>
+            </th>`;
+          })
+          .join("");
+
+        const bodyRows = times
+          .map((timeStr) => {
+            const cells = orderedFields
+              .map((f) => {
+                const slotGames = cellMap.get(`${timeStr}|${f.id}`) || [];
+                const content = slotGames
+                  .map((g) => {
+                    const cls = [
+                      "game-chip",
+                      `round-${String(g.round).toLowerCase()}`,
+                      `status-${String(g.status).toLowerCase().replace(/\s+/g, "-")}`,
+                      hlTop && g.is_top_seed ? "top-seed-hl" : "",
+                    ].join(" ");
+                    const umps = (g.umpire_names || [])
+                      .map((u) => `<span class="ump-pill">${escapeHtml(u.split(" ").slice(-1)[0])}</span>`)
+                      .join("");
+                    const star = g.is_top_seed ? "★ " : "";
+                    return `<div class="${cls}">
+                      <div class="game-chip-top">
+                        <span>${star}G${g.id} • ${escapeHtml(formatRound(g.round))}</span>
+                        <span>${g.duration_minutes}m</span>
+                      </div>
+                      <div class="game-chip-teams">${escapeHtml(g.team1_name)} vs ${escapeHtml(g.team2_name)}</div>
+                      ${g.score ? `<div class="muted">Final: ${escapeHtml(g.score)}</div>` : ""}
+                      ${umps ? `<div class="ump-row">${umps}</div>` : ""}
+                    </div>`;
+                  })
+                  .join("");
+                return `<td>${content}</td>`;
+              })
+              .join("");
+            return `<tr><td class="time-col">${escapeHtml(timeStr)}</td>${cells}</tr>`;
+          })
+          .join("");
+
+        return `<div class="day-section">
+          <div class="day-title"><span>${escapeHtml(day)}</span><span>${dayGames.length} scheduled games</span></div>
+          <table class="schedule-table">
+            <thead>
+              <tr><th class="complex-banner" rowspan="2">Time</th>${complexRow}</tr>
+              <tr>${fieldRow}</tr>
+            </thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>`;
+      })
+      .join("");
+  }
+
+  /* ================= TAB 4: RE-SOLVER ================= */
+  function renderResolverControls() {
+    const ov = state.overview;
+    if (!ov) return;
+    $("resolveNowInput").value = ov.tournament.default_now || "";
+    $("resolveDelaySlider").value = "0";
+    $("delayValueLabel").textContent = "0 min";
+
+    $("resolveFieldsList").innerHTML = ov.fields
+      .map((f) => {
+        const closed = !f.is_available;
+        return `<label class="chk-item ${closed ? "already-closed" : ""}">
+          <input type="checkbox" class="close-field-chk" value="${f.id}" ${closed ? "checked disabled" : ""}>
+          <span><strong>${escapeHtml(f.name)}</strong><br><span class="muted">${escapeHtml(f.surface)} • ${closed ? "Already closed" : f.has_lights ? "Lights" : "No lights"}</span></span>
+        </label>`;
+      })
+      .join("");
+
+    renderTeamCheckboxes("");
+  }
+
+  function renderTeamCheckboxes(filterText) {
+    const ov = state.overview;
+    if (!ov) return;
+    const q = (filterText || "").trim().toLowerCase();
+    const list = ov.teams.filter(
+      (t) => !q || t.name.toLowerCase().includes(q) || String(t.seed).includes(q)
+    );
+    $("resolveTeamsList").innerHTML = list
+      .map((t) => {
+        const wd = !t.is_active;
+        return `<label class="chk-item ${wd ? "already-closed" : ""}">
+          <input type="checkbox" class="withdraw-team-chk" value="${t.id}" ${wd ? "checked disabled" : ""}>
+          <span>#${t.seed} ${escapeHtml(t.name)}${wd ? " (WD)" : ""}</span>
+        </label>`;
+      })
+      .join("");
+  }
+
+  async function runResolveAll() {
+    const btn = $("runResolveAllBtn");
+    btn.disabled = true;
+    btn.textContent = "Comparing presets…";
+
+    const closedIds = Array.from(document.querySelectorAll(".close-field-chk:checked:not(:disabled)")).map((el) => Number(el.value));
+    const wdIds = Array.from(document.querySelectorAll(".withdraw-team-chk:checked:not(:disabled)")).map((el) => Number(el.value));
+    const delayMin = Number($("resolveDelaySlider").value) || 0;
+    const nowVal = $("resolveNowInput").value.trim() || null;
+
+    try {
+      const data = await apiPost("/api/resolve", {
+        scenario_id: state.scenarioId,
+        now: nowVal,
+        preset: "all",
+        closed_field_ids: closedIds,
+        delay_minutes: delayMin,
+        withdrawn_team_ids: wdIds,
+        time_limit_s: 5.0,
+      });
+      state.resolve = data;
+      state.selectedPreset = Object.keys(data.presets)[0] || null;
+      renderPresetCards();
+      renderDiffTable();
+      showToast(`Compared ${Object.keys(data.presets).length} presets cleanly`);
+    } catch (err) {
+      showToast(`Re-solve error: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Compare All 3 Presets";
+    }
+  }
+
+  function renderPresetCards() {
+    const grid = $("presetCardsGrid");
+    if (!state.resolve || !state.resolve.presets) {
+      grid.innerHTML = "";
+      return;
+    }
+
+    grid.innerHTML = Object.entries(state.resolve.presets)
+      .map(([key, p]) => {
+        const meta = PRESET_META[key] || { title: key, tagline: "" };
+        const m = p.metrics || {};
+        const selected = key === state.selectedPreset;
+        const stCls = p.status === "OPTIMAL" || p.status === "FEASIBLE" ? "badge-success" : "badge-danger";
+        const errCls = (m.validator_error_count || 0) === 0 ? "delta-good" : "delta-bad";
+
+        return `<div class="preset-card ${selected ? "selected" : ""}">
+          <div class="card-head" style="margin-bottom:0">
+            <div>
+              <h3 style="margin:0;font-size:15px">${escapeHtml(meta.title)}</h3>
+              <p class="muted">${escapeHtml(meta.tagline)}</p>
+            </div>
+            <span class="badge ${stCls}">${escapeHtml(p.status)} • ${p.solve_seconds.toFixed(2)}s</span>
+          </div>
+          <div class="preset-metrics">
+            <div class="pm-box"><div class="pm-label">Moved</div><div class="pm-val">${m.moved_count ?? 0}</div></div>
+            <div class="pm-box"><div class="pm-label">Unchanged</div><div class="pm-val">${m.unaffected_count ?? 0}</div></div>
+            <div class="pm-box"><div class="pm-label">Postponed</div><div class="pm-val">${m.postponed_count ?? 0}</div></div>
+            <div class="pm-box"><div class="pm-label">Errors</div><div class="pm-val ${errCls}">${m.validator_error_count ?? 0}</div></div>
+          </div>
+          <ul class="preset-summary">${(p.summary || []).slice(0, 4).map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+          <button type="button" class="btn ${selected ? "btn-secondary" : "btn-outline"} view-diff-btn" data-preset="${escapeHtml(key)}">
+            ${selected ? "Viewing Game Diffs ✓" : "View Diffs"}
+          </button>
+        </div>`;
+      })
+      .join("");
+
+    grid.querySelectorAll(".view-diff-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedPreset = btn.dataset.preset;
+        renderPresetCards();
+        renderDiffTable();
+      });
+    });
+  }
+
+  function renderDiffTable() {
+    const tbody = $("diffTable").querySelector("tbody");
+    if (!state.resolve || !state.selectedPreset || !state.resolve.presets[state.selectedPreset]) {
+      $("diffTableSubtitle").textContent = `Run "Compare All 3 Presets" to inspect every moved, postponed, or forfeited game.`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">No resolution run yet. Click <strong>Compare All 3 Presets</strong> above.</td></tr>`;
+      return;
+    }
+
+    const p = state.resolve.presets[state.selectedPreset];
+    const meta = PRESET_META[state.selectedPreset] || { title: state.selectedPreset };
+    const diffs = (p.diffs || []).filter((d) => {
+      if (state.diffFilter === "all") return true;
+      const st = String(d.new_status || "").toLowerCase();
+      if (state.diffFilter === "moved") return d.old_start !== d.new_start || d.old_field_id !== d.new_field_id;
+      if (state.diffFilter === "postponed") return st.includes("postponed");
+      if (state.diffFilter === "forfeit") return st === "forfeit";
+      if (state.diffFilter === "cancelled") return st === "cancelled";
+      return true;
+    });
+
+    $("diffTableSubtitle").textContent = `Showing ${diffs.length} game diff(s) for ${meta.title} (now = ${state.resolve.now})`;
+    if (!diffs.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">No games match this filter.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = diffs
+      .map((d) => {
+        const fieldChg =
+          d.old_field_id !== d.new_field_id
+            ? `${escapeHtml(d.old_field_name || "TBD")} → <strong>${escapeHtml(d.new_field_name || "TBD")}</strong>`
+            : escapeHtml(d.new_field_name || "TBD");
+        const timeChg =
+          d.old_start !== d.new_start
+            ? `${escapeHtml(formatTimeShort(d.old_start))} → <strong>${escapeHtml(formatTimeShort(d.new_start))}</strong>`
+            : escapeHtml(formatTimeShort(d.new_start));
+        const durTxt = d.duration_change ? `${d.duration_change > 0 ? "+" : ""}${d.duration_change}m` : "—";
+        const stCls = String(d.new_status).toLowerCase().includes("postponed")
+          ? "badge-warning"
+          : String(d.new_status).toLowerCase() === "forfeit" || String(d.new_status).toLowerCase() === "cancelled"
+          ? "badge-danger"
+          : "badge-info";
+
+        return `<tr>
+          <td><strong>G${d.game_id}</strong></td>
+          <td>${escapeHtml(formatRound(d.round))}</td>
+          <td>${escapeHtml((d.teams_affected || []).join(" vs "))}</td>
+          <td>${fieldChg}</td>
+          <td>${timeChg}</td>
+          <td>${durTxt}</td>
+          <td><span class="badge ${stCls}">${escapeHtml(d.new_status)}</span></td>
+          <td>${escapeHtml(d.reason)}</td>
+        </tr>`;
+      })
+      .join("");
+  }
+
+  /* ================= STORIES ================= */
+  async function runStory(storyKey) {
+    document.querySelectorAll(".story-card").forEach((c) => {
+      c.classList.toggle("active", c.dataset.story === storyKey);
+    });
+
+    if (storyKey === "chaos") {
+      await loadScenario("legacy_messy_baseline");
+      switchTab("overview");
+      showToast("Loaded messy legacy dataset — look at the validator alerts!");
+    } else if (storyKey === "ties") {
+      state.activeTab = "overview";
+      await loadScenario("confusing_play");
+      switchTab("seeding");
+      showToast("Try flipping Forfeit Policy or H2H Revert to watch seeds shift!");
+    } else if (storyKey === "optimize") {
+      await loadScenario("best_case");
+      switchTab("optimizer");
+      $("optStageSelect").value = "1";
+      $("optAssignUmpires").checked = true;
+      await runOptimize();
+    } else if (storyKey === "storm") {
+      await loadScenario("bad_storms");
+      switchTab("resolver");
+      await runResolveAll();
+    }
+  }
+
+  /* ================= WIRE UP ================= */
+  function bindEvents() {
+    $("scenarioSelect").addEventListener("change", (e) => loadScenario(e.target.value));
+
+    document.querySelectorAll(".story-card").forEach((card) => {
+      card.addEventListener("click", () => runStory(card.dataset.story));
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    $("validationSeverityFilters").querySelectorAll(".pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.valSeverity = btn.dataset.sev;
+        $("validationSeverityFilters").querySelectorAll(".pill-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderValidationList();
+      });
+    });
+
+    $("capRecalcBtn").addEventListener("click", () => {
+      const g = Number($("capGuaranteeInput").value) || 3;
+      const br = Number($("capBracketInput").value) || 0;
+      loadScenario(state.scenarioId, { guarantee: g, bracketSize: br, preserveResults: true });
+    });
+
+    // Live seeding toggles
+    $("applySeedingBtn").addEventListener("click", () => fetchSeeding(true));
+    ["forfeitPolicySelect", "rankingMetricSelect", "revertH2hToggle", "poolWinnersFirstToggle", "runDiffCapInput"].forEach((id) => {
+      $(id).addEventListener("change", () => fetchSeeding(true));
+    });
+
+    // Optimizer
+    $("runOptimizeBtn").addEventListener("click", runOptimize);
+    document.querySelectorAll("#gridCompareToggle .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        state.gridMode = btn.dataset.mode;
+        renderOptimizerTab();
+      });
+    });
+    $("highlightTopSeedsToggle").addEventListener("change", renderOptimizerTab);
+
+    // Resolver
+    $("resolveDelaySlider").addEventListener("input", (e) => {
+      $("delayValueLabel").textContent = `${e.target.value} min`;
+    });
+    $("teamFilterInput").addEventListener("input", (e) => renderTeamCheckboxes(e.target.value));
+    $("runResolveAllBtn").addEventListener("click", runResolveAll);
+
+    $("diffFilterPills").querySelectorAll(".pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.diffFilter = btn.dataset.diff;
+        $("diffFilterPills").querySelectorAll(".pill-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderDiffTable();
+      });
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    try {
+      const health = await apiGet("/api/health");
+      $("apiHealthBadge").classList.toggle("offline", health.status !== "ok");
+      const listRes = await apiGet("/api/scenarios");
+      state.scenarios = listRes.scenarios || [];
+      renderScenarioSelectors();
+      await loadScenario("best_case");
+    } catch (err) {
+      $("apiHealthBadge").classList.add("offline");
+      showToast(`Backend unavailable: ${err.message}`, true);
+    }
+  }
+
+  init();
+})();

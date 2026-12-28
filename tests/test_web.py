@@ -1,0 +1,220 @@
+from __future__ import annotations
+
+import json
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from diamondops.cli import build_parser
+from diamondops.web import (
+    app,
+    get_overview,
+    list_scenarios,
+    run_optimize,
+    run_resolve,
+    run_seeding,
+)
+from diamondops.web.api import resolve_scenario_path
+
+
+class TestWebAPI(unittest.TestCase):
+    def test_list_and_resolve_all_scenarios(self) -> None:
+        scenarios = list_scenarios()
+        ids = [s["id"] for s in scenarios]
+        self.assertEqual(
+            ids,
+            [
+                "best_case",
+                "bad_storms",
+                "team_dropouts",
+                "confusing_play",
+                "legacy_messy_baseline",
+            ],
+        )
+        for s in scenarios:
+            self.assertTrue(s["available"], f"Scenario missing: {s['id']}")
+            self.assertTrue(resolve_scenario_path(s["id"]).exists())
+
+        with self.assertRaises(KeyError):
+            resolve_scenario_path("does_not_exist")
+
+    def test_overview_across_all_scenarios_is_json_safe(self) -> None:
+        for sid in (
+            "best_case",
+            "bad_storms",
+            "team_dropouts",
+            "confusing_play",
+            "legacy_messy_baseline",
+        ):
+            payload = get_overview(sid)
+            encoded = json.dumps(payload, allow_nan=False)
+            self.assertTrue(len(encoded) > 100)
+            self.assertEqual(payload["scenario"]["id"], sid)
+            self.assertIn("capacity", payload)
+            self.assertIn("pool_audit", payload)
+            self.assertIn("schedule", payload)
+
+        legacy = get_overview("legacy_messy_baseline")
+        self.assertGreater(legacy["validation"]["error_count"], 0)
+        self.assertFalse(legacy["pool_audit"]["is_balanced"])
+        self.assertIn("TEAM_DOUBLE_BOOKED", legacy["validation"]["code_counts"])
+        self.assertIn("STACKED_POOL_IMBALANCE", legacy["validation"]["code_counts"])
+        self.assertIn("DIVISION_MISMATCH", legacy["validation"]["code_counts"])
+
+        custom_cap = get_overview("best_case", guarantee=4, bracket_size=16)
+        self.assertEqual(custom_cap["capacity"]["effective_guarantee"], 4)
+        self.assertEqual(custom_cap["capacity"]["effective_bracket_size"], 16)
+
+        with self.assertRaises(ValueError):
+            get_overview("best_case", guarantee=0)
+        with self.assertRaises(ValueError):
+            get_overview("best_case", bracket_size=-1)
+
+    def test_run_seeding_live_policy_flips(self) -> None:
+        wl_only = run_seeding("confusing_play", forfeit_policy="forfeit_wl_only", revert_to_head_to_head=True)
+        no_revert = run_seeding("confusing_play", forfeit_policy="forfeit_wl_only", revert_to_head_to_head=False)
+        void_wd = run_seeding("confusing_play", forfeit_policy="void_withdrawn", ranking_metric="points")
+
+        pool_a_with = [r["team_id"] for r in wl_only["pool_standings"]["A"][:3]]
+        pool_a_without = [r["team_id"] for r in no_revert["pool_standings"]["A"][:3]]
+        self.assertNotEqual(pool_a_with, pool_a_without)
+
+        pool_b_wl = [r["team_id"] for r in wl_only["pool_standings"]["B"][:4]]
+        pool_b_void = [r["team_id"] for r in void_wd["pool_standings"]["B"][:4]]
+        self.assertEqual(wl_only["bracket"]["bracket_size"], 8)
+        self.assertTrue(len(pool_b_wl) >= 4 and len(pool_b_void) >= 4)
+
+        with self.assertRaises(ValueError):
+            run_seeding("confusing_play", forfeit_policy="bogus")
+        with self.assertRaises(ValueError):
+            run_seeding("confusing_play", ranking_metric="elo")
+        with self.assertRaises(ValueError):
+            run_seeding("confusing_play", run_diff_cap=0)
+        with self.assertRaises(ValueError):
+            run_seeding("confusing_play", bracket_size=1)
+
+    def test_run_optimize_stage1_and_stage2(self) -> None:
+        res1 = run_optimize("best_case", stage=1, assign_umpires=True, time_limit_s=5.0)
+        self.assertIn(res1["status"], ("OPTIMAL", "FEASIBLE"))
+        self.assertIn("umpire_assignment", res1["diagnostics"])
+        self.assertEqual(len(res1["optimized_schedule"]), len(res1["baseline_schedule"]))
+        json.dumps(res1, allow_nan=False)
+
+        res2 = run_optimize("confusing_play", stage=2, assign_umpires=True, time_limit_s=5.0)
+        self.assertIn(res2["status"], ("OPTIMAL", "FEASIBLE"))
+        self.assertEqual(res2["stage_number"], 2)
+        json.dumps(res2, allow_nan=False)
+
+        with self.assertRaises(ValueError):
+            run_optimize("best_case", stage=3)
+        with self.assertRaises(ValueError):
+            run_optimize("best_case", time_limit_s=0.1)
+
+    def test_run_resolve_all_and_single_preset(self) -> None:
+        all_res = run_resolve("bad_storms", preset="all", time_limit_s=5.0)
+        self.assertEqual(
+            set(all_res["presets"].keys()),
+            {"minimal_churn", "compress_and_extend", "protect_top_seeds"},
+        )
+        for p in all_res["presets"].values():
+            self.assertIn(p["status"], ("OPTIMAL", "FEASIBLE"))
+            self.assertEqual(p["metrics"]["validator_error_count"], 0)
+        json.dumps(all_res, allow_nan=False)
+
+        single = run_resolve(
+            "team_dropouts",
+            preset="minimal_churn",
+            delay_minutes=15,
+            time_limit_s=5.0,
+        )
+        self.assertEqual(list(single["presets"].keys()), ["minimal_churn"])
+
+        with self.assertRaises(ValueError):
+            run_resolve("bad_storms", preset="invalid")
+        with self.assertRaises(ValueError):
+            run_resolve("bad_storms", delay_minutes=-10)
+        with self.assertRaises(ValueError):
+            run_resolve("bad_storms", time_limit_s=99.0)
+
+
+class TestFastAPIServer(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+
+    def test_static_and_docs_routes(self) -> None:
+        r_index = self.client.get("/")
+        self.assertEqual(r_index.status_code, 200)
+        self.assertIn("DiamondOps", r_index.text)
+        self.assertIn("Watch It Fix Chaos", r_index.text)
+
+        r_css = self.client.get("/static/styles.css")
+        self.assertEqual(r_css.status_code, 200)
+
+        r_js = self.client.get("/static/app.js")
+        self.assertEqual(r_js.status_code, 200)
+
+        r_docs = self.client.get("/docs")
+        self.assertEqual(r_docs.status_code, 200)
+
+    def test_api_endpoints_and_error_handling(self) -> None:
+        r_health = self.client.get("/api/health")
+        self.assertEqual(r_health.status_code, 200)
+        self.assertEqual(r_health.json()["status"], "ok")
+
+        r_scenarios = self.client.get("/api/scenarios")
+        self.assertEqual(r_scenarios.status_code, 200)
+        self.assertEqual(len(r_scenarios.json()["scenarios"]), 5)
+
+        r_ov = self.client.get("/api/overview?scenario=best_case")
+        self.assertEqual(r_ov.status_code, 200)
+        self.assertEqual(r_ov.json()["kpis"]["error_count"], 0)
+
+        r_404 = self.client.get("/api/overview?scenario=missing_id")
+        self.assertEqual(r_404.status_code, 404)
+
+        r_seed = self.client.post(
+            "/api/seed",
+            json={
+                "scenario_id": "confusing_play",
+                "forfeit_policy": "forfeit_full",
+                "ranking_metric": "points",
+                "revert_to_head_to_head": True,
+                "pool_winners_seed_first": True,
+                "run_diff_cap": 8,
+            },
+        )
+        self.assertEqual(r_seed.status_code, 200)
+        self.assertEqual(r_seed.json()["policy"]["forfeit_policy"], "forfeit_full")
+
+        r_seed_bad = self.client.post("/api/seed", json={"scenario_id": "confusing_play", "forfeit_policy": "bad"})
+        self.assertEqual(r_seed_bad.status_code, 400)
+
+        r_opt = self.client.post(
+            "/api/optimize",
+            json={"scenario_id": "confusing_play", "stage": 2, "assign_umpires": True, "time_limit_s": 5.0},
+        )
+        self.assertEqual(r_opt.status_code, 200)
+        self.assertIn(r_opt.json()["status"], ("OPTIMAL", "FEASIBLE"))
+
+        r_res = self.client.post(
+            "/api/resolve",
+            json={"scenario_id": "bad_storms", "preset": "minimal_churn", "delay_minutes": 0, "time_limit_s": 5.0},
+        )
+        self.assertEqual(r_res.status_code, 200)
+        self.assertIn("minimal_churn", r_res.json()["presets"])
+
+        r_res_bad = self.client.post("/api/resolve", json={"scenario_id": "bad_storms", "preset": "nope"})
+        self.assertEqual(r_res_bad.status_code, 400)
+
+    def test_cli_serve_command_dispatch(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["serve", "--host", "127.0.0.1", "--port", "9090"])
+        with patch("diamondops.web.server.serve_dashboard") as mock_serve:
+            rc = args.func(args)
+        self.assertEqual(rc, 0)
+        mock_serve.assert_called_once_with(host="127.0.0.1", port=9090, open_browser=False)
+
+
+if __name__ == "__main__":
+    unittest.main()
