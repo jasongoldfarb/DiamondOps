@@ -69,7 +69,7 @@ def assign_umpires(
     t0 = time.perf_counter()
     work_schedule = copy.deepcopy(schedule if schedule is not None else data.schedule)
     field_by_id = {f.id: f for f in data.fields}
-    available_umpires: List[Umpire] = [u for u in data.umpires if u.available]
+    available_umpires: List[Umpire] = sorted([u for u in data.umpires if u.available], key=lambda u: u.id)
 
     target_games: List[Tuple[Game, Tuple[datetime, datetime], int]] = []
     for g in sorted(work_schedule, key=lambda x: (x.start_time or "", x.id)):
@@ -182,8 +182,8 @@ def assign_umpires(
         cp_model.OPTIMAL: "OPTIMAL",
         cp_model.FEASIBLE: "FEASIBLE",
         cp_model.INFEASIBLE: "INFEASIBLE",
-        cp_model.MODEL_INVALID: "INFEASIBLE",
-        cp_model.UNKNOWN: "INFEASIBLE",
+        cp_model.MODEL_INVALID: "MODEL_INVALID",
+        cp_model.UNKNOWN: "TIMEOUT",
     }
     status_str = status_map.get(code, "INFEASIBLE")
 

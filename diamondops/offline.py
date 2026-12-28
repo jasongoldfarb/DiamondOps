@@ -495,14 +495,17 @@ def _solve_disruption_model(
     umpire_intervals: Dict[int, List[Any]] = defaultdict(list)
     objective_terms: List[Any] = []
 
-    for g in work_data.schedule:
+    for g in sorted(work_data.schedule, key=lambda x: x.id):
         if g.id not in movable_ids:
             continue
         dur_ticks = max(1, math.ceil(target_dur[g.id] / step))
-        compat = [
-            f for f in work_data.fields
-            if f.is_available and (not g.division or g.division in f.allowed_divisions)
-        ]
+        compat = sorted(
+            [
+                f for f in work_data.fields
+                if f.is_available and (not g.division or g.division in f.allowed_divisions)
+            ],
+            key=lambda f: f.id,
+        )
         if g.round.strip().lower() in ("semifinal", "championship"):
             lighted = [f for f in compat if f.has_lights]
             if lighted:
@@ -677,8 +680,8 @@ def _solve_disruption_model(
         cp_model.OPTIMAL: "OPTIMAL",
         cp_model.FEASIBLE: "FEASIBLE",
         cp_model.INFEASIBLE: "INFEASIBLE",
-        cp_model.MODEL_INVALID: "INFEASIBLE",
-        cp_model.UNKNOWN: "INFEASIBLE",
+        cp_model.MODEL_INVALID: "MODEL_INVALID",
+        cp_model.UNKNOWN: "TIMEOUT",
     }
     status_str = status_map.get(code, "INFEASIBLE")
 

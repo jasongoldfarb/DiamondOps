@@ -1,0 +1,279 @@
+{
+  "generated_at": "2026-12-28T15:40:46Z",
+  "quick": false,
+  "pillar_1_cascading": [
+    {
+      "wave": "Wave 1: Fri 1:00 PM (Fields 4 & 6 Flooded)",
+      "preset": "minimal_churn",
+      "status": "OPTIMAL",
+      "solve_seconds": 1.5392,
+      "moved": 7,
+      "postponed": 0,
+      "errors": 0
+    },
+    {
+      "wave": "Wave 2: Fri 3:00 PM (+60m Hold + Field 3 Closed)",
+      "preset": "compress_and_extend",
+      "status": "OPTIMAL",
+      "solve_seconds": 3.8047,
+      "moved": 23,
+      "postponed": 2,
+      "errors": 0
+    },
+    {
+      "wave": "Wave 3: Sat 7:30 AM (2 Team Withdrawals)",
+      "preset": "minimal_churn",
+      "status": "OPTIMAL",
+      "solve_seconds": 0.9101,
+      "moved": 1,
+      "postponed": 0,
+      "errors": 0
+    },
+    {
+      "wave": "Wave 4: Sat 11:30 AM (Field 5 Closed)",
+      "preset": "compress_and_extend",
+      "status": "OPTIMAL",
+      "solve_seconds": 1.0429,
+      "moved": 1,
+      "postponed": 1,
+      "errors": 0
+    }
+  ],
+  "pillar_2_edge_cases": [
+    {
+      "case": "110% Over-Capacity (2 open fields)",
+      "status": "OPTIMAL",
+      "solve_seconds": 3.2609,
+      "errors": 0,
+      "postponed": 8,
+      "note": "bracket_postponed=0"
+    },
+    {
+      "case": "All-Unlighted (16T / 4F, 20:00 dusk)",
+      "status": "OPTIMAL",
+      "solve_seconds": 9.6919,
+      "errors": 0,
+      "postponed": 0,
+      "note": "gap=0.0%"
+    },
+    {
+      "case": "Sprawling 5-Complex Metro (24T / 6F)",
+      "status": "FEASIBLE",
+      "solve_seconds": 9.7132,
+      "errors": 0,
+      "postponed": 0,
+      "note": "same_cmp_dh=100.0%, avg_trip=30.57m"
+    },
+    {
+      "case": "Odd Team Counts (13/19/25/31)",
+      "status": "OPTIMAL",
+      "solve_seconds": 0.001,
+      "errors": 0,
+      "postponed": 0,
+      "note": "13T:20pg, 19T:29pg, 25T:38pg, 31T:47pg (all emit odd_pool_matchup_note)"
+    },
+    {
+      "case": "Multi-Div 12U/14U/15U (44T / 12F + Cross-Div Coach)",
+      "status": "FEASIBLE",
+      "solve_seconds": 18.8022,
+      "errors": 0,
+      "postponed": 0,
+      "note": "umpires=0/108"
+    },
+    {
+      "case": "Impossible 4-Team Coach Overload (12 games / 8 waves)",
+      "status": "INFEASIBLE",
+      "solve_seconds": 7.7381,
+      "errors": 0,
+      "postponed": 0,
+      "note": "Expected INFEASIBLE/TIMEOUT (distinct from solvable cases)"
+    }
+  ],
+  "pillar_3_tier_scaling": [
+    {
+      "tier": "Community",
+      "teams": 8,
+      "fields": 2,
+      "games": 19,
+      "mode": "interactive",
+      "status": "OPTIMAL",
+      "solve_seconds": 2.0387,
+      "errors": 0,
+      "prime_pct": 100.0,
+      "avg_trip_min": 10.07,
+      "dead_gaps": 0,
+      "gap_pct": 0.0,
+      "retried_coarse": false
+    },
+    {
+      "tier": "Standard Weekend",
+      "teams": 16,
+      "fields": 4,
+      "games": 31,
+      "mode": "interactive",
+      "status": "FEASIBLE",
+      "solve_seconds": 4.6944,
+      "errors": 0,
+      "prime_pct": 100.0,
+      "avg_trip_min": 10.17,
+      "dead_gaps": 2,
+      "gap_pct": 32.79,
+      "retried_coarse": false
+    },
+    {
+      "tier": "Regional",
+      "teams": 24,
+      "fields": 6,
+      "games": 43,
+      "mode": "interactive",
+      "status": "FEASIBLE",
+      "solve_seconds": 4.7104,
+      "errors": 0,
+      "prime_pct": 80.6,
+      "avg_trip_min": 10.69,
+      "dead_gaps": 9,
+      "gap_pct": 66.73,
+      "retried_coarse": false
+    },
+    {
+      "tier": "Large Regional",
+      "teams": 32,
+      "fields": 8,
+      "games": 55,
+      "mode": "publish",
+      "status": "FEASIBLE",
+      "solve_seconds": 22.909,
+      "errors": 0,
+      "prime_pct": 70.8,
+      "avg_trip_min": 10.19,
+      "dead_gaps": 6,
+      "gap_pct": 76.31,
+      "retried_coarse": false
+    },
+    {
+      "tier": "Super / PG",
+      "teams": 64,
+      "fields": 16,
+      "games": 103,
+      "mode": "publish",
+      "status": "FEASIBLE",
+      "solve_seconds": 29.8241,
+      "errors": 0,
+      "prime_pct": 81.2,
+      "avg_trip_min": 12.37,
+      "dead_gaps": 25,
+      "gap_pct": 75.79,
+      "retried_coarse": true
+    },
+    {
+      "tier": "Mega / Cooperstown",
+      "teams": 96,
+      "fields": 24,
+      "games": 151,
+      "mode": "publish",
+      "status": "FEASIBLE",
+      "solve_seconds": 40.4037,
+      "errors": 0,
+      "prime_pct": 71.5,
+      "avg_trip_min": 14.01,
+      "dead_gaps": 0,
+      "gap_pct": 93.05,
+      "retried_coarse": false
+    }
+  ],
+  "pillar_4_adversarial": {
+    "umpire_shortage": {
+      "status": "OPTIMAL",
+      "assigned": 34,
+      "required": 50,
+      "unassigned": 16,
+      "warnings": 15,
+      "hard_errors": 0
+    },
+    "all_sunday_crunch": {
+      "status": "FEASIBLE",
+      "solve_seconds": 7.6995,
+      "errors": 0
+    },
+    "determinism": {
+      "runs": 10,
+      "unique_schedules": 1,
+      "unique_objectives": 1,
+      "passed": true
+    }
+  },
+  "pillar_5_sensitivity": [
+    {
+      "profile": "Time-First",
+      "status": "FEASIBLE",
+      "solve_seconds": 7.5277,
+      "prime_pct": 100.0,
+      "top_prime_pct": 100.0,
+      "avg_trip_min": 16.04,
+      "top_trip_min": 13.34,
+      "dead_gaps": 4,
+      "switches": 1,
+      "errors": 0
+    },
+    {
+      "profile": "Balanced (Default)",
+      "status": "FEASIBLE",
+      "solve_seconds": 7.6485,
+      "prime_pct": 100.0,
+      "top_prime_pct": 100.0,
+      "avg_trip_min": 16.04,
+      "top_trip_min": 13.34,
+      "dead_gaps": 4,
+      "switches": 1,
+      "errors": 0
+    },
+    {
+      "profile": "Balanced -30% Time",
+      "status": "FEASIBLE",
+      "solve_seconds": 7.0443,
+      "prime_pct": 100.0,
+      "top_prime_pct": 100.0,
+      "avg_trip_min": 16.04,
+      "top_trip_min": 13.34,
+      "dead_gaps": 4,
+      "switches": 1,
+      "errors": 0
+    },
+    {
+      "profile": "Balanced +30% Time",
+      "status": "FEASIBLE",
+      "solve_seconds": 7.261,
+      "prime_pct": 100.0,
+      "top_prime_pct": 100.0,
+      "avg_trip_min": 16.04,
+      "top_trip_min": 13.34,
+      "dead_gaps": 4,
+      "switches": 1,
+      "errors": 0
+    },
+    {
+      "profile": "Balanced +30% Travel",
+      "status": "FEASIBLE",
+      "solve_seconds": 7.1748,
+      "prime_pct": 100.0,
+      "top_prime_pct": 100.0,
+      "avg_trip_min": 16.04,
+      "top_trip_min": 13.34,
+      "dead_gaps": 4,
+      "switches": 1,
+      "errors": 0
+    },
+    {
+      "profile": "Travel-First",
+      "status": "FEASIBLE",
+      "solve_seconds": 6.8667,
+      "prime_pct": 86.1,
+      "top_prime_pct": 83.3,
+      "avg_trip_min": 17.35,
+      "top_trip_min": 13.33,
+      "dead_gaps": 3,
+      "switches": 1,
+      "errors": 0
+    }
+  ]
+}
