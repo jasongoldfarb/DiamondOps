@@ -237,7 +237,7 @@ Source: [`diamondops/umpires.py`](../diamondops/umpires.py)
 
 ## 7. Optimization Architecture: CP-SAT vs. ML / RL / Metaheuristics
 
-> **Decision Recorded (2026-12-28):** Following the 4-pillar empirical benchmark in [docs/MODEL_BENCHMARK.md](MODEL_BENCHMARK.md), DiamondOps formally standardizes on **Google OR-Tools CP-SAT** for pre-tournament scheduling, mid-tournament storm recovery, and umpire assignment — for its zero-conflict guarantees, `1.035s` optimal storm recovery, `64`-team scalability, and coach-defensible auditability.
+> **Decision Recorded (2026-12-28):** See [ADR-001: Optimization Engine Selection](adr/001-optimization-engine.md) for the full decision record (how CP-SAT works, why every alternative was considered, known limitations, and re-evaluation triggers) backed by [docs/MODEL_BENCHMARK.md](MODEL_BENCHMARK.md).
 
 ### Why CP-SAT Is the Right Core Scheduler
 

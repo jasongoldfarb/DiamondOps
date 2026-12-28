@@ -130,7 +130,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 
 ## Architecture Decision: Standardizing on OR-Tools CP-SAT
 
-**Decision (2026-12-28):** DiamondOps standardizes on **Google OR-Tools CP-SAT** (`ortools.sat.python.cp_model`) as its sole core optimization engine for pre-tournament scheduling, mid-tournament disruption recovery, and umpire crew assignment.
+**Decision (2026-12-28):** DiamondOps standardizes on **Google OR-Tools CP-SAT** (`ortools.sat.python.cp_model`) as its sole core optimization engine for pre-tournament scheduling, mid-tournament disruption recovery, and umpire crew assignment. See the complete record — including how CP-SAT works, why every alternative was considered, known limitations, and re-evaluation triggers — in **[ADR-001: Optimization Engine Selection](adr/001-optimization-engine.md)**.
 
 ### Why CP-SAT Won
 
