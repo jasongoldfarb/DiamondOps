@@ -125,3 +125,25 @@ All solvers are scored by the **exact same independent objective function** (`Op
    - At `120s`, **`15m` stride closed the gap to `23.94%`** (`23,137` vs. `17,598` bound, **`100%` prime, `0` dead gaps**).
    - *Measurement note:* Pillar 4 ran `optimize_stage1(..., respect_assigned_umpires=False)` so CP-SAT could freely re-optimize times/fields before running fresh `assign_umpires()`; the `6–11` validator errors shown in Pillar 4 reflect stale pre-assigned baseline `umpire_ids` rather than schedule conflicts.
    - *Holdout B note:* All 5 solvers report `8` errors on `holdout_des_moines_storm_24` due to the 2 withdrawn teams' pre-existing `completed`/`in_progress` games remaining on the immutable roster (handled identically across all solvers).
+
+---
+
+## Architecture Decision: Standardizing on OR-Tools CP-SAT
+
+**Decision (2026-12-28):** DiamondOps standardizes on **Google OR-Tools CP-SAT** (`ortools.sat.python.cp_model`) as its sole core optimization engine for pre-tournament scheduling, mid-tournament disruption recovery, and umpire crew assignment.
+
+### Why CP-SAT Won
+
+| Criterion | Outcome |
+| :--- | :--- |
+| **Hard-constraint safety** | **100% guaranteed** zero double-bookings, dusk curfew compliance, freeze-horizon protection, lighted finals, and feeder precedence. Greedy/SA dropped games (`PARTIAL`) under tight constraints. |
+| **Mid-storm recovery** | Proved global **`OPTIMAL` in `1.035s`** (`0` postponed, `5,363`) on `bad_storms` `minimal_churn`, vs. Greedy, SA `5s`, and SA `30s` all postponing **2 games** (`111,638`). |
+| **Scaling & generalization** | On unseen `kc_uneven_32` (`60s`): **`37,666` (`68%` better than `5s`), `100%` prime, `0` dead gaps, `0` switches**. On `64` teams / `16` fields / `103` games (`29.8s`): **`100%` prime, `0` dead gaps, `0` switches**. |
+| **Interpretability & defensibility** | Highest accountability for directors and coaches: every rule and `Time > Travel > Turf` weight is explicit and deterministic (`random_seed=42`), with mathematical optimality bounds (`BestObjectiveBound`). |
+
+### Operating Policy Going Forward
+
+- **Live storm recovery & interactive previews:** `5s` budget, `30m` start stride (`1–2s` typical optimal recovery).
+- **Pre-tournament publishing (`24–64+` teams):** `30–60s` budget, `15m` start stride, followed by fresh `assign_umpires()`.
+- **Role of ML (future):** Kept strictly **upstream** (Hybrid ML → CP-SAT: team ratings, duration/drying prediction, traffic curves, weight calibration) — never replacing CP-SAT for schedule construction.
+- **Next step:** Deep single-model adversarial stress testing of CP-SAT before the real-world 15U sanity check (Issue #9).
