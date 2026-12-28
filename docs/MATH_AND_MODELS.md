@@ -24,7 +24,9 @@ Source: [`diamondops/planner.py`](../diamondops/planner.py), [`diamondops/models
 
 ### Required Games (`total_games`)
 
-$$\text{Pool Games} = \left\lceil \frac{\text{Teams} \times \text{Guarantee}}{2} \right\rceil$$
+```math
+\text{Pool Games} = \left\lceil \frac{\text{Teams} \times \text{Guarantee}}{2} \right\rceil
+```
 
 - **All-team single-elimination bracket:** $\text{Bracket Games} = \text{Teams} - 1$
 - **Top-$N$ single-elimination bracket:** $\text{Bracket Games} = \min(N, \text{Teams}) - 1$
@@ -35,18 +37,24 @@ $$\text{Pool Games} = \left\lceil \frac{\text{Teams} \times \text{Guarantee}}{2}
 
 Every field uses its own effective closing hour instead of one optimistic tournament-wide window:
 
-$$\text{Effective End}_f = \begin{cases} \min(\text{end\_hour},\ \text{curfew\_hour}_f) & \text{if } f \text{ has lights} \\ \min(\text{end\_hour},\ \text{curfew\_hour}_f,\ \text{unlit\_curfew\_hour}) & \text{if } f \text{ has no lights} \end{cases}$$
+```math
+\text{Effective End}_f = \begin{cases} \min(\text{End Hour},\ \text{Curfew Hour}_f) & \text{if } f \text{ has lights} \\ \min(\text{End Hour},\ \text{Curfew Hour}_f,\ \text{Unlit Curfew}) & \text{if } f \text{ has no lights} \end{cases}
+```
 
 Both `start_hour` (e.g., `7.0` or `8.0` for summer mornings) and `unlit_curfew_hour` (default `20.5` = `8:30 PM` summer dusk) are organizer-configurable in `tournament_info.json`.
 
-$$\text{Slots}_{f,\text{day}} = \left\lfloor \frac{\max\bigl(0,\ (\text{Effective End}_f - \text{start\_hour}) \times 60\bigr)}{\text{Game Length} + \text{Buffer}} \right\rfloor$$
+```math
+\text{Slots}_{f,\text{day}} = \left\lfloor \frac{\max\bigl(0,\ (\text{Effective End}_f - \text{Start Hour}) \times 60\bigr)}{\text{Game Length} + \text{Buffer}} \right\rfloor
+```
 
 - **Default same-field turnaround `buffer_minutes`:** **`30m`** (covers finishing the last inning on a no-new-inning clock + dugout clear + dragging/chalking the infield).
 - **Default team rest `min_rest_minutes`:** **`30m`** (tracked independently).
 
 ### Utilization, Risk Tiers & Auto-Shortening
 
-$$\text{Utilization (\%)} = \frac{\text{Games Required}}{\text{Available Slots}} \times 100$$
+```math
+\text{Utilization (\%)} = \frac{\text{Games Required}}{\text{Available Slots}} \times 100
+```
 
 | Utilization | Risk Tier | Status |
 | :--- | :--- | :--- |
@@ -61,11 +69,15 @@ When utilization at `max_game_length` (`105m`) is `≥ 85%`, `suggest_game_durat
 
 At the baseline game length (`before_len`), DiamondOps partitions all pre-storm slots into **disjoint buckets**:
 
-$$\text{Original Slots} = \text{Elapsed}_{\text{all}} + \text{Delay Lost}_{\text{all}} + \text{Flooded Remaining}_{\text{closed}} + \text{Base Open Remaining}$$
+```math
+\text{Original Slots} = \text{Elapsed}_{\text{all}} + \text{Delay Lost}_{\text{all}} + \text{Flooded Remaining}_{\text{closed}} + \text{Base Open Remaining}
+```
 
 If open-field remaining utilization exceeds `85%`, it steps game length down and records `compression_slots_gained = remaining_slots - base_open_remaining`, guaranteeing the exact identity:
 
-$$\text{Original} - \text{Flooded} - \text{Elapsed} - \text{Delay Lost} + \text{Compression Gain} = \text{Remaining Slots}$$
+```math
+\text{Original} - \text{Flooded} - \text{Elapsed} - \text{Delay Lost} + \text{Compression Gain} = \text{Remaining Slots}
+```
 
 ### Worked Omaha 15U Example
 
@@ -87,9 +99,13 @@ Source: [`diamondops/travel.py`](../diamondops/travel.py), [`diamondops/report.p
 
 ### Estimated Road Miles & Drive Time
 
-$$\text{Road Miles} = \text{Haversine Miles} \times \text{road\_circuity} \qquad (\text{default } \text{road\_circuity} = 1.25)$$
+```math
+\text{Road Miles} = \text{Haversine Miles} \times \text{Road Circuity} \qquad (\text{default Road Circuity} = 1.25)
+```
 
-$$\text{Drive Minutes} = \text{urban\_overhead\_min} + \left(\frac{\text{Road Miles}}{\text{avg\_road\_mph}}\right) \times 60 \qquad (\text{defaults: } 5.0\text{m},\ 45.0\text{ mph})$$
+```math
+\text{Drive Minutes} = \text{Urban Overhead} + \left(\frac{\text{Road Miles}}{\text{Avg Road MPH}}\right) \times 60 \qquad (\text{defaults: } 5.0\text{m},\ 45.0\text{ mph})
+```
 
 Splitting the difference between city arterials and 55–70 mph highways (`45 mph` average road speed + `5m` parking/stoplight overhead) matches real Omaha metro travel times within ~1–2 minutes:
 
@@ -125,7 +141,9 @@ Source: [`diamondops/seeding.py`](../diamondops/seeding.py), [`diamondops/valida
 
 Teams are sorted by pre-seed and snake-drafted (`A → D`, `D → A`), swapping within the same snake band to eliminate same-organization and same-coach pool collisions. Both `audit_pools()` and `validate_tournament()` flag stacked pools when:
 
-$$\max(\bar{s}_{\text{pool}}) - \min(\bar{s}_{\text{pool}}) > \max\bigl(2.5,\ 0.12 \times \text{Total Teams}\bigr)$$
+```math
+\max(\bar{s}_{\text{pool}}) - \min(\bar{s}_{\text{pool}}) > \max\bigl(2.5,\ 0.12 \times \text{Total Teams}\bigr)
+```
 
 For `24` teams, the threshold is **`2.88`** (down from `4.0`). A clean 4-pool snake draft sits at `0.0` spread (`avg seed = 12.5` per pool).
 
