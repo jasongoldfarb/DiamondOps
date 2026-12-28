@@ -128,9 +128,9 @@ Launch the offline web showcase and interactive OpenAPI documentation:
 .venv/bin/python -m diamondops serve --host 127.0.0.1 --port 8080 --open
 ```
 
-- **Dashboard UI**: `http://127.0.0.1:8080/`
+- **Simple 3-Step Director Wizard**: `http://127.0.0.1:8080/` — clean linear flow (*1. Schedule Games → 2. Storm Recovery with 3 options → 3. Final Changes, Coach/Umpire Updates & Sunday Finals*), plus `Grid | List` phone view and **My Team** filter.
+- **Classic Full Dashboard (preserved v1)**: `http://127.0.0.1:8080/classic` (also frozen at git tag `v0-full-dashboard`).
 - **Interactive API Docs (Swagger / OpenAPI)**: `http://127.0.0.1:8080/docs`
-- Includes **4 one-click Guided Stories** (*Catch Hidden Chaos*, *Untangle Confusing Ties*, *Optimize 15U Schedule*, *Survive Friday Storm*), live `SeedingPolicy` toggles, Before/After CP-SAT schedule grid, and side-by-side disruption preset comparison across all 4 `15U` scenarios plus the read-only legacy fixture.
 
 Run the modernized console demos:
 

@@ -162,10 +162,30 @@ class TestWebAPI(unittest.TestCase):
             set(all_res["presets"].keys()),
             {"minimal_churn", "compress_and_extend", "protect_top_seeds"},
         )
+        self.assertEqual(all_res["locked_summary"]["completed_count"], 12)
+        self.assertEqual(all_res["locked_summary"]["in_progress_count"], 6)
+        self.assertEqual(all_res["locked_summary"]["freeze_horizon_minutes"], 60)
+        rec = all_res["recommendation"]
+        self.assertEqual(rec["preset"], "minimal_churn")
+        self.assertTrue(len(rec["reason"]) > 10)
+        for pkey in ("minimal_churn", "compress_and_extend", "protect_top_seeds"):
+            self.assertIn("pro", rec["pros_cons"][pkey])
+            self.assertIn("con", rec["pros_cons"][pkey])
         for p in all_res["presets"].values():
             self.assertIn(p["status"], ("OPTIMAL", "FEASIBLE"))
             self.assertEqual(p["metrics"]["validator_error_count"], 0)
+            for d in p["diffs"]:
+                self.assertIn("same_complex", d)
+                self.assertIn("old_complex", d)
+                self.assertIn("new_complex", d)
         json.dumps(all_res, allow_nan=False)
+
+        # Heavy disruption where minimal_churn postpones more than compress_and_extend -> flips recommendation
+        heavy = run_resolve("bad_storms", preset="all", closed_field_ids=[3], delay_minutes=120, time_limit_s=5.0)
+        mc_postp = heavy["presets"]["minimal_churn"]["metrics"]["postponed_count"]
+        ce_postp = heavy["presets"]["compress_and_extend"]["metrics"]["postponed_count"]
+        if ce_postp < mc_postp:
+            self.assertEqual(heavy["recommendation"]["preset"], "compress_and_extend")
 
         single = run_resolve(
             "team_dropouts",
@@ -191,32 +211,34 @@ class TestFastAPIServer(unittest.TestCase):
         r_index = self.client.get("/")
         self.assertEqual(r_index.status_code, 200)
         self.assertIn("DiamondOps", r_index.text)
-        self.assertIn("Welcome to DiamondOps", r_index.text)
-        self.assertIn("Plan &amp; Build Schedule", r_index.text)
-        self.assertIn("Recover from Storm", r_index.text)
-        self.assertNotIn("Seed Sunday's Bracket", r_index.text)
-        self.assertIn("Optimize Finals", r_index.text)
-        self.assertIn("Tournament Overview", r_index.text)
-        self.assertIn("Schedule &amp; Optimizer", r_index.text)
-        self.assertIn("Live Disruptions", r_index.text)
-        self.assertIn("Standings &amp; Bracket", r_index.text)
-        self.assertNotIn("quickScenarioPills", r_index.text)
-        self.assertIn("Pool Games", r_index.text)
-        self.assertIn("Bracket Format", r_index.text)
-        self.assertIn("Schedule Conflicts &amp; Action Items", r_index.text)
-        self.assertIn("Must Fix", r_index.text)
-        self.assertNotIn("Validator Alerts", r_index.text)
-        self.assertIn("tournamentContextPill", r_index.text)
-        self.assertNotIn('id="scenarioSelect"', r_index.text)
-        self.assertIn("Build Full Weekend Schedule", r_index.text)
-        self.assertIn("Generate 3 Recovery Plans", r_index.text)
-        self.assertIn("Affected Games (Before → After)", r_index.text)
-        self.assertNotIn("optTimeLimit", r_index.text)
-        header_html = r_index.text.split("</header>", 1)[0]
-        self.assertNotIn("API Docs", header_html)
-        footer_html = r_index.text.split("<footer", 1)[1]
-        self.assertIn("API Docs", footer_html)
-        self.assertIn("About / Engine Details", footer_html)
+        self.assertIn("Build AI Schedule", r_index.text)
+        self.assertIn("Storm Warning", r_index.text)
+        self.assertIn("Copy Coach Update", r_index.text)
+        self.assertIn("Copy Umpire Update", r_index.text)
+        self.assertIn("Optimize Sunday Finals", r_index.text)
+        self.assertIn("/classic", r_index.text)
+        self.assertNotIn('id="delayPills"', r_index.text)
+        self.assertNotIn("Extra Delay", r_index.text)
+
+        r_simple_css = self.client.get("/static/simple.css")
+        self.assertEqual(r_simple_css.status_code, 200)
+
+        r_simple_js = self.client.get("/static/simple.js")
+        self.assertEqual(r_simple_js.status_code, 200)
+        self.assertIn("Ordinary Approach", r_simple_js.text)
+        self.assertIn("Weighting Seeding", r_simple_js.text)
+        self.assertIn("Compress & Extend", r_simple_js.text)
+
+        r_classic = self.client.get("/classic")
+        self.assertEqual(r_classic.status_code, 200)
+        self.assertIn("Welcome to DiamondOps", r_classic.text)
+        self.assertIn("Tournament Overview", r_classic.text)
+        self.assertIn("Schedule Conflicts &amp; Action Items", r_classic.text)
+        self.assertIn("Must Fix", r_classic.text)
+        self.assertNotIn("Validator Alerts", r_classic.text)
+        self.assertNotIn("quickScenarioPills", r_classic.text)
+        self.assertNotIn('id="scenarioSelect"', r_classic.text)
+        self.assertNotIn("optTimeLimit", r_classic.text)
 
         r_css = self.client.get("/static/styles.css")
         self.assertEqual(r_css.status_code, 200)
