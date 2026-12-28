@@ -286,23 +286,22 @@
           </div>
           <div id="optSolveMeta" class="badge badge-neutral">Ready to optimize</div>
         </div>
+        <div class="how-strip">
+          1. Choose Full Weekend or Sunday Bracket &nbsp;→&nbsp; 2. Click <strong>Optimize Schedule</strong> &nbsp;→&nbsp; 3. Flip <strong>Before / After</strong> to see which games moved.
+        </div>
         <div class="policy-toolbar">
           <label class="control-group">
-            <span>Optimization Stage</span>
+            <span>What to Optimize</span>
             <select id="optStageSelect">
-              <option value="1">Stage 1 — Pre-Tournament Pool + Bracket</option>
-              <option value="2">Stage 2 — Post-Pool Bracket Live Re-Solve</option>
+              <option value="1">Build Full Weekend Schedule (Fri–Sun)</option>
+              <option value="2">Optimize Sunday Bracket Only (Post-Pool)</option>
             </select>
           </label>
           <label class="toggle-check">
             <input id="optAssignUmpires" type="checkbox" checked>
-            <span>Assign certified umpire triads</span>
+            <span>Assign certified umpire crews</span>
           </label>
-          <label class="control-group compact">
-            <span>Time Limit (s)</span>
-            <input id="optTimeLimit" type="number" min="1" max="15" step="0.5" value="5">
-          </label>
-          <button id="runOptimizeBtn" class="btn btn-primary" type="button">Run Optimizer</button>
+          <button id="runOptimizeBtn" class="btn btn-primary" type="button">Optimize Schedule</button>
         </div>
       </div>
 
@@ -339,22 +338,29 @@
             <h2>Live Disruptions (Weather &amp; Dropouts)</h2>
             <p class="muted">Protect past/completed games &amp; freeze horizons while comparing 3 recovery plans.</p>
           </div>
-          <button id="runResolveAllBtn" class="btn btn-primary" type="button">Compare All 3 Presets</button>
+          <button id="runResolveAllBtn" class="btn btn-primary" type="button">Generate 3 Recovery Plans</button>
         </div>
+        <div class="how-strip">
+          1. Review current incident (or add extra delays/closures) &nbsp;→&nbsp; 2. Click <strong>Generate 3 Recovery Plans</strong> &nbsp;→&nbsp; 3. Click a plan to inspect affected games.
+        </div>
+        <div id="resolverIncidentSummary" class="incident-strip calm"></div>
         <div class="card-inline-sub">
           <button id="loadDropoutScenarioBtn" type="button" class="inline-link-btn">
             Simulate mid-weekend withdrawals? Load 4-Team Withdrawal Demo →
           </button>
         </div>
 
-        <div class="resolver-controls">
+        <div class="resolver-controls" style="grid-template-columns: 1fr 1.25fr;">
           <div class="resolver-col">
-            <label class="control-group">
-              <span>Current Timestamp ("Now")</span>
-              <input id="resolveNowInput" type="text" placeholder="2026-07-17T13:00:00">
-              <span id="resolveNowPreview" class="muted input-hint"></span>
-            </label>
-            <label class="control-group">
+            <div class="control-group">
+              <span>Tournament Clock</span>
+              <div id="resolveClockDisplay" class="clock-pill">—</div>
+              <details class="clock-edit">
+                <summary>Edit time</summary>
+                <input id="resolveNowInput" type="text" placeholder="2026-07-17T13:00:00">
+              </details>
+            </div>
+            <label class="control-group" style="margin-top:10px">
               <span>Additional Weather Delay: <strong id="delayValueLabel">0 min</strong></span>
               <input id="resolveDelaySlider" type="range" min="0" max="180" step="15" value="0">
               <div class="range-ticks"><span>0m</span><span>60m</span><span>120m</span><span>180m</span></div>
@@ -365,13 +371,16 @@
             <div class="control-label">Close Additional Fields</div>
             <div id="resolveFieldsList" class="checkbox-grid"></div>
           </div>
-
-          <div class="resolver-col">
-            <div class="control-label">Withdraw Teams</div>
-            <input id="teamFilterInput" class="mini-input" type="search" placeholder="Filter teams…">
-            <div id="resolveTeamsList" class="checkbox-grid scroll-box"></div>
-          </div>
         </div>
+
+        <details class="optional-drawer" id="withdrawTeamsDrawer">
+          <summary>
+            <span>Add Team Withdrawals (optional)</span>
+            <span id="withdrawCountBadge" class="badge badge-neutral">0</span>
+          </summary>
+          <input id="teamFilterInput" class="mini-input" type="search" placeholder="Filter teams…">
+          <div id="resolveTeamsList" class="checkbox-grid scroll-box"></div>
+        </details>
       </div>
 
       <div id="presetCardsGrid" class="preset-grid"></div>
@@ -379,8 +388,8 @@
       <div class="card">
         <div class="card-head wrap">
           <div>
-            <h2>Game-by-Game Diff Table</h2>
-            <p class="muted" id="diffTableSubtitle">Run "Compare All 3 Presets" to inspect every moved, postponed, or forfeited game.</p>
+            <h2>Affected Games (Before → After)</h2>
+            <p class="muted" id="diffTableSubtitle">Click "Generate 3 Recovery Plans" to inspect every moved, postponed, or forfeited game.</p>
           </div>
           <div class="inline-controls wrap">
             <div id="diffActiveGameFilter" class="filter-chip hidden"></div>
@@ -408,7 +417,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="8" class="empty-cell">No resolution run yet. Click <strong>Compare All 3 Presets</strong> above.</td></tr>
+              <tr><td colspan="8" class="empty-cell">No recovery plan generated yet. Click <strong>Generate 3 Recovery Plans</strong> above.</td></tr>
             </tbody>
           </table>
         </div>

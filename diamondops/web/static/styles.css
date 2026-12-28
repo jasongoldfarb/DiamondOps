@@ -1626,6 +1626,99 @@ html, body {
   border: 1px solid #fde68a;
 }
 
+/* 1-2-3 Tab How-To Strip, Moved Game Pill & Optional Drawers */
+.how-strip {
+  background: #f1f5f9;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font-size: 12.5px;
+  color: var(--navy-2);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.game-chip.game-moved {
+  border-color: var(--turf);
+  border-left: 4px solid var(--turf);
+  background: #f0fdf4;
+}
+
+.moved-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--turf);
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.clock-pill {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.clock-edit summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--info);
+  margin-top: 4px;
+}
+
+.clock-edit input {
+  margin-top: 5px;
+  width: 100%;
+}
+
+.optional-drawer {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  padding: 8px 10px;
+  margin-top: 12px;
+}
+
+.optional-drawer summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--navy-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.optional-drawer .mini-input {
+  margin-top: 8px;
+}
+
+.incident-strip {
+  background: var(--warning-soft);
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.incident-strip.calm {
+  background: var(--turf-soft);
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
 .footer {
   max-width: 1440px;
   margin: 0 auto;

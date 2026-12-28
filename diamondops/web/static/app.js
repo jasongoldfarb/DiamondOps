@@ -10,9 +10,10 @@
     prevRanks: {},
     optimize: null,
     gridMode: "baseline",
-    gridDay: "all",
+    gridDay: null,
     valSeverity: "all",
     resolve: null,
+    isResolving: false,
     selectedPreset: null,
     diffFilter: "all",
     diffGameFilterIds: null,
@@ -22,15 +23,15 @@
   const PRESET_META = {
     minimal_churn: {
       title: "Minimal Churn",
-      tagline: "Move only directly impacted games; protect everything else.",
+      tagline: "Move only disrupted games; keep everyone else on their original slot.",
     },
     compress_and_extend: {
       title: "Compress & Extend",
-      tagline: "Fit affected days using lighted-field +1h curfew; protect Sunday Finals.",
+      tagline: "Shorten games on affected days (+1h lighted curfew); keep Sunday Finals full length.",
     },
     protect_top_seeds: {
       title: "Protect Top Seeds",
-      tagline: "Rebalance unaffected slots so top seeds keep prime time & turf.",
+      tagline: "Rebalance remaining slots so top seeds keep prime time & turf fields.",
     },
   };
 
@@ -162,6 +163,15 @@
     if (tabId === "optimizer") {
       renderOptimizerTab();
     }
+    if (
+      tabId === "resolver" &&
+      state.overview &&
+      (state.overview.kpis.closed_fields > 0 || state.overview.kpis.withdrawn_teams > 0) &&
+      (!state.resolve || state.resolve.scenario_id !== state.scenarioId) &&
+      !state.isResolving
+    ) {
+      runResolveAll();
+    }
   }
 
   function updateTournamentHeader(ov) {
@@ -285,7 +295,7 @@
       state.resolve = null;
       state.selectedPreset = null;
       state.gridMode = "baseline";
-      state.gridDay = "all";
+      state.gridDay = null;
       state.diffGameFilterIds = null;
       state.diffFilterLabel = "";
     }
@@ -897,32 +907,32 @@
     const btn = $("runOptimizeBtn");
     const meta = $("optSolveMeta");
     btn.disabled = true;
-    btn.textContent = "Solving CP-SAT…";
+    btn.textContent = "Optimizing…";
     meta.className = "badge badge-info";
-    meta.textContent = "Running OR-Tools…";
+    meta.textContent = "Building schedule…";
 
     const stage = Number($("optStageSelect").value);
     const assignUmpires = $("optAssignUmpires").checked;
-    const timeLimit = Number($("optTimeLimit").value) || 5.0;
 
     try {
       const data = await apiPost("/api/optimize", {
         scenario_id: state.scenarioId,
         stage,
         assign_umpires: assignUmpires,
-        time_limit_s: timeLimit,
+        time_limit_s: 5.0,
       });
       state.optimize = data;
       state.gridMode = "optimized";
+      state.gridDay = null;
       renderOptimizerTab();
-      showToast(`Solved Stage ${stage} (${data.status}) in ${data.solve_seconds.toFixed(2)}s`);
+      showToast(`Schedule optimized (${data.status}) in ${data.solve_seconds.toFixed(2)}s`);
     } catch (err) {
       meta.className = "badge badge-danger";
-      meta.textContent = "Solve failed";
+      meta.textContent = "Optimize failed";
       showToast(`Optimize error: ${err.message}`, true);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Run Optimizer";
+      btn.textContent = "Optimize Schedule";
     }
   }
 
@@ -1053,24 +1063,41 @@
     }
 
     const scheduleRows = opt && state.gridMode === "optimized" ? opt.optimized_schedule : ov.schedule;
+    const baselineRows = opt && state.gridMode === "optimized" ? opt.baseline_schedule : null;
     $("scheduleGridSubtitle").textContent =
       opt && state.gridMode === "optimized"
-        ? `Showing AFTER (Optimized ${opt.stage}) schedule • ${scheduleRows.length} games`
+        ? `Showing AFTER (Optimized) schedule • ${scheduleRows.length} games`
         : `Showing BEFORE (Baseline) schedule • ${scheduleRows.length} games`;
 
-    renderScheduleGrid(ov.fields, scheduleRows);
+    renderScheduleGrid(ov.fields, scheduleRows, baselineRows);
   }
 
-  function renderScheduleGrid(fields, games) {
+  function renderScheduleGrid(fields, games, baselineGames = null) {
     const days = Array.from(new Set(games.map((g) => g.day).filter(Boolean))).sort();
+    const baselineById = new Map();
+    if (baselineGames) {
+      baselineGames.forEach((bg) => baselineById.set(bg.id, bg));
+    }
+
+    if (!state.gridDay || (state.gridDay !== "all" && !days.includes(state.gridDay))) {
+      if (baselineById.size > 0) {
+        const firstMoved = games.find((g) => {
+          const bg = baselineById.get(g.id);
+          return bg && (bg.field_id !== g.field_id || bg.start_time !== g.start_time);
+        });
+        state.gridDay = (firstMoved && firstMoved.day) || days[0] || "all";
+      } else {
+        state.gridDay = days[0] || "all";
+      }
+    }
+
     const dayFilterEl = $("scheduleDayFilters");
-    dayFilterEl.innerHTML = [`<button class="pill-btn ${state.gridDay === "all" ? "active" : ""}" data-day="all" type="button">All Days</button>`]
-      .concat(
-        days.map(
-          (d) =>
-            `<button class="pill-btn ${state.gridDay === d ? "active" : ""}" data-day="${escapeHtml(d)}" type="button">${escapeHtml(formatDirectorDate(d))}</button>`
-        )
+    dayFilterEl.innerHTML = days
+      .map(
+        (d) =>
+          `<button class="pill-btn ${state.gridDay === d ? "active" : ""}" data-day="${escapeHtml(d)}" type="button">${escapeHtml(formatDirectorDate(d))}</button>`
       )
+      .concat([`<button class="pill-btn ${state.gridDay === "all" ? "active" : ""}" data-day="all" type="button">All Days</button>`])
       .join("");
     dayFilterEl.querySelectorAll(".pill-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1143,20 +1170,27 @@
                 const slotGames = cellMap.get(`${timeStr}|${f.id}`) || [];
                 const content = slotGames
                   .map((g) => {
+                    const bg = baselineById.get(g.id);
+                    const moved = Boolean(bg && (bg.field_id !== g.field_id || bg.start_time !== g.start_time));
+                    const movedTitle = moved
+                      ? `Was ${bg.field_name || "TBD"} at ${bg.time ? formatTimeStr12h(bg.time) : "TBD"}`
+                      : "";
                     const cls = [
                       "game-chip",
                       `round-${String(g.round).toLowerCase()}`,
                       `status-${String(g.status).toLowerCase().replace(/\s+/g, "-")}`,
                       hlTop && g.is_top_seed ? "top-seed-hl" : "",
+                      moved ? "game-moved" : "",
                     ].join(" ");
                     const umps = (g.umpire_names || [])
                       .map((u) => `<span class="ump-pill">${escapeHtml(u.split(" ").slice(-1)[0])}</span>`)
                       .join("");
                     const star = g.is_top_seed ? "★ " : "";
-                    return `<div class="${cls}">
+                    const movedBadge = moved ? `<span class="moved-pill" title="${escapeHtml(movedTitle)}">Moved</span>` : "";
+                    return `<div class="${cls}" ${movedTitle ? `title="${escapeHtml(movedTitle)}"` : ""}>
                       <div class="game-chip-top">
                         <span>${star}G${g.id} • ${escapeHtml(formatRound(g.round))}</span>
-                        <span>${g.duration_minutes}m</span>
+                        <span>${movedBadge} ${g.duration_minutes}m</span>
                       </div>
                       <div class="game-chip-teams">${escapeHtml(g.team1_name)} vs ${escapeHtml(g.team2_name)}</div>
                       ${g.score ? `<div class="muted">Final: ${escapeHtml(g.score)}</div>` : ""}
@@ -1186,15 +1220,37 @@
   }
 
   /* ================= TAB 4: RE-SOLVER ================= */
+  function updateWithdrawBadge() {
+    const badge = $("withdrawCountBadge");
+    if (!badge || !state.overview) return;
+    const count = document.querySelectorAll(".withdraw-team-chk:checked").length;
+    badge.textContent = String(count);
+    badge.className = `badge ${count > 0 ? "badge-warning" : "badge-neutral"}`;
+  }
+
   function renderResolverControls() {
     const ov = state.overview;
     if (!ov) return;
     $("resolveNowInput").value = ov.tournament.default_now || "";
-    const previewEl = $("resolveNowPreview");
-    if (previewEl) {
-      previewEl.textContent = ov.tournament.default_now
+    const clockEl = $("resolveClockDisplay");
+    if (clockEl) {
+      clockEl.textContent = ov.tournament.default_now
         ? formatDirectorDateTime(ov.tournament.default_now)
-        : "";
+        : "Not set";
+    }
+    const incEl = $("resolverIncidentSummary");
+    if (incEl) {
+      const inc = ov.incident_summary;
+      if (inc && inc.type === "weather") {
+        incEl.className = "incident-strip";
+        incEl.textContent = `Current incident: ${(inc.closed_fields || []).length} flooded field(s) • ${inc.affected_games} games impacted • ${inc.affected_teams} teams • ${inc.affected_umpire_crews} umpire crews. Recovery plans are ready below — adjust delays or closures anytime.`;
+      } else if (inc && inc.type === "dropout") {
+        incEl.className = "incident-strip";
+        incEl.textContent = `Current incident: ${inc.withdrawn_teams} withdrawn teams • ${inc.forfeit_games} forfeits • ${inc.cancelled_games} cancelled. Review recovery plans below.`;
+      } else {
+        incEl.className = "incident-strip calm";
+        incEl.textContent = "No active disruption yet. Move the weather delay slider, close a field, or add team withdrawals, then click Generate 3 Recovery Plans.";
+      }
     }
     $("resolveDelaySlider").value = "0";
     $("delayValueLabel").textContent = "0 min";
@@ -1211,6 +1267,7 @@
       .join("");
 
     renderTeamCheckboxes("");
+    updateWithdrawBadge();
   }
 
   function renderTeamCheckboxes(filterText) {
@@ -1229,12 +1286,17 @@
         </label>`;
       })
       .join("");
+    $("resolveTeamsList")
+      .querySelectorAll(".withdraw-team-chk")
+      .forEach((chk) => chk.addEventListener("change", updateWithdrawBadge));
   }
 
   async function runResolveAll() {
+    if (state.isResolving) return;
+    state.isResolving = true;
     const btn = $("runResolveAllBtn");
     btn.disabled = true;
-    btn.textContent = "Comparing presets…";
+    btn.textContent = "Generating plans…";
 
     const closedIds = Array.from(document.querySelectorAll(".close-field-chk:checked:not(:disabled)")).map((el) => Number(el.value));
     const wdIds = Array.from(document.querySelectorAll(".withdraw-team-chk:checked:not(:disabled)")).map((el) => Number(el.value));
@@ -1255,12 +1317,13 @@
       state.selectedPreset = Object.keys(data.presets)[0] || null;
       renderPresetCards();
       renderDiffTable();
-      showToast(`Compared ${Object.keys(data.presets).length} presets cleanly`);
+      showToast(`Generated ${Object.keys(data.presets).length} recovery plans`);
     } catch (err) {
-      showToast(`Re-solve error: ${err.message}`, true);
+      showToast(`Recovery error: ${err.message}`, true);
     } finally {
+      state.isResolving = false;
       btn.disabled = false;
-      btn.textContent = "Compare All 3 Presets";
+      btn.textContent = "Generate 3 Recovery Plans";
     }
   }
 
@@ -1296,7 +1359,7 @@
           </div>
           <ul class="preset-summary">${(p.summary || []).slice(0, 4).map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
           <button type="button" class="btn ${selected ? "btn-secondary" : "btn-outline"} view-diff-btn" data-preset="${escapeHtml(key)}">
-            ${selected ? "Viewing Game Diffs ✓" : "View Diffs"}
+            ${selected ? "Viewing Changes ✓" : "Inspect Changes"}
           </button>
         </div>`;
       })
@@ -1335,8 +1398,8 @@
     renderDiffFilterChip();
     const tbody = $("diffTable").querySelector("tbody");
     if (!state.resolve || !state.selectedPreset || !state.resolve.presets[state.selectedPreset]) {
-      $("diffTableSubtitle").textContent = `Run "Compare All 3 Presets" to inspect every moved, postponed, or forfeited game.`;
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">No resolution run yet. Click <strong>Compare All 3 Presets</strong> above.</td></tr>`;
+      $("diffTableSubtitle").textContent = `Click "Generate 3 Recovery Plans" to inspect every moved, postponed, or forfeited game.`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">No recovery plan generated yet. Click <strong>Generate 3 Recovery Plans</strong> above.</td></tr>`;
       return;
     }
 
@@ -1486,8 +1549,10 @@
     }
 
     $("resolveNowInput").addEventListener("input", (e) => {
-      const previewEl = $("resolveNowPreview");
-      if (previewEl) previewEl.textContent = e.target.value.trim() ? formatDirectorDateTime(e.target.value.trim()) : "";
+      const clockEl = $("resolveClockDisplay");
+      if (clockEl) {
+        clockEl.textContent = e.target.value.trim() ? formatDirectorDateTime(e.target.value.trim()) : "Not set";
+      }
     });
 
     const engineToggle = $("engineDetailsToggle");
