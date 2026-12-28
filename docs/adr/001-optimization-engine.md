@@ -5,7 +5,7 @@
 - **Decision Drivers:** Hard-constraint safety, mid-tournament storm recovery, multi-complex scaling, coach/director explainability, zero proprietary licensing cost
 - **Empirical Evidence:** [`docs/MODEL_BENCHMARK.md`](../MODEL_BENCHMARK.md) (Issue #18 / PR #19)
 - **Math Reference:** [`docs/MATH_AND_MODELS.md`](../MATH_AND_MODELS.md)
-- **Follow-up Hardening:** Issue #20 (*CP-SAT Deep Stress Test & Production Hardening*)
+- **Follow-up Hardening:** [`docs/CPSAT_STRESS_TEST.md`](../CPSAT_STRESS_TEST.md) (Issue #20 — CP-SAT Deep Stress Test & Production Hardening)
 
 ---
 

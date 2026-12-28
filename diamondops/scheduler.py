@@ -308,14 +308,17 @@ def _prepare_game_domains(
     compatible_fields: Dict[int, List[Field]] = {}
     valid_starts_map: Dict[int, List[int]] = {}
 
-    for g in schedule:
+    for g in sorted(schedule, key=lambda x: x.id):
         if g.id not in movable_game_ids:
             continue
-        compat = [
-            f
-            for f in data.fields
-            if f.is_available and (not g.division or g.division in f.allowed_divisions)
-        ]
+        compat = sorted(
+            [
+                f
+                for f in data.fields
+                if f.is_available and (not g.division or g.division in f.allowed_divisions)
+            ],
+            key=lambda f: f.id,
+        )
         if g.round.strip().lower() in ("semifinal", "championship"):
             lighted = [f for f in compat if f.has_lights]
             if lighted:
@@ -570,7 +573,7 @@ def _add_game_vars_and_hard_constraints(
                 mv.objective_terms.append(weights.grass_field_penalty * surface_weight * mv.present[(g.id, f.id)])
 
     for iv_map in (mv.field_intervals, mv.team_intervals, mv.coach_intervals, mv.umpire_intervals):
-        for ivs in iv_map.values():
+        for _k, ivs in sorted(iv_map.items(), key=lambda kv: str(kv[0])):
             if len(ivs) > 1:
                 model.AddNoOverlap(ivs)
 
@@ -631,7 +634,7 @@ def _add_team_pairwise_penalties(
             if tid is not None and tid in team_by_id:
                 games_by_team[tid].append(g)
 
-    for tid, t_games in games_by_team.items():
+    for tid, t_games in sorted(games_by_team.items()):
         if len(t_games) < 2:
             continue
         is_top = tid in top_seed_team_ids
@@ -713,7 +716,7 @@ def _extract_solution(
         cp_model.FEASIBLE: "FEASIBLE",
         cp_model.INFEASIBLE: "INFEASIBLE",
         cp_model.MODEL_INVALID: "MODEL_INVALID",
-        cp_model.UNKNOWN: "INFEASIBLE",
+        cp_model.UNKNOWN: "TIMEOUT",
     }
     status_str = status_map.get(status_code, "INFEASIBLE")
     if status_code not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -846,16 +849,34 @@ def _solve_schedule(
     )
 
 
+def _resolve_solve_profile(
+    solve_mode: Optional[str],
+    weights: Optional[OptimizationWeights],
+    time_limit_s: float,
+) -> Tuple[OptimizationWeights, float]:
+    """Resolve optional `solve_mode` ('interactive' | 'publish') without breaking callers."""
+    if solve_mode == "publish":
+        w = weights or OptimizationWeights(start_stride_minutes=15)
+        return w, max(float(time_limit_s), 30.0)
+    if solve_mode == "interactive":
+        w = weights or OptimizationWeights(start_stride_minutes=30)
+        return w, min(float(time_limit_s), 5.0)
+    if solve_mode is not None:
+        raise ValueError(f"Unknown solve_mode '{solve_mode}'. Expected 'interactive', 'publish', or None")
+    return weights or OptimizationWeights(), float(time_limit_s)
+
+
 def optimize_stage1(
     data: TournamentData,
     weights: Optional[OptimizationWeights] = None,
     time_limit_s: float = 5.0,
     respect_assigned_umpires: bool = False,
     assign_umpire_triads: bool = False,
+    solve_mode: Optional[str] = None,
 ) -> ScheduleOptimizationResult:
     """Stage 1 (pre-tournament): optimize pool play and pre-allocate bracket seed paths."""
-    w = weights or OptimizationWeights()
-    schedule = copy.deepcopy(data.schedule)
+    w, eff_limit = _resolve_solve_profile(solve_mode, weights, time_limit_s)
+    schedule = sorted(copy.deepcopy(data.schedule), key=lambda g: g.id)
     movable = {g.id for g in schedule if g.status.strip().lower() in ("scheduled", "delayed")}
     result = _solve_schedule(
         data=data,
@@ -863,9 +884,23 @@ def optimize_stage1(
         movable_game_ids=movable,
         stage="stage1",
         weights=w,
-        time_limit_s=time_limit_s,
+        time_limit_s=eff_limit,
         respect_assigned_umpires=respect_assigned_umpires,
     )
+    if result.status == "TIMEOUT" and w.start_stride_minutes < 30:
+        coarse_w = copy.deepcopy(w)
+        coarse_w.start_stride_minutes = 30
+        retry = _solve_schedule(
+            data=data,
+            schedule=sorted(copy.deepcopy(data.schedule), key=lambda g: g.id),
+            movable_game_ids=movable,
+            stage="stage1",
+            weights=coarse_w,
+            time_limit_s=max(5.0, eff_limit),
+            respect_assigned_umpires=respect_assigned_umpires,
+        )
+        retry.diagnostics["retried_coarse_stride"] = True
+        result = retry
     if assign_umpire_triads and result.status in ("OPTIMAL", "FEASIBLE") and data.umpires:
         from diamondops.umpires import assign_umpires
 
@@ -891,10 +926,11 @@ def optimize_stage2_bracket(
     time_limit_s: float = 5.0,
     respect_assigned_umpires: bool = False,
     assign_umpire_triads: bool = False,
+    solve_mode: Optional[str] = None,
 ) -> ScheduleOptimizationResult:
     """Stage 2 (post-pool live re-solve): lock pool play and optimize seeded bracket games."""
-    w = weights or OptimizationWeights()
-    schedule = copy.deepcopy(data.schedule)
+    w, eff_limit = _resolve_solve_profile(solve_mode, weights, time_limit_s)
+    schedule = sorted(copy.deepcopy(data.schedule), key=lambda g: g.id)
 
     round_one_name = bracket.round_one_matchups[0].round.lower() if bracket.round_one_matchups else "quarterfinal"
     round_one_games = sorted(
@@ -928,7 +964,7 @@ def optimize_stage2_bracket(
         movable_game_ids=movable,
         stage="stage2_bracket",
         weights=w,
-        time_limit_s=time_limit_s,
+        time_limit_s=eff_limit,
         seed_override=seed_override,
         respect_assigned_umpires=respect_assigned_umpires,
     )

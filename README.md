@@ -80,7 +80,7 @@ The legacy `baseball-tournment-data/` folder is intentionally kept untouched as 
 
 See [docs/MATH_AND_MODELS.md](docs/MATH_AND_MODELS.md) for the complete mathematical audit, worked Omaha 15U examples, calibrated CP-SAT weights, and CP-SAT vs. ML architecture comparison.
 
-> **Solver Choice:** DiamondOps standardizes on **Google OR-Tools CP-SAT** (over Greedy, Simulated Annealing, and pure ML/RL) based on our empirical 4-pillar benchmark — see [ADR-001: Optimization Engine Selection](docs/adr/001-optimization-engine.md) and [docs/MODEL_BENCHMARK.md](docs/MODEL_BENCHMARK.md).
+> **Solver Choice:** DiamondOps standardizes on **Google OR-Tools CP-SAT** (over Greedy, Simulated Annealing, and pure ML/RL) based on our empirical 4-pillar benchmark and 5-pillar stress test — see [ADR-001: Optimization Engine Selection](docs/adr/001-optimization-engine.md), [docs/MODEL_BENCHMARK.md](docs/MODEL_BENCHMARK.md), and [docs/CPSAT_STRESS_TEST.md](docs/CPSAT_STRESS_TEST.md).
 
 | # | Issue Spec | Status |
 | :---: | :--- | :--- |
