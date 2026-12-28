@@ -122,6 +122,7 @@ class SeedingPolicy:
     pool_winners_seed_first: bool = True
     avoid_same_org_in_pool: bool = True
     avoid_same_coach_in_pool: bool = True
+    regulation_innings: float = 7.0
 
 
 @dataclass
@@ -134,9 +135,10 @@ class TournamentConfig:
     bracket_size: int = 8
     min_game_length: int = 75
     max_game_length: int = 105
-    buffer_minutes: int = 15
-    start_hour: int = 8
-    end_hour: int = 21
+    buffer_minutes: int = 30
+    start_hour: float = 8.0
+    end_hour: float = 21.0
+    unlit_curfew_hour: float = 20.5
     prime_start_hour: int = 10
     prime_end_hour: int = 18
     freeze_horizon_minutes: int = 60

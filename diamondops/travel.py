@@ -8,36 +8,71 @@ from haversine import Unit, haversine
 
 from diamondops.models import Field, Hotel, Team, TournamentData, TravelEntry, TravelMatrix
 
+DEFAULT_ROAD_CIRCUITY = 1.25
+DEFAULT_AVG_ROAD_MPH = 45.0
+DEFAULT_URBAN_OVERHEAD_MIN = 5.0
 
-def travel_miles(hotel: Hotel, field: Field) -> float:
-    """Compute great-circle distance in miles between a hotel and a field."""
+
+def _road_miles_between(
+    lat1: float,
+    lng1: float,
+    lat2: float,
+    lng2: float,
+    road_circuity: float = DEFAULT_ROAD_CIRCUITY,
+) -> float:
+    if road_circuity <= 0:
+        raise ValueError("road_circuity must be positive")
+    straight = float(haversine((lat1, lng1), (lat2, lng2), unit=Unit.MILES))
+    return round(straight * road_circuity, 2)
+
+
+def travel_miles(
+    hotel: Hotel,
+    field: Field,
+    road_circuity: float = DEFAULT_ROAD_CIRCUITY,
+) -> float:
+    """Compute estimated road distance in miles between a hotel and a field."""
     if hotel.lat is None or hotel.lng is None:
         raise ValueError(f"Hotel '{hotel.name}' (id={hotel.id}) is missing lat/lng coordinates")
     if field.lat is None or field.lng is None:
         raise ValueError(f"Field '{field.name}' (id={field.id}) is missing lat/lng coordinates")
-    return round(
-        float(haversine((hotel.lat, hotel.lng), (field.lat, field.lng), unit=Unit.MILES)),
-        2,
-    )
+    return _road_miles_between(hotel.lat, hotel.lng, field.lat, field.lng, road_circuity=road_circuity)
 
 
 def estimate_drive_minutes(
     distance_miles: float,
-    avg_mph: float = 28.0,
-    urban_overhead_min: float = 4.0,
+    avg_mph: float = DEFAULT_AVG_ROAD_MPH,
+    urban_overhead_min: float = DEFAULT_URBAN_OVERHEAD_MIN,
 ) -> float:
-    """Estimate metro drive time in minutes from straight-line miles."""
+    """Estimate metro drive time in minutes from estimated road miles."""
     if avg_mph <= 0:
         raise ValueError("avg_mph must be positive")
     return round(urban_overhead_min + (distance_miles / avg_mph) * 60.0, 1)
+
+
+def estimate_complex_drive_minutes(
+    field1: Field,
+    field2: Field,
+    road_circuity: float = DEFAULT_ROAD_CIRCUITY,
+    avg_mph: float = DEFAULT_AVG_ROAD_MPH,
+    urban_overhead_min: float = DEFAULT_URBAN_OVERHEAD_MIN,
+) -> Optional[float]:
+    """Estimate drive minutes between two fields (0.0 if same complex)."""
+    if (field1.complex or field1.name) == (field2.complex or field2.name):
+        return 0.0
+    if field1.lat is None or field1.lng is None or field2.lat is None or field2.lng is None:
+        return None
+    dist = _road_miles_between(field1.lat, field1.lng, field2.lat, field2.lng, road_circuity=road_circuity)
+    return estimate_drive_minutes(dist, avg_mph=avg_mph, urban_overhead_min=urban_overhead_min)
 
 
 def _populate_local_team_entries(
     matrix: TravelMatrix,
     teams: List[Team],
     fields: List[Field],
-    avg_mph: float = 28.0,
-    urban_overhead_min: float = 4.0,
+    avg_mph: float = DEFAULT_AVG_ROAD_MPH,
+    urban_overhead_min: float = DEFAULT_URBAN_OVERHEAD_MIN,
+    road_circuity: float = DEFAULT_ROAD_CIRCUITY,
 ) -> None:
     """Add offline commute entries for local teams keyed by (-team.id, field.id)."""
     for team in teams:
@@ -47,9 +82,12 @@ def _populate_local_team_entries(
         for field in fields:
             if field.lat is None or field.lng is None:
                 continue
-            dist_miles = round(
-                float(haversine((team.home_lat, team.home_lng), (field.lat, field.lng), unit=Unit.MILES)),
-                2,
+            dist_miles = _road_miles_between(
+                team.home_lat,
+                team.home_lng,
+                field.lat,
+                field.lng,
+                road_circuity=road_circuity,
             )
             drive_min = estimate_drive_minutes(
                 dist_miles,
@@ -69,10 +107,11 @@ def _populate_local_team_entries(
 def build_travel_matrix(
     hotels: List[Hotel],
     fields: List[Field],
-    avg_mph: float = 28.0,
-    urban_overhead_min: float = 4.0,
+    avg_mph: float = DEFAULT_AVG_ROAD_MPH,
+    urban_overhead_min: float = DEFAULT_URBAN_OVERHEAD_MIN,
     overrides: Optional[Dict[Tuple[int, int], Tuple[float, float]]] = None,
     teams: Optional[List[Team]] = None,
+    road_circuity: float = DEFAULT_ROAD_CIRCUITY,
 ) -> TravelMatrix:
     """Batch-build an offline hotel (and optional local-team origin) x field travel matrix."""
     matrix = TravelMatrix()
@@ -91,7 +130,7 @@ def build_travel_matrix(
                     )
                 )
             else:
-                dist_miles = travel_miles(hotel, field)
+                dist_miles = travel_miles(hotel, field, road_circuity=road_circuity)
                 drive_min = estimate_drive_minutes(
                     dist_miles,
                     avg_mph=avg_mph,
@@ -112,6 +151,7 @@ def build_travel_matrix(
             fields=fields,
             avg_mph=avg_mph,
             urban_overhead_min=urban_overhead_min,
+            road_circuity=road_circuity,
         )
     return matrix
 
@@ -121,8 +161,9 @@ def get_team_drive_minutes(
     field_id: int,
     matrix: Optional[TravelMatrix],
     field_by_id: Optional[Dict[int, Field]] = None,
-    avg_mph: float = 28.0,
-    urban_overhead_min: float = 4.0,
+    avg_mph: float = DEFAULT_AVG_ROAD_MPH,
+    urban_overhead_min: float = DEFAULT_URBAN_OVERHEAD_MIN,
+    road_circuity: float = DEFAULT_ROAD_CIRCUITY,
 ) -> Optional[float]:
     """Return drive minutes from a team's hotel or local home origin to `field_id`."""
     if team.is_local:
@@ -139,9 +180,12 @@ def get_team_drive_minutes(
         ):
             field = field_by_id[field_id]
             if field.lat is not None and field.lng is not None:
-                dist_miles = round(
-                    float(haversine((team.home_lat, team.home_lng), (field.lat, field.lng), unit=Unit.MILES)),
-                    2,
+                dist_miles = _road_miles_between(
+                    team.home_lat,
+                    team.home_lng,
+                    field.lat,
+                    field.lng,
+                    road_circuity=road_circuity,
                 )
                 return estimate_drive_minutes(
                     dist_miles,

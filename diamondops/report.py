@@ -6,7 +6,11 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from diamondops.models import Field, Team, TournamentData
-from diamondops.travel import ensure_travel_matrix, get_team_drive_minutes
+from diamondops.travel import (
+    ensure_travel_matrix,
+    estimate_complex_drive_minutes,
+    get_team_drive_minutes,
+)
 from diamondops.validator import validate_tournament
 
 
@@ -46,6 +50,7 @@ def evaluate_schedule_metrics(
     ps = data.config.prime_start_hour
     pe = data.config.prime_end_hour
 
+    all_per_game_travel: List[float] = []
     all_travel: List[float] = []
     top_travel: List[float] = []
     all_slots = 0
@@ -82,7 +87,7 @@ def evaluate_schedule_metrics(
 
             mins = get_team_drive_minutes(t_obj, g.field_id, matrix, field_by_id=field_by_id)
             if mins is not None:
-                all_travel.append(mins)
+                all_per_game_travel.append(mins)
 
             team_day_games[(tid, day_str)].append((st, en, g.field_id))
 
@@ -94,28 +99,49 @@ def evaluate_schedule_metrics(
                     top_early_or_late += 1
                 if is_turf:
                     top_turf += 1
-                if mins is not None:
-                    top_travel.append(mins)
                 if cmp_name:
                     top_all_complexes[tid].append((st, cmp_name))
 
     dead_gaps = 0
     dh_pairs = 0
     dh_same_complex = 0
-    for items in team_day_games.values():
+    for (tid, _day_str), items in team_day_games.items():
+        t_obj = team_by_id[tid]
         ordered = sorted(items, key=lambda x: x[0])
-        for i in range(len(ordered) - 1):
-            _, end_prev, fid1 = ordered[i]
-            start_next, _, fid2 = ordered[i + 1]
-            gap_min = (start_next - end_prev).total_seconds() / 60.0
-            if gap_min > 180.0:
-                dead_gaps += 1
-            f1 = field_by_id.get(fid1 or -1)
-            f2 = field_by_id.get(fid2 or -1)
-            if f1 and f2:
-                dh_pairs += 1
-                if (f1.complex or f1.name) == (f2.complex or f2.name):
-                    dh_same_complex += 1
+        for i, (_st_curr, _en_curr, fid_curr) in enumerate(ordered):
+            if fid_curr is None:
+                continue
+            if i == 0:
+                trip_min = get_team_drive_minutes(t_obj, fid_curr, matrix, field_by_id=field_by_id)
+                if trip_min is not None:
+                    all_travel.append(trip_min)
+                    if tid in top_ids:
+                        top_travel.append(trip_min)
+            else:
+                _, end_prev, fid1 = ordered[i - 1]
+                start_next, _, fid2 = ordered[i]
+                gap_min = (start_next - end_prev).total_seconds() / 60.0
+                if gap_min > 180.0:
+                    dead_gaps += 1
+                    trip_min = get_team_drive_minutes(t_obj, fid_curr, matrix, field_by_id=field_by_id)
+                    if trip_min is not None:
+                        all_travel.append(trip_min)
+                        if tid in top_ids:
+                            top_travel.append(trip_min)
+                f1 = field_by_id.get(fid1 or -1)
+                f2 = field_by_id.get(fid2 or -1)
+                if f1 and f2:
+                    dh_pairs += 1
+                    if (f1.complex or f1.name) == (f2.complex or f2.name):
+                        dh_same_complex += 1
+                    elif gap_min <= 180.0:
+                        hop = estimate_complex_drive_minutes(f1, f2)
+                        if hop is None:
+                            hop = get_team_drive_minutes(t_obj, fid_curr, matrix, field_by_id=field_by_id)
+                        if hop is not None:
+                            all_travel.append(hop)
+                            if tid in top_ids:
+                                top_travel.append(hop)
 
     top_complex_switches = 0
     for c_list in top_all_complexes.values():
@@ -130,6 +156,7 @@ def evaluate_schedule_metrics(
 
     return {
         "overall_avg_travel_min": round(sum(all_travel) / len(all_travel), 2) if all_travel else 0.0,
+        "per_game_avg_travel_min": round(sum(all_per_game_travel) / len(all_per_game_travel), 2) if all_per_game_travel else 0.0,
         "top_seed_avg_travel_min": round(sum(top_travel) / len(top_travel), 2) if top_travel else 0.0,
         "p90_travel_min": _percentile(all_travel, 90.0),
         "overall_prime_time_pct": round((all_prime / all_slots) * 100.0, 1) if all_slots else 0.0,

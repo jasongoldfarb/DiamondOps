@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from math import ceil, floor, log2
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
 def calculate_byes(teams: int, bracket_size: Optional[int] = None) -> int:
@@ -48,6 +48,37 @@ def risk_level(utilization: float) -> str:
     return "LOW"
 
 
+def _effective_field_end_hour(
+    field_obj: Any,
+    end_hour: float,
+    unlit_curfew_hour: float = 20.5,
+) -> float:
+    """Return a field's usable end hour honoring both field curfew and unlit dusk limit."""
+    curfew = float(getattr(field_obj, "curfew_hour", end_hour))
+    eff = min(float(end_hour), curfew)
+    if not bool(getattr(field_obj, "has_lights", True)):
+        eff = min(eff, float(unlit_curfew_hour))
+    return eff
+
+
+def _field_end_hours(
+    fields: int,
+    end_hour: float,
+    field_configs: Optional[Sequence[Any]] = None,
+    unlit_curfew_hour: float = 20.5,
+) -> List[float]:
+    count = max(0, int(fields))
+    if not field_configs:
+        return [float(end_hour)] * count
+    hours = [
+        _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour)
+        for f in list(field_configs)[:count]
+    ]
+    if len(hours) < count:
+        hours.extend([float(end_hour)] * (count - len(hours)))
+    return hours
+
+
 def _slots_for_length(
     fields: int,
     days: int,
@@ -55,14 +86,25 @@ def _slots_for_length(
     end_hour: float,
     game_length: int,
     buffer: int,
-) -> Tuple_Slots:
-    daily_minutes = max(0.0, (end_hour - start_hour) * 60.0)
+    field_configs: Optional[Sequence[Any]] = None,
+    unlit_curfew_hour: float = 20.5,
+) -> Tuple[int, int]:
     slot_size = max(1, game_length + buffer)
-    per_field_per_day = int(floor(daily_minutes / slot_size))
-    return per_field_per_day, per_field_per_day * max(0, fields) * max(0, days)
-
-
-Tuple_Slots = tuple
+    end_hours = _field_end_hours(
+        fields=fields,
+        end_hour=end_hour,
+        field_configs=field_configs,
+        unlit_curfew_hour=unlit_curfew_hour,
+    )
+    per_field_counts = [
+        int(floor(max(0.0, (eh - start_hour) * 60.0) / slot_size))
+        for eh in end_hours
+    ]
+    total_per_day = sum(per_field_counts)
+    avg_per_field = per_field_counts[0] if len(set(per_field_counts)) == 1 else (
+        max(per_field_counts) if per_field_counts else 0
+    )
+    return avg_per_field, total_per_day * max(0, days)
 
 
 def _max_teams_for_slots(
@@ -100,16 +142,22 @@ def suggest_game_duration(
     end_hour: float,
     min_game_length: int = 75,
     max_game_length: int = 105,
-    buffer: int = 10,
+    buffer: int = 30,
     bracket_size: Optional[int] = None,
     target_utilization: float = 85.0,
     all_teams_bracket: bool = False,
+    field_configs: Optional[Sequence[Any]] = None,
+    unlit_curfew_hour: float = 20.5,
 ) -> Dict[str, Any]:
     """
     Recommend the longest game length in [min_game_length, max_game_length]
-    that stays under `target_utilization`, using accurate per-field daily slot rounding.
+    that stays under `target_utilization`, honoring per-field curfews when supplied.
     """
     pool_count = ceil((teams * guarantee) / 2)
+    odd_pool_matchup_note: Optional[str] = None
+    if (teams * guarantee) % 2 == 1:
+        odd_pool_matchup_note = "1 team plays an extra pool game to balance matchups"
+
     if all_teams_bracket:
         elim_count = bracket_games(teams, teams=teams)
         byes = calculate_byes(teams, bracket_size=None)
@@ -124,8 +172,16 @@ def suggest_game_duration(
         bracket_format = "none"
     games = pool_count + elim_count
 
-    # Check utilization at max_game_length first
-    _, max_len_slots = _slots_for_length(fields, days, start_hour, end_hour, max_game_length, buffer)
+    _, max_len_slots = _slots_for_length(
+        fields,
+        days,
+        start_hour,
+        end_hour,
+        max_game_length,
+        buffer,
+        field_configs=field_configs,
+        unlit_curfew_hour=unlit_curfew_hour,
+    )
     max_len_util = round((games / max(max_len_slots, 1)) * 100, 1)
 
     candidates: List[int] = list(range(int(max_game_length), int(min_game_length) - 1, -5))
@@ -138,7 +194,16 @@ def suggest_game_duration(
     chosen_util = 100.0
 
     for cand in candidates:
-        per_field, avail = _slots_for_length(fields, days, start_hour, end_hour, cand, buffer)
+        per_field, avail = _slots_for_length(
+            fields,
+            days,
+            start_hour,
+            end_hour,
+            cand,
+            buffer,
+            field_configs=field_configs,
+            unlit_curfew_hour=unlit_curfew_hour,
+        )
         util = round((games / max(avail, 1)) * 100, 1)
         chosen_length = cand
         chosen_per_field = per_field
@@ -164,6 +229,8 @@ def suggest_game_duration(
     )
 
     recommendations: List[str] = []
+    if odd_pool_matchup_note:
+        recommendations.append(odd_pool_matchup_note)
     if chosen_length < max_game_length:
         recommendations.append(
             f"Shortened game length from {max_game_length} to {chosen_length} min "
@@ -173,7 +240,14 @@ def suggest_game_duration(
         extra_fields = 1
         while extra_fields <= 10:
             _, test_slots = _slots_for_length(
-                fields + extra_fields, days, start_hour, end_hour, chosen_length, buffer
+                fields + extra_fields,
+                days,
+                start_hour,
+                end_hour,
+                chosen_length,
+                buffer,
+                field_configs=field_configs,
+                unlit_curfew_hour=unlit_curfew_hour,
             )
             if (games / max(test_slots, 1)) * 100 < target_utilization:
                 break
@@ -192,6 +266,7 @@ def suggest_game_duration(
         "bracket_games": elim_count,
         "bracket_format": bracket_format,
         "byes": byes,
+        "odd_pool_matchup_note": odd_pool_matchup_note,
         "game_length": chosen_length,
         "buffer": buffer,
         "slots_per_field_per_day": chosen_per_field,
@@ -208,23 +283,19 @@ def suggest_game_duration(
     }
 
 
-def _compute_remaining_slots_for_length(
+def _partition_field_slots(
     dates: List[str],
-    open_fields: int,
+    field_end_hours: List[float],
     start_hour: float,
-    end_hour: float,
     game_length: int,
     buffer: int,
     now_iso: Optional[str],
     delay_minutes: int,
-) -> tuple:
-    """Return (remaining_slots, elapsed_slots, delay_slots_lost, per_field_per_day)."""
+) -> Tuple[int, int, int]:
+    """Partition slots for a list of field end-hours into (remaining, elapsed, delay_lost)."""
     slot_size = max(1, game_length + buffer)
-    daily_minutes = max(0.0, (end_hour - start_hour) * 60.0)
-    per_field_per_day = int(floor(daily_minutes / slot_size))
-
-    if not dates:
-        return 0, 0, 0, per_field_per_day
+    if not dates or not field_end_hours:
+        return 0, 0, 0
 
     if now_iso:
         try:
@@ -238,26 +309,63 @@ def _compute_remaining_slots_for_length(
         now_date_str = dates[0]
         now_min = float(start_hour * 60.0)
 
-    ordered_dates = sorted(dates)
     remaining_slots = 0
     elapsed_slots = 0
     delay_slots_lost = 0
 
-    for d_str in ordered_dates:
-        if d_str < now_date_str:
-            elapsed_slots += per_field_per_day * max(0, open_fields)
-        elif d_str == now_date_str:
-            remaining_raw_min = max(0.0, end_hour * 60.0 - max(start_hour * 60.0, now_min))
-            remaining_after_delay_min = max(0.0, remaining_raw_min - max(0, delay_minutes))
-            day_open_before_delay = int(floor(remaining_raw_min / slot_size)) * max(0, open_fields)
-            day_open_after_delay = int(floor(remaining_after_delay_min / slot_size)) * max(0, open_fields)
-            elapsed_slots += max(0, per_field_per_day * max(0, open_fields) - day_open_before_delay)
-            delay_slots_lost += max(0, day_open_before_delay - day_open_after_delay)
-            remaining_slots += day_open_after_delay
-        else:
-            remaining_slots += per_field_per_day * max(0, open_fields)
+    for d_str in sorted(dates):
+        for eh in field_end_hours:
+            day_full = int(floor(max(0.0, (eh - start_hour) * 60.0) / slot_size))
+            if d_str < now_date_str:
+                elapsed_slots += day_full
+            elif d_str == now_date_str:
+                rem_raw_min = max(0.0, eh * 60.0 - max(start_hour * 60.0, now_min))
+                rem_after_delay_min = max(0.0, rem_raw_min - max(0, delay_minutes))
+                day_before_delay = int(floor(rem_raw_min / slot_size))
+                day_after_delay = int(floor(rem_after_delay_min / slot_size))
+                elapsed_slots += max(0, day_full - day_before_delay)
+                delay_slots_lost += max(0, day_before_delay - day_after_delay)
+                remaining_slots += day_after_delay
+            else:
+                remaining_slots += day_full
 
-    return remaining_slots, elapsed_slots, delay_slots_lost, per_field_per_day
+    return remaining_slots, elapsed_slots, delay_slots_lost
+
+
+def _compute_remaining_slots_for_length(
+    dates: List[str],
+    open_fields: int,
+    start_hour: float,
+    end_hour: float,
+    game_length: int,
+    buffer: int,
+    now_iso: Optional[str],
+    delay_minutes: int,
+    field_configs: Optional[Sequence[Any]] = None,
+    unlit_curfew_hour: float = 20.5,
+) -> Tuple[int, int, int, int]:
+    """Return (remaining_slots, elapsed_slots, delay_slots_lost, max_per_field_per_day)."""
+    end_hours = _field_end_hours(
+        fields=open_fields,
+        end_hour=end_hour,
+        field_configs=field_configs,
+        unlit_curfew_hour=unlit_curfew_hour,
+    )
+    slot_size = max(1, game_length + buffer)
+    per_field_per_day = max(
+        (int(floor(max(0.0, (eh - start_hour) * 60.0) / slot_size)) for eh in end_hours),
+        default=int(floor(max(0.0, (end_hour - start_hour) * 60.0) / slot_size)),
+    )
+    rem, elap, dly = _partition_field_slots(
+        dates=dates,
+        field_end_hours=end_hours,
+        start_hour=start_hour,
+        game_length=game_length,
+        buffer=buffer,
+        now_iso=now_iso,
+        delay_minutes=delay_minutes,
+    )
+    return rem, elap, dly, per_field_per_day
 
 
 def compute_storm_capacity_impact(
@@ -277,8 +385,11 @@ def compute_storm_capacity_impact(
     bracket_size: Optional[int] = None,
     all_teams_bracket: bool = False,
     target_utilization: float = 85.0,
+    all_fields: Optional[Sequence[Any]] = None,
+    open_field_objs: Optional[Sequence[Any]] = None,
+    unlit_curfew_hour: float = 20.5,
 ) -> Dict[str, Any]:
-    """Compare pre-storm full-tournament capacity vs. remaining capacity after closures/delays."""
+    """Compare pre-storm capacity vs. remaining capacity with exact additive slot accounting."""
     num_days = max(1, len(dates))
     before = suggest_game_duration(
         teams=teams,
@@ -293,29 +404,68 @@ def compute_storm_capacity_impact(
         bracket_size=bracket_size,
         target_utilization=target_utilization,
         all_teams_bracket=all_teams_bracket,
+        field_configs=all_fields,
+        unlit_curfew_hour=unlit_curfew_hour,
     )
-    original_slots = before["available_slots"]
-    total_games_req = before["games_required"]
+    before_len = int(before["game_length"])
+    original_slots = int(before["available_slots"])
+    total_games_req = int(before["games_required"])
     done_games = max(0, int(completed_games))
     remaining_games = max(0, total_games_req - done_games)
 
+    # Disjoint baseline-length partition across ALL fields (open + closed):
+    # original_slots == elapsed_all + delay_all + flooded_remaining + base_open_remaining
+    all_end_hours = _field_end_hours(
+        fields=total_fields,
+        end_hour=end_hour,
+        field_configs=all_fields,
+        unlit_curfew_hour=unlit_curfew_hour,
+    )
+    if open_field_objs is not None and all_fields is not None:
+        open_id_set = {getattr(f, "id", idx) for idx, f in enumerate(open_field_objs)}
+        open_end_hours = [
+            _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour)
+            for f in open_field_objs
+        ]
+        closed_end_hours = [
+            _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour)
+            for idx, f in enumerate(all_fields)
+            if getattr(f, "id", idx) not in open_id_set
+        ]
+    else:
+        open_end_hours = _field_end_hours(
+            fields=open_fields,
+            end_hour=end_hour,
+            field_configs=open_field_objs,
+            unlit_curfew_hour=unlit_curfew_hour,
+        )
+        closed_count = max(0, int(total_fields) - int(open_fields))
+        closed_end_hours = [float(end_hour)] * closed_count
+
+    base_open_rem, open_elap, open_dly = _partition_field_slots(
+        dates, open_end_hours, start_hour, before_len, buffer, now_iso, delay_minutes
+    )
+    base_closed_rem, closed_elap, closed_dly = _partition_field_slots(
+        dates, closed_end_hours, start_hour, before_len, buffer, now_iso, delay_minutes
+    )
+    base_elapsed = open_elap + closed_elap
+    base_delay_lost = open_dly + closed_dly
+    base_flooded_lost = base_closed_rem
+
+    # Check game-length step-down across open fields to meet target_utilization
     candidates: List[int] = list(range(int(max_game_length), int(min_game_length) - 1, -5))
     if not candidates or candidates[-1] != int(min_game_length):
         candidates.append(int(min_game_length))
 
     chosen_length = int(min_game_length)
     chosen_remaining = 0
-    chosen_elapsed = 0
-    chosen_delay_lost = 0
-    chosen_per_field = 0
     chosen_util = 100.0
 
     for cand in candidates:
-        rem, elap, dly, pfd = _compute_remaining_slots_for_length(
+        rem, _elap, _dly = _partition_field_slots(
             dates=dates,
-            open_fields=open_fields,
+            field_end_hours=open_end_hours,
             start_hour=start_hour,
-            end_hour=end_hour,
             game_length=cand,
             buffer=buffer,
             now_iso=now_iso,
@@ -324,15 +474,13 @@ def compute_storm_capacity_impact(
         util = round((remaining_games / max(rem, 1)) * 100.0, 1) if remaining_games > 0 else 0.0
         chosen_length = cand
         chosen_remaining = rem
-        chosen_elapsed = elap
-        chosen_delay_lost = dly
-        chosen_per_field = pfd
         chosen_util = util
         if util < target_utilization:
             break
 
-    flooded_field_slots_lost = max(0, total_fields - open_fields) * chosen_per_field * num_days
-    total_slots_lost = max(0, original_slots - chosen_remaining)
+    gross_slots_lost = base_flooded_lost + base_elapsed + base_delay_lost
+    compression_slots_gained = chosen_remaining - base_open_rem
+    net_slots_lost = max(0, original_slots - chosen_remaining)
     spare_slots = chosen_remaining - remaining_games
 
     return {
@@ -342,7 +490,7 @@ def compute_storm_capacity_impact(
             "spare_slots": before["remaining_slots"],
             "utilization": before["utilization"],
             "risk": before["risk"],
-            "game_length": before["game_length"],
+            "game_length": before_len,
         },
         "after": {
             "remaining_slots": chosen_remaining,
@@ -355,10 +503,12 @@ def compute_storm_capacity_impact(
             "status": "HEALTHY" if chosen_util < 85 else "AT RISK",
         },
         "delta": {
-            "slots_lost": total_slots_lost,
-            "flooded_field_slots_lost": flooded_field_slots_lost,
-            "elapsed_slots": chosen_elapsed,
-            "delay_slots_lost": chosen_delay_lost,
+            "slots_lost": net_slots_lost,
+            "gross_slots_lost": gross_slots_lost,
+            "flooded_field_slots_lost": base_flooded_lost,
+            "elapsed_slots": base_elapsed,
+            "delay_slots_lost": base_delay_lost,
+            "compression_slots_gained": compression_slots_gained,
             "utilization_change_pts": round(chosen_util - before["utilization"], 1),
         },
     }
@@ -373,10 +523,12 @@ def stress_test(
     end_hour: float,
     min_game_length: int = 75,
     max_game_length: int = 105,
-    buffer: int = 10,
+    buffer: int = 30,
     step: int = 2,
     bracket_size: Optional[int] = None,
     all_teams_bracket: bool = False,
+    field_configs: Optional[Sequence[Any]] = None,
+    unlit_curfew_hour: float = 20.5,
 ) -> List[Dict[str, Any]]:
     """Evaluate capacity and risk across a sweep of team counts centered on `teams`."""
     counts = sorted(
@@ -403,6 +555,8 @@ def stress_test(
             buffer=buffer,
             bracket_size=bracket_size,
             all_teams_bracket=all_teams_bracket,
+            field_configs=field_configs,
+            unlit_curfew_hour=unlit_curfew_hour,
         )
         rows.append(
             {

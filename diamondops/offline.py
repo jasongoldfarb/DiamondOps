@@ -130,12 +130,13 @@ def _apply_disruption_events(
     return forfeited, cancelled
 
 
-def _effective_curfew_tick(f: Field, step: int, preset: str) -> int:
+def _effective_curfew_tick(f: Field, step: int, preset: str, unlit_curfew_hour: float = 20.5) -> int:
     """Allow +1h curfew extension ONLY on lighted fields under `compress_and_extend`."""
-    curfew_hour = int(f.curfew_hour)
+    curfew_hour = float(f.curfew_hour)
     if preset == "compress_and_extend" and f.has_lights:
-        curfew_hour = min(23, curfew_hour + 1)
-    curfew_min = curfew_hour * 60 if f.has_lights else min(curfew_hour * 60, UNLIT_CURFEW_MINUTES)
+        curfew_hour = min(23.0, curfew_hour + 1.0)
+    unlit_min = int(round(float(unlit_curfew_hour) * 60))
+    curfew_min = int(round(curfew_hour * 60)) if f.has_lights else min(int(round(curfew_hour * 60)), unlit_min)
     return curfew_min // step
 
 
@@ -182,7 +183,7 @@ def _classify_games(
         end_dt = st + timedelta(minutes=g.duration_minutes)
         past_curfew = False
         if f_obj is not None:
-            curfew_tick = _field_curfew_tick(f_obj, 15)
+            curfew_tick = _field_curfew_tick(f_obj, 15, work_data.config.unlit_curfew_hour)
             past_curfew = end_dt.date() > st.date() or (end_dt.hour * 60 + end_dt.minute) > curfew_tick * 15
 
         is_impacted = on_closed or delay_minutes > 0 or past_curfew or status_norm in ("delayed", "postponed - tbd")
@@ -236,9 +237,17 @@ def _build_disruption_candidates(
 ) -> List[int]:
     stride_ticks = max(1, stride_minutes // step)
     num_days = len(dates)
-    start_day_tick = int(work_data.config.start_hour * 60) // step
-    end_hour = min(23, work_data.config.end_hour + (1 if preset == "compress_and_extend" else 0))
-    end_day_tick = int(end_hour * 60) // step
+    start_day_tick = int(round(float(work_data.config.start_hour) * 60)) // step
+    end_hour = min(23.0, float(work_data.config.end_hour) + (1.0 if preset == "compress_and_extend" else 0.0))
+    rname = game.round.strip().lower()
+    if rname in ("semifinal", "championship"):
+        lighted = [f for f in work_data.fields if f.is_available and f.has_lights and (not game.division or game.division in f.allowed_divisions)]
+        if lighted:
+            end_hour = max(
+                end_hour,
+                max(min(23.0, float(f.curfew_hour) + (1.0 if preset == "compress_and_extend" else 0.0)) for f in lighted),
+            )
+    end_day_tick = int(round(end_hour * 60)) // step
 
     orig_tick = _iso_to_tick(game.start_time, date_to_idx, step) if game.start_time else now_tick
     min_tick = max(now_tick, orig_tick + delay_ticks)
@@ -252,9 +261,9 @@ def _build_disruption_candidates(
     for d_idx in range(max(0, orig_day), num_days):
         lo = max(start_day_tick, min_tick % TICKS_PER_DAY) if d_idx == min_tick // TICKS_PER_DAY else start_day_tick
         hi = end_day_tick
-        if num_days >= 3 and game.round.strip().lower() == "pool_play" and d_idx == 1:
-            hi = min(hi, (14 * 60) // step)
-        elif num_days >= 3 and game.round.strip().lower() == "pool_play" and d_idx >= 2:
+        if num_days >= 3 and rname == "pool_play" and d_idx == 1:
+            hi = min(hi, (14 * 60 + 30) // step)
+        elif num_days >= 3 and rname == "pool_play" and d_idx >= 2:
             continue
         t = lo
         while t + dur_ticks <= hi:
@@ -451,7 +460,8 @@ def _solve_disruption_model(
     date_to_idx = {d: i for i, d in enumerate(dates)}
     now_tick = _iso_to_tick(now, date_to_idx, step)
     delay_ticks = max(0, math.ceil(int(delay_minutes) / step))
-    buf_ticks = max(0, math.ceil(work_data.config.buffer_minutes / step))
+    eff_buffer = min(work_data.config.buffer_minutes, 15) if preset == "compress_and_extend" else work_data.config.buffer_minutes
+    buf_ticks = max(0, math.ceil(eff_buffer / step))
     rest_ticks = max(0, math.ceil(weights.min_rest_minutes / step))
     top_cutoff = max(1, math.ceil(len(work_data.teams) * weights.top_seed_fraction))
     max_horizon_tick = (len(dates) + 1) * TICKS_PER_DAY
@@ -493,8 +503,12 @@ def _solve_disruption_model(
             f for f in work_data.fields
             if f.is_available and (not g.division or g.division in f.allowed_divisions)
         ]
+        if g.round.strip().lower() in ("semifinal", "championship"):
+            lighted = [f for f in compat if f.has_lights]
+            if lighted:
+                compat = lighted
         compatible_fields[g.id] = compat
-        stride_min = 15 if (preset == "compress_and_extend" and min_pool_len <= MIN_POOL_DROP_DEAD_MINUTES) else 30
+        stride_min = 15
         candidates = _build_disruption_candidates(
             g, dates, date_to_idx, work_data, now_tick, delay_ticks, dur_ticks, preset, step=step, stride_minutes=stride_min
         )
@@ -540,7 +554,7 @@ def _solve_disruption_model(
             if g.field_id == f.id:
                 model.AddHint(b, 1)
 
-            model.Add(ind_var + dur_ticks <= _effective_curfew_tick(f, step, preset)).OnlyEnforceIf(b)
+            model.Add(ind_var + dur_ticks <= _effective_curfew_tick(f, step, preset, work_data.config.unlit_curfew_hour)).OnlyEnforceIf(b)
             end_buf = model.NewIntVar(0, max_horizon_tick, f"deb_{g.id}_{f.id}")
             field_intervals[f.id].append(
                 model.NewOptionalIntervalVar(s_tick, dur_ticks + buf_ticks, end_buf, b, f"div_f_{g.id}_{f.id}")
@@ -610,7 +624,7 @@ def _solve_disruption_model(
                     tw = 5 if (preset == "protect_top_seeds" and team_by_id[tid].seed <= top_cutoff) else 1
                     mins = get_team_drive_minutes(team_by_id[tid], f.id, travel_matrix, field_by_id=field_by_id)
                     if mins is not None:
-                        f_cost += int(round(mins * 10 * tw))
+                        f_cost += int(round(mins * weights.travel_per_minute * tw))
             if f.surface.strip().lower() != "turf":
                 f_cost += 600 if (preset == "protect_top_seeds" and has_top_seed) else 50
             if orig_f is not None and f.id != orig_f.id:

@@ -31,22 +31,22 @@ class OptimizationWeights:
     """Calibrated weights implementing Time > Travel > Other (surface + stickiness)."""
 
     time_prime_penalty: int = 0
-    time_shoulder_penalty: int = 140
-    time_undesirable_penalty: int = 360
+    time_shoulder_penalty: int = 300
+    time_undesirable_penalty: int = 750
     dead_gap_penalty: int = 180
-    travel_per_minute: int = 10
+    travel_per_minute: int = 8
     grass_field_penalty: int = 80
     complex_switch_penalty: int = 1800
     higher_seed_stickiness_penalty: int = 400
     higher_seed_same_field_bonus: int = 25
     max_daily_games_penalty: int = 600
-    travel_regret_cap_minutes: float = 12.0
-    travel_regret_penalty_per_min: int = 40
+    travel_regret_cap_minutes: float = 20.0
+    travel_regret_penalty_per_min: int = 20
     top_seed_fraction: float = 0.25
     min_rest_minutes: int = 30
     coach_transit_buffer_minutes: int = 30
     slot_step_minutes: int = 15
-    start_stride_minutes: int = 60
+    start_stride_minutes: int = 30
 
 
 @dataclass
@@ -113,10 +113,11 @@ def _tick_to_iso(tick: int, dates: List[str], step: int) -> str:
     return datetime(base_date.year, base_date.month, base_date.day, minutes // 60, minutes % 60).isoformat()
 
 
-def _field_curfew_tick(f: Field, step: int) -> int:
-    curfew_min = int(f.curfew_hour) * 60
+def _field_curfew_tick(f: Field, step: int, unlit_curfew_hour: float = 20.5) -> int:
+    curfew_min = int(round(float(f.curfew_hour) * 60))
     if not f.has_lights:
-        curfew_min = min(curfew_min, UNLIT_CURFEW_MINUTES)
+        unlit_min = int(round(float(unlit_curfew_hour) * 60))
+        curfew_min = min(curfew_min, unlit_min)
     return curfew_min // step
 
 
@@ -141,18 +142,23 @@ def _candidate_starts_for_game(
     stride_ticks = max(1, weights.start_stride_minutes // step)
     dur_ticks = max(1, math.ceil(game.duration_minutes / step))
     num_days = len(dates)
-    start_tick_day = int(data.config.start_hour * 60) // step
-    end_tick_day = int(data.config.end_hour * 60) // step
+    start_tick_day = int(round(float(data.config.start_hour) * 60)) // step
+    end_tick_day = int(round(float(data.config.end_hour) * 60)) // step
 
     rname = game.round.strip().lower()
+    is_final = rname in ("semifinal", "championship")
+    if is_final:
+        lighted = [f for f in data.fields if f.is_available and f.has_lights and (not game.division or game.division in f.allowed_divisions)]
+        if lighted:
+            end_tick_day = max(end_tick_day, max(_field_curfew_tick(f, step, data.config.unlit_curfew_hour) for f in lighted))
     windows: List[Tuple[int, int, int]] = []
     if num_days >= 3:
         if rname == "pool_play":
-            windows.extend([(0, start_tick_day, end_tick_day), (1, start_tick_day, (13 * 60 + 30) // step)])
+            windows.extend([(0, start_tick_day, end_tick_day), (1, start_tick_day, (14 * 60 + 30) // step)])
         elif rname in ("quarterfinal", "round_of_16", "round_of_32"):
-            windows.append((1, (14 * 60) // step, end_tick_day))
+            windows.append((1, (15 * 60) // step, end_tick_day))
         elif rname == "semifinal":
-            windows.append((2, start_tick_day, (15 * 60) // step))
+            windows.append((2, start_tick_day, (16 * 60) // step))
         elif rname == "championship":
             windows.append((2, (12 * 60) // step, end_tick_day))
         else:
@@ -223,6 +229,15 @@ def _collect_soft_warnings(
 ) -> List[str]:
     warnings: List[str] = []
     team_games_by_day: Dict[Tuple[int, str], List[Tuple[datetime, datetime, Game]]] = defaultdict(list)
+    field_busy: Dict[int, List[Tuple[datetime, datetime, int]]] = defaultdict(list)
+    for g in schedule:
+        if not g.start_time or g.field_id is None:
+            continue
+        if g.status.strip().lower() in ("cancelled", "forfeit", "bye", "postponed - tbd"):
+            continue
+        st = datetime.fromisoformat(g.start_time)
+        en = st + timedelta(minutes=g.duration_minutes)
+        field_busy[g.field_id].append((st, en, g.id))
 
     for g in schedule:
         if not g.start_time or g.field_id is None:
@@ -240,16 +255,18 @@ def _collect_soft_warnings(
             team_games_by_day[(tid, day_str)].append((st, en, g))
             if travel_matrix is not None and compat:
                 mins = get_team_drive_minutes(t_obj, g.field_id, travel_matrix, field_by_id=field_by_id)
-                cand_mins = [
-                    m
-                    for m in (
-                        get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=field_by_id)
-                        for f in compat
+                cand_pairs = []
+                for f in compat:
+                    m = get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=field_by_id)
+                    if m is None:
+                        continue
+                    is_free = f.id == g.field_id or all(
+                        en <= b_st or st >= b_en for b_st, b_en, b_gid in field_busy.get(f.id, []) if b_gid != g.id
                     )
-                    if m is not None
-                ]
-                if mins is not None and cand_mins:
-                    best = min(cand_mins)
+                    if is_free:
+                        cand_pairs.append(m)
+                if mins is not None and cand_pairs:
+                    best = min(cand_pairs)
                     if mins - best > weights.travel_regret_cap_minutes + 0.05:
                         warnings.append(
                             f"Travel regret: Team '{t_obj.name}' Game {g.id} drive {mins:.1f}m "
@@ -299,11 +316,15 @@ def _prepare_game_domains(
             for f in data.fields
             if f.is_available and (not g.division or g.division in f.allowed_divisions)
         ]
+        if g.round.strip().lower() in ("semifinal", "championship"):
+            lighted = [f for f in compat if f.has_lights]
+            if lighted:
+                compat = lighted
         if not compat:
             return {}, {}, f"Game {g.id} ({g.division}) has no compatible open fields"
         candidates = _candidate_starts_for_game(g, dates, data, weights, stage)
         dur_ticks = max(1, math.ceil(g.duration_minutes / step))
-        max_curfew = max(_field_curfew_tick(f, step) for f in compat)
+        max_curfew = max(_field_curfew_tick(f, step, data.config.unlit_curfew_hour) for f in compat)
         candidates = [st for st in candidates if (st % TICKS_PER_DAY) + dur_ticks <= max_curfew]
         if not candidates:
             return {}, {}, f"Game {g.id} ({g.round}) has no valid time slots before curfew"
@@ -448,7 +469,7 @@ def _add_game_vars_and_hard_constraints(
             if g.field_id == f.id:
                 model.AddHint(b, 1)
 
-            model.Add(ind_var + dur <= _field_curfew_tick(f, step)).OnlyEnforceIf(b)
+            model.Add(ind_var + dur <= _field_curfew_tick(f, step, data.config.unlit_curfew_hour)).OnlyEnforceIf(b)
             end_buf = model.NewIntVar(0, max_horizon_tick, f"eb_{g.id}_{f.id}")
             mv.field_intervals[f.id].append(
                 model.NewOptionalIntervalVar(s_tick, dur + buf_ticks, end_buf, b, f"iv_f_{g.id}_{f.id}")

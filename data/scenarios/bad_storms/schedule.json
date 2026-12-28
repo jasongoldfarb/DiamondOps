@@ -185,7 +185,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 1,
-    "start_time": "2026-07-17T11:00:00",
+    "start_time": "2026-07-17T11:15:00",
     "duration_minutes": 105,
     "team1_id": 3,
     "team2_id": 6,
@@ -207,7 +207,7 @@
     },
     "feeder_game1_id": null,
     "feeder_game2_id": null,
-    "original_start_time": "2026-07-17T10:00:00"
+    "original_start_time": "2026-07-17T10:15:00"
   },
   {
     "id": 8,
@@ -215,7 +215,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 2,
-    "start_time": "2026-07-17T11:00:00",
+    "start_time": "2026-07-17T11:15:00",
     "duration_minutes": 105,
     "team1_id": 11,
     "team2_id": 14,
@@ -237,7 +237,7 @@
     },
     "feeder_game1_id": null,
     "feeder_game2_id": null,
-    "original_start_time": "2026-07-17T10:00:00"
+    "original_start_time": "2026-07-17T10:15:00"
   },
   {
     "id": 9,
@@ -245,7 +245,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 3,
-    "start_time": "2026-07-17T11:00:00",
+    "start_time": "2026-07-17T11:15:00",
     "duration_minutes": 105,
     "team1_id": 19,
     "team2_id": 22,
@@ -267,7 +267,7 @@
     },
     "feeder_game1_id": null,
     "feeder_game2_id": null,
-    "original_start_time": "2026-07-17T10:00:00"
+    "original_start_time": "2026-07-17T10:15:00"
   },
   {
     "id": 10,
@@ -275,7 +275,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 4,
-    "start_time": "2026-07-17T11:00:00",
+    "start_time": "2026-07-17T11:15:00",
     "duration_minutes": 105,
     "team1_id": 12,
     "team2_id": 13,
@@ -297,7 +297,7 @@
     },
     "feeder_game1_id": null,
     "feeder_game2_id": null,
-    "original_start_time": "2026-07-17T10:00:00"
+    "original_start_time": "2026-07-17T10:15:00"
   },
   {
     "id": 11,
@@ -305,7 +305,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 5,
-    "start_time": "2026-07-17T11:00:00",
+    "start_time": "2026-07-17T11:15:00",
     "duration_minutes": 105,
     "team1_id": 4,
     "team2_id": 5,
@@ -327,7 +327,7 @@
     },
     "feeder_game1_id": null,
     "feeder_game2_id": null,
-    "original_start_time": "2026-07-17T10:00:00"
+    "original_start_time": "2026-07-17T10:15:00"
   },
   {
     "id": 12,
@@ -335,7 +335,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 6,
-    "start_time": "2026-07-17T11:00:00",
+    "start_time": "2026-07-17T11:15:00",
     "duration_minutes": 105,
     "team1_id": 20,
     "team2_id": 21,
@@ -357,7 +357,7 @@
     },
     "feeder_game1_id": null,
     "feeder_game2_id": null,
-    "original_start_time": "2026-07-17T10:00:00"
+    "original_start_time": "2026-07-17T10:15:00"
   },
   {
     "id": 13,
@@ -485,7 +485,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 1,
-    "start_time": "2026-07-17T15:00:00",
+    "start_time": "2026-07-17T15:15:00",
     "duration_minutes": 105,
     "team1_id": 3,
     "team2_id": 11,
@@ -505,7 +505,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 2,
-    "start_time": "2026-07-17T15:00:00",
+    "start_time": "2026-07-17T15:15:00",
     "duration_minutes": 105,
     "team1_id": 6,
     "team2_id": 19,
@@ -525,7 +525,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 3,
-    "start_time": "2026-07-17T15:00:00",
+    "start_time": "2026-07-17T15:15:00",
     "duration_minutes": 105,
     "team1_id": 14,
     "team2_id": 22,
@@ -545,7 +545,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 4,
-    "start_time": "2026-07-17T15:00:00",
+    "start_time": "2026-07-17T15:15:00",
     "duration_minutes": 105,
     "team1_id": 13,
     "team2_id": 21,
@@ -565,7 +565,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 5,
-    "start_time": "2026-07-17T15:00:00",
+    "start_time": "2026-07-17T15:15:00",
     "duration_minutes": 105,
     "team1_id": 5,
     "team2_id": 20,
@@ -585,7 +585,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 6,
-    "start_time": "2026-07-17T15:00:00",
+    "start_time": "2026-07-17T15:15:00",
     "duration_minutes": 105,
     "team1_id": 4,
     "team2_id": 12,
@@ -725,7 +725,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 1,
-    "start_time": "2026-07-18T10:00:00",
+    "start_time": "2026-07-18T10:15:00",
     "duration_minutes": 105,
     "team1_id": 3,
     "team2_id": 14,
@@ -745,7 +745,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 2,
-    "start_time": "2026-07-18T10:00:00",
+    "start_time": "2026-07-18T10:15:00",
     "duration_minutes": 105,
     "team1_id": 6,
     "team2_id": 22,
@@ -765,7 +765,7 @@
     "division": "15U",
     "pool": "C",
     "field_id": 3,
-    "start_time": "2026-07-18T10:00:00",
+    "start_time": "2026-07-18T10:15:00",
     "duration_minutes": 105,
     "team1_id": 11,
     "team2_id": 19,
@@ -785,7 +785,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 4,
-    "start_time": "2026-07-18T10:00:00",
+    "start_time": "2026-07-18T10:15:00",
     "duration_minutes": 105,
     "team1_id": 4,
     "team2_id": 13,
@@ -805,7 +805,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 5,
-    "start_time": "2026-07-18T10:00:00",
+    "start_time": "2026-07-18T10:15:00",
     "duration_minutes": 105,
     "team1_id": 5,
     "team2_id": 21,
@@ -825,7 +825,7 @@
     "division": "15U",
     "pool": "D",
     "field_id": 6,
-    "start_time": "2026-07-18T10:00:00",
+    "start_time": "2026-07-18T10:15:00",
     "duration_minutes": 105,
     "team1_id": 12,
     "team2_id": 20,
@@ -845,14 +845,15 @@
     "division": "15U",
     "pool": null,
     "field_id": 1,
-    "start_time": "2026-07-18T14:00:00",
+    "start_time": "2026-07-18T15:00:00",
     "duration_minutes": 105,
     "team1_id": null,
     "team2_id": null,
     "team1_placeholder": "Seed #1",
     "team2_placeholder": "Seed #8",
     "umpire_ids": [
-      1
+      1,
+      7
     ],
     "status": "scheduled",
     "result": null,
@@ -865,14 +866,15 @@
     "division": "15U",
     "pool": null,
     "field_id": 2,
-    "start_time": "2026-07-18T14:00:00",
+    "start_time": "2026-07-18T15:00:00",
     "duration_minutes": 105,
     "team1_id": null,
     "team2_id": null,
     "team1_placeholder": "Seed #4",
     "team2_placeholder": "Seed #5",
     "umpire_ids": [
-      2
+      2,
+      8
     ],
     "status": "scheduled",
     "result": null,
@@ -885,14 +887,15 @@
     "division": "15U",
     "pool": null,
     "field_id": 3,
-    "start_time": "2026-07-18T14:00:00",
+    "start_time": "2026-07-18T15:00:00",
     "duration_minutes": 105,
     "team1_id": null,
     "team2_id": null,
     "team1_placeholder": "Seed #2",
     "team2_placeholder": "Seed #7",
     "umpire_ids": [
-      3
+      3,
+      9
     ],
     "status": "scheduled",
     "result": null,
@@ -905,14 +908,15 @@
     "division": "15U",
     "pool": null,
     "field_id": 4,
-    "start_time": "2026-07-18T14:00:00",
+    "start_time": "2026-07-18T15:00:00",
     "duration_minutes": 105,
     "team1_id": null,
     "team2_id": null,
     "team1_placeholder": "Seed #3",
     "team2_placeholder": "Seed #6",
     "umpire_ids": [
-      4
+      4,
+      10
     ],
     "status": "scheduled",
     "result": null,

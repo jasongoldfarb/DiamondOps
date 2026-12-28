@@ -87,21 +87,36 @@ class TestWebAPI(unittest.TestCase):
 
         storms = get_overview("bad_storms")
         self.assertIsNotNone(storms["capacity"]["storm_impact"])
-        self.assertEqual(storms["capacity"]["storm_impact"]["before"]["original_slots"], 108)
-        self.assertLess(storms["capacity"]["storm_impact"]["after"]["remaining_slots"], 108)
+        si = storms["capacity"]["storm_impact"]
+        self.assertEqual(si["before"]["original_slots"], 90)
+        self.assertLess(si["after"]["remaining_slots"], 90)
+        self.assertEqual(
+            si["before"]["original_slots"]
+            - si["delta"]["flooded_field_slots_lost"]
+            - si["delta"]["elapsed_slots"]
+            - si["delta"]["delay_slots_lost"]
+            + si["delta"]["compression_slots_gained"],
+            si["after"]["remaining_slots"],
+        )
         inc = storms["incident_summary"]
         self.assertEqual(inc["type"], "weather")
         self.assertEqual(inc["affected_games"], 7)
         self.assertEqual(inc["affected_teams"], 9)
-        self.assertEqual(inc["affected_umpire_crews"], 2)
+        # Field 4 QF now has 2 umpires ([4, 10]) + Field 6 ([6]) = 3 affected umpire crews
+        self.assertEqual(inc["affected_umpire_crews"], 3)
         groups = storms["validation"]["field_groups"]
-        self.assertEqual(len(groups), 2)
-        g4 = next(g for g in groups if g["field_id"] == 4)
-        g6 = next(g for g in groups if g["field_id"] == 6)
+        error_groups = [g for g in groups if g["severity"] == "error"]
+        self.assertEqual(len(error_groups), 2)
+        g4 = next(g for g in error_groups if g["field_id"] == 4)
+        g6 = next(g for g in error_groups if g["field_id"] == 6)
         self.assertEqual(g4["game_ids"], [22, 28, 34, 40])
         self.assertEqual(g4["field_status_label"], "Closed (Flooded)")
         self.assertEqual(g6["game_ids"], [24, 30, 36])
         self.assertTrue(g4["reroutable"] and g6["reroutable"])
+        self.assertEqual(
+            len([g for g in groups if g["code"] == "FIELD_TURNAROUND_BUFFER"]),
+            6,
+        )
 
         dropouts = get_overview("team_dropouts")
         self.assertEqual(dropouts["incident_summary"]["type"], "dropout")

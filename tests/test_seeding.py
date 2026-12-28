@@ -111,6 +111,69 @@ class TestSeeding(unittest.TestCase):
         pairings = [(m.high_seed, m.low_seed) for m in bracket.round_one_matchups]
         self.assertEqual(pairings, [(1, 8), (4, 5), (2, 7), (3, 6)])
 
+    def test_regulation_innings_and_void_withdrawn_h2h_consistency(self) -> None:
+        from diamondops.models import Game, GameResult, Team
+
+        teams = [
+            Team(id=1, name="A", seed=1, pool="A", status="active"),
+            Team(id=2, name="B", seed=2, pool="A", status="active"),
+            Team(id=3, name="W", seed=3, pool="A", status="withdrawn"),
+        ]
+        games = [
+            # Completed game vs withdrawn team (must be voided in BOTH standings & seed_bracket H2H!)
+            Game(
+                id=1, round="pool_play", team1_id=1, team2_id=3, status="completed",
+                result=GameResult(team1_score=8, team2_score=0, innings_played=None, winner_id=1, loser_id=3),
+            ),
+            # Forfeit win vs withdrawn team
+            Game(
+                id=2, round="pool_play", team1_id=2, team2_id=3, status="forfeit",
+                result=GameResult(team1_score=7, team2_score=0, innings_played=0.0, winner_id=2, loser_id=3, is_forfeit=True),
+            ),
+        ]
+        # Under forfeit_full, default regulation_innings = 7.0 -> 7 IP recorded
+        ff = compute_standings(teams, games, policy=SeedingPolicy(forfeit_policy="forfeit_full")).pool_standings["A"]
+        b_ff = next(s for s in ff if s.team_id == 2)
+        self.assertEqual(b_ff.innings_played, 7.0)
+        a_ff = next(s for s in ff if s.team_id == 1)
+        self.assertEqual(a_ff.innings_played, 7.0)
+
+        # Under void_withdrawn, Team 1's completed game vs withdrawn Team 3 is ignored in standings & bracket
+        vw_policy = SeedingPolicy(forfeit_policy="void_withdrawn")
+        st_vw = compute_standings(teams, games, policy=vw_policy)
+        a_vw = next(s for s in st_vw.pool_standings["A"] if s.team_id == 1)
+        self.assertEqual(a_vw.games_played, 0)
+        br_vw = seed_bracket(st_vw, games, bracket_size=2, policy=vw_policy)
+        self.assertEqual(len(br_vw.seeded_teams), 2)
+
+    def test_snake_pool_validation_and_band_swap_warning(self) -> None:
+        from diamondops.models import Game, GameResult, Team
+
+        with self.assertRaises(ValueError):
+            generate_snake_pools([], num_pools=0)
+
+        # 3 teams in the same org across 2 pools forces an unresolvable collision warning
+        teams = [
+            Team(id=1, name="T1", seed=1, organization="SameOrg", head_coach="CoachX"),
+            Team(id=2, name="T2", seed=2, organization="SameOrg", head_coach="CoachX"),
+            Team(id=3, name="T3", seed=3, organization="SameOrg", head_coach="CoachX"),
+            Team(id=4, name="T4", seed=4, organization="Other"),
+        ]
+        _pools, warnings = generate_snake_pools(teams, num_pools=2)
+        self.assertTrue(any("collision" in w.lower() for w in warnings))
+
+        # runs_allowed_per_game tiebreaker + invalid bracket_size guard
+        g1 = Game(id=1, round="pool_play", team1_id=1, team2_id=2, status="completed",
+                  result=GameResult(team1_score=5, team2_score=2, innings_played=7.0, winner_id=1, loser_id=2))
+        st = compute_standings(
+            [Team(id=1, name="A", seed=1, pool="A"), Team(id=2, name="B", seed=2, pool="A")],
+            [g1],
+            policy=SeedingPolicy(tiebreaker_order=("runs_allowed_per_game", "pre_seed")),
+        )
+        self.assertEqual(st.pool_standings["A"][0].team_id, 1)
+        with self.assertRaises(ValueError):
+            seed_bracket(st, [g1], bracket_size=3)
+
 
 if __name__ == "__main__":
     unittest.main()

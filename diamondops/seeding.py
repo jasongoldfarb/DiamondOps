@@ -214,7 +214,7 @@ def audit_pools(teams: List[Team]) -> PoolAuditResult:
     if len(pool_means) >= 2:
         spread = round(max(pool_means.values()) - min(pool_means.values()), 2)
 
-    threshold = max(4.0, len(teams) * 0.15)
+    threshold = max(2.5, len(teams) * 0.12)
     is_balanced = spread <= threshold
     if not is_balanced:
         warnings.append(
@@ -473,14 +473,15 @@ def compute_standings(
             ls.points += cfg.loss_points
 
             if cfg.forfeit_policy == "forfeit_full":
+                reg_ip = float(cfg.regulation_innings)
                 ws.runs_scored += cfg.forfeit_win_score
                 ws.runs_allowed += cfg.forfeit_loss_score
-                ws.innings_played += 6.0
+                ws.innings_played += reg_ip
                 ws.capped_run_diff += min(cfg.run_diff_cap, cfg.forfeit_win_score - cfg.forfeit_loss_score)
                 ws.stat_games += 1
                 ls.runs_scored += cfg.forfeit_loss_score
                 ls.runs_allowed += cfg.forfeit_win_score
-                ls.innings_played += 6.0
+                ls.innings_played += reg_ip
                 ls.capped_run_diff += max(-cfg.run_diff_cap, cfg.forfeit_loss_score - cfg.forfeit_win_score)
                 ls.stat_games += 1
 
@@ -501,7 +502,7 @@ def compute_standings(
             continue
 
         sc1, sc2 = int(res.team1_score), int(res.team2_score)
-        innings = float(res.innings_played) if res.innings_played is not None else 6.0
+        innings = float(res.innings_played) if res.innings_played is not None else float(cfg.regulation_innings)
 
         s1.games_played += 1
         s2.games_played += 1
@@ -628,6 +629,12 @@ def seed_bracket(
         raise ValueError(f"bracket_size must be a power of 2 >= 2, got {bracket_size}")
 
     # Rebuild counted games strictly for cross-pool ranking comparisons
+    active_ids = {
+        st.team_id
+        for pool_rows in standings.pool_standings.values()
+        for st in pool_rows
+        if st.is_active
+    }
     counted_games: List[_CountedGame] = []
     for g in games:
         if g.round != "pool_play" or g.team1_id is None or g.team2_id is None:
@@ -635,7 +642,10 @@ def seed_bracket(
         status = g.status.strip().lower()
         if status not in ("completed", "forfeit"):
             continue
-        if cfg.forfeit_policy == "void_withdrawn" and (status == "forfeit" or (g.result and g.result.is_forfeit)):
+        is_forfeit = status == "forfeit" or (g.result is not None and g.result.is_forfeit)
+        if cfg.forfeit_policy == "void_withdrawn" and (
+            is_forfeit or g.team1_id not in active_ids or g.team2_id not in active_ids
+        ):
             continue
         res = g.result
         winner_id = res.winner_id if res else None

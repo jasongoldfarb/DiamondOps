@@ -78,6 +78,8 @@ The legacy `baseball-tournment-data/` folder is intentionally kept untouched as 
 
 ## Feature Roadmap (`docs/issues/`)
 
+See [docs/MATH_AND_MODELS.md](docs/MATH_AND_MODELS.md) for the complete mathematical audit, worked Omaha 15U examples, calibrated CP-SAT weights, and CP-SAT vs. ML architecture comparison.
+
 | # | Issue Spec | Status |
 | :---: | :--- | :--- |
 | 01 | [Foundation: Models, Travel Matrix, Validator & 15U Scenarios](docs/issues/01-foundation-models-travel-matrix-and-datasets.md) | Implemented (Milestone 1) |
