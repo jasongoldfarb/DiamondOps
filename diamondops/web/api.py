@@ -890,6 +890,99 @@ def run_optimize(
     }
 
 
+def _build_preset_recommendation(serialized_presets: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if not serialized_presets:
+        return None
+
+    pros_cons: Dict[str, Dict[str, str]] = {}
+    for name, p in serialized_presets.items():
+        m = p.get("metrics") or {}
+        moved = int(m.get("moved_count", 0))
+        unaff = int(m.get("unaffected_moved_count", 0))
+        postp = int(m.get("postponed_count", 0))
+        comp = int(m.get("duration_compressed_count", 0))
+        turf_pct = float(m.get("top_seed_turf_pct", 0.0))
+        pool_len = int(m.get("pool_game_length_minutes") or 90)
+        dd_tag = " (1h drop-dead)" if pool_len <= 60 else ""
+
+        if name == "minimal_churn":
+            pro = (
+                f"Simplest fix: only {moved} disrupted game(s) moved, full 105m lengths, and {unaff} unaffected team changes."
+                if postp == 0
+                else "Keeps full 105m game lengths and leaves unaffected teams untouched."
+            )
+            con = (
+                f"Leaves {postp} game(s) postponed TBD because remaining slots are tight."
+                if postp > 0
+                else "Some top seeds may slide to later slots or grass fields."
+            )
+        elif name == "protect_top_seeds":
+            pro = f"Rewards earned seeds with prime time & turf ({turf_pct:.0f}% top-seed turf share)."
+            con = (
+                f"Moves {moved} games ({unaff} unaffected) and still postpones {postp}."
+                if postp > 0
+                else f"Moves {moved} games ({unaff} unaffected), requiring broader coach notifications."
+            )
+        elif name == "compress_and_extend":
+            pro = (
+                "Keeps every game on the schedule (0 postponed) while protecting full-length bracket play."
+                if postp == 0
+                else f"Maximizes playable slots ({postp} postponed) while keeping bracket games full length."
+            )
+            con = (
+                f"Shortens {comp} pool-play game(s) to {pool_len}m{dd_tag} and extends lighted fields +1h."
+                if comp > 0
+                else "Extends lighted fields +1h for evening buffer."
+            )
+        else:
+            pro = f"Valid recovery option ({moved} game(s) moved)."
+            con = f"{postp} postponed game(s)." if postp > 0 else "May shift some unaffected slots."
+
+        pros_cons[name] = {"pro": pro, "con": con}
+
+    def _rank_key(item: Tuple[str, Dict[str, Any]]) -> Tuple[int, int, int, int, int, int]:
+        _name, p = item
+        m = p.get("metrics") or {}
+        return (
+            0 if p.get("status") in ("OPTIMAL", "FEASIBLE") else 1,
+            int(m.get("validator_error_count", 0)),
+            int(m.get("postponed_count", 0)),
+            1 if int(m.get("duration_compressed_count", 0)) > 0 else 0,
+            int(m.get("unaffected_moved_count", 0)),
+            int(m.get("moved_count", 0)),
+        )
+
+    best_preset, best_data = min(serialized_presets.items(), key=_rank_key)
+    bm = best_data.get("metrics") or {}
+    moved = int(bm.get("moved_count", 0))
+    postp = int(bm.get("postponed_count", 0))
+    turf_pct = float(bm.get("top_seed_turf_pct", 0.0))
+    pool_len = int(bm.get("pool_game_length_minutes") or 90)
+    tier = bm.get("compression_tier")
+
+    if best_preset == "minimal_churn":
+        reason = (
+            f"Simplest fix: moves only {moved} disrupted game(s), keeps full game lengths, "
+            "and leaves all other teams untouched."
+        )
+    elif best_preset == "compress_and_extend":
+        tier_txt = tier or f"{pool_len}m pool play"
+        reason = (
+            f"Best fit for this delay: keeps the most games on the schedule ({postp} postponed) "
+            f"using {tier_txt} while keeping bracket games full length."
+        )
+    else:
+        reason = (
+            f"Best balance for this storm: keeps 0 postponements while protecting top seeds ({turf_pct:.0f}% turf)."
+        )
+
+    return {
+        "preset": best_preset,
+        "reason": reason,
+        "pros_cons": pros_cons,
+    }
+
+
 def run_resolve(
     scenario_id: str,
     now: Optional[str] = None,
@@ -970,5 +1063,6 @@ def run_resolve(
         "now": now_str,
         "preset": preset,
         "locked_summary": locked_summary,
+        "recommendation": _build_preset_recommendation(serialized_presets),
         "presets": serialized_presets,
     }

@@ -742,6 +742,58 @@ h2 {
   cursor: pointer;
 }
 
+/* Recommendation Banner & Pro/Con Lines */
+.rec-banner {
+  background: var(--turf-soft);
+  border: 1px solid #a7f3d0;
+  border-left: 5px solid var(--turf);
+  color: #065f46;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.badge-rec {
+  background: var(--turf);
+  color: #ffffff;
+}
+
+.option-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pro-con {
+  list-style: none;
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.pro-con li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pc-mark {
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.pc-pro .pc-mark { color: var(--turf); }
+.pc-con .pc-mark { color: var(--warn); }
+
 .options-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

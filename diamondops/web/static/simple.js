@@ -555,6 +555,9 @@
       });
       state.resolveData = data;
       state.finalsResult = null;
+      if (data.recommendation && data.recommendation.preset && data.presets[data.recommendation.preset]) {
+        state.previewPreset = data.recommendation.preset;
+      }
       if (data.locked_summary) {
         const ls = data.locked_summary;
         $("lockedStrip").textContent = `Locked & protected: ${ls.completed_count} completed • ${ls.in_progress_count} in progress • games starting within ${ls.freeze_horizon_minutes}m stay put`;
@@ -574,9 +577,30 @@
 
   function renderStormOptions() {
     const grid = $("optionsGrid");
+    const recBanner = $("recBanner");
     if (!state.resolveData || !state.resolveData.presets) {
       grid.innerHTML = "";
+      if (recBanner) recBanner.classList.add("hidden");
       return;
+    }
+
+    const rec = state.resolveData.recommendation || null;
+    if (recBanner) {
+      if (rec && rec.preset && OPTION_META[rec.preset]) {
+        recBanner.classList.remove("hidden");
+        recBanner.innerHTML = `<strong>★ Recommended: ${esc(OPTION_META[rec.preset].title)}</strong> — ${esc(rec.reason)}`;
+      } else {
+        recBanner.classList.add("hidden");
+      }
+    }
+
+    const confirmBtn = $("confirmTopPlanBtn");
+    if (confirmBtn && OPTION_META[state.previewPreset]) {
+      const selTitle = OPTION_META[state.previewPreset].title;
+      confirmBtn.textContent =
+        rec && rec.preset === state.previewPreset
+          ? `Confirm Recommended Plan (${selTitle}) →`
+          : `Confirm ${selTitle} →`;
     }
 
     grid.innerHTML = OPTION_ORDER.filter((k) => state.resolveData.presets[k])
@@ -585,11 +609,21 @@
         const meta = OPTION_META[key];
         const m = p.metrics || {};
         const selected = key === state.previewPreset;
+        const isRec = Boolean(rec && rec.preset === key);
+        const pc = rec && rec.pros_cons ? rec.pros_cons[key] : null;
         const lenTxt = m.pool_game_length_minutes
           ? `${m.pool_game_length_minutes}m pool`
           : "Full (105m)";
+        const recBadge = isRec ? `<span class="badge badge-rec">★ Recommended</span>` : "";
         const tierBadge = m.compression_tier
           ? `<span class="badge badge-info">${esc(m.compression_tier)}</span>`
+          : "";
+        const badgeRow = recBadge || tierBadge ? `<div class="option-badges">${recBadge}${tierBadge}</div>` : "";
+        const proConHtml = pc
+          ? `<ul class="pro-con">
+              <li class="pc-pro"><span class="pc-mark">✓</span><span>${esc(pc.pro)}</span></li>
+              <li class="pc-con"><span class="pc-mark">!</span><span>${esc(pc.con)}</span></li>
+            </ul>`
           : "";
         const okCls = (m.validator_error_count || 0) === 0 && (m.postponed_count || 0) === 0 ? "badge-ok" : "badge-warn";
 
@@ -601,12 +635,13 @@
             </div>
             <span class="badge badge-neutral">${p.solve_seconds.toFixed(2)}s</span>
           </div>
-          ${tierBadge}
+          ${badgeRow}
           <div class="option-metrics">
             <div class="om-box"><div class="om-label">Moved</div><div class="om-val">${m.moved_count ?? 0}</div></div>
             <div class="om-box"><div class="om-label">Unchanged</div><div class="om-val">${m.unaffected_count ?? 0}</div></div>
             <div class="om-box"><div class="om-label">Length</div><div class="om-val" style="font-size:13px;padding-top:3px">${esc(lenTxt)}</div></div>
           </div>
+          ${proConHtml}
           <div class="option-status">
             <span class="badge ${okCls}">${m.validator_error_count ?? 0} Conflicts • ${m.postponed_count ?? 0} Postponed</span>
             <button type="button" class="btn btn-primary confirm-plan-btn" data-preset="${esc(key)}">Confirm Plan →</button>

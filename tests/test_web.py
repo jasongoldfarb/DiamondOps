@@ -165,6 +165,12 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(all_res["locked_summary"]["completed_count"], 12)
         self.assertEqual(all_res["locked_summary"]["in_progress_count"], 6)
         self.assertEqual(all_res["locked_summary"]["freeze_horizon_minutes"], 60)
+        rec = all_res["recommendation"]
+        self.assertEqual(rec["preset"], "minimal_churn")
+        self.assertTrue(len(rec["reason"]) > 10)
+        for pkey in ("minimal_churn", "compress_and_extend", "protect_top_seeds"):
+            self.assertIn("pro", rec["pros_cons"][pkey])
+            self.assertIn("con", rec["pros_cons"][pkey])
         for p in all_res["presets"].values():
             self.assertIn(p["status"], ("OPTIMAL", "FEASIBLE"))
             self.assertEqual(p["metrics"]["validator_error_count"], 0)
@@ -173,6 +179,13 @@ class TestWebAPI(unittest.TestCase):
                 self.assertIn("old_complex", d)
                 self.assertIn("new_complex", d)
         json.dumps(all_res, allow_nan=False)
+
+        # Heavy disruption where minimal_churn postpones more than compress_and_extend -> flips recommendation
+        heavy = run_resolve("bad_storms", preset="all", closed_field_ids=[3], delay_minutes=120, time_limit_s=5.0)
+        mc_postp = heavy["presets"]["minimal_churn"]["metrics"]["postponed_count"]
+        ce_postp = heavy["presets"]["compress_and_extend"]["metrics"]["postponed_count"]
+        if ce_postp < mc_postp:
+            self.assertEqual(heavy["recommendation"]["preset"], "compress_and_extend")
 
         single = run_resolve(
             "team_dropouts",
