@@ -2,7 +2,14 @@ from __future__ import annotations
 
 import unittest
 
-from diamondops.planner import bracket_games, calculate_byes, stress_test, suggest_game_duration, total_games
+from diamondops.planner import (
+    bracket_games,
+    calculate_byes,
+    compute_storm_capacity_impact,
+    stress_test,
+    suggest_game_duration,
+    total_games,
+)
 
 
 class TestPlanner(unittest.TestCase):
@@ -18,6 +25,63 @@ class TestPlanner(unittest.TestCase):
         self.assertEqual(bracket_games(32, teams=24), 23)
         self.assertEqual(total_games(24, 3), 36)
         self.assertEqual(total_games(24, 3, bracket_size=8), 43)
+        self.assertEqual(total_games(24, 3, all_teams_bracket=True), 59)
+        self.assertEqual(total_games(24, 2, all_teams_bracket=True), 47)
+
+    def test_all_teams_bracket_capacity_and_stress_test(self) -> None:
+        report = suggest_game_duration(
+            teams=24,
+            guarantee=3,
+            fields=6,
+            days=3,
+            start_hour=8,
+            end_hour=21,
+            min_game_length=75,
+            max_game_length=105,
+            buffer=15,
+            all_teams_bracket=True,
+        )
+        self.assertEqual(report["pool_games"], 36)
+        self.assertEqual(report["bracket_games"], 23)
+        self.assertEqual(report["games_required"], 59)
+        self.assertEqual(report["byes"], 8)
+        self.assertEqual(report["bracket_format"], "all_teams")
+        self.assertEqual(report["available_slots"], 108)
+
+        rows = stress_test(
+            24, 3, 6, 3, 8, 21, min_game_length=75, max_game_length=105, buffer=15, all_teams_bracket=True
+        )
+        cur = next(r for r in rows if r["teams"] == 24)
+        self.assertEqual(cur["games_required"], 59)
+        nxt = next(r for r in rows if r["teams"] == 26)
+        # 26 teams * 3 / 2 = 39 pool + 25 bracket = 64 games
+        self.assertEqual(nxt["games_required"], 64)
+
+    def test_compute_storm_capacity_impact(self) -> None:
+        impact = compute_storm_capacity_impact(
+            teams=24,
+            guarantee=3,
+            total_fields=6,
+            open_fields=4,
+            dates=["2026-07-17", "2026-07-18", "2026-07-19"],
+            start_hour=8,
+            end_hour=21,
+            min_game_length=75,
+            max_game_length=105,
+            buffer=15,
+            now_iso="2026-07-17T13:00:00",
+            completed_games=12,
+            delay_minutes=30,
+            all_teams_bracket=True,
+        )
+        self.assertEqual(impact["before"]["original_slots"], 108)
+        self.assertEqual(impact["before"]["games_required"], 59)
+        self.assertEqual(impact["after"]["completed_games"], 12)
+        self.assertEqual(impact["after"]["remaining_games"], 47)
+        self.assertLess(impact["after"]["remaining_slots"], 108)
+        self.assertGreater(impact["delta"]["flooded_field_slots_lost"], 0)
+        self.assertGreater(impact["delta"]["elapsed_slots"], 0)
+        self.assertGreater(impact["delta"]["slots_lost"], 0)
 
     def test_suggest_game_duration_shortens_under_load(self) -> None:
         report = suggest_game_duration(

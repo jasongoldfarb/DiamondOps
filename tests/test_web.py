@@ -65,11 +65,41 @@ class TestWebAPI(unittest.TestCase):
         custom_cap = get_overview("best_case", guarantee=4, bracket_size=16)
         self.assertEqual(custom_cap["capacity"]["effective_guarantee"], 4)
         self.assertEqual(custom_cap["capacity"]["effective_bracket_size"], 16)
+        self.assertEqual(custom_cap["capacity"]["effective_bracket_format"], "top_n")
+
+        default_best = get_overview("best_case")
+        self.assertEqual(default_best["capacity"]["effective_bracket_format"], "all_teams")
+        self.assertEqual(default_best["capacity"]["health_report"]["pool_games"], 36)
+        self.assertEqual(default_best["capacity"]["health_report"]["bracket_games"], 23)
+        self.assertEqual(default_best["capacity"]["health_report"]["games_required"], 59)
+
+        storms = get_overview("bad_storms")
+        self.assertIsNotNone(storms["capacity"]["storm_impact"])
+        self.assertEqual(storms["capacity"]["storm_impact"]["before"]["original_slots"], 108)
+        self.assertLess(storms["capacity"]["storm_impact"]["after"]["remaining_slots"], 108)
+        inc = storms["incident_summary"]
+        self.assertEqual(inc["type"], "weather")
+        self.assertEqual(inc["affected_games"], 7)
+        self.assertEqual(inc["affected_teams"], 9)
+        self.assertEqual(inc["affected_umpire_crews"], 2)
+        groups = storms["validation"]["field_groups"]
+        self.assertEqual(len(groups), 2)
+        g4 = next(g for g in groups if g["field_id"] == 4)
+        g6 = next(g for g in groups if g["field_id"] == 6)
+        self.assertEqual(g4["game_ids"], [22, 28, 34, 40])
+        self.assertEqual(g4["field_status_label"], "Closed (Flooded)")
+        self.assertEqual(g6["game_ids"], [24, 30, 36])
+        self.assertTrue(g4["reroutable"] and g6["reroutable"])
+
+        dropouts = get_overview("team_dropouts")
+        self.assertEqual(dropouts["incident_summary"]["type"], "dropout")
 
         with self.assertRaises(ValueError):
             get_overview("best_case", guarantee=0)
         with self.assertRaises(ValueError):
             get_overview("best_case", bracket_size=-1)
+        with self.assertRaises(ValueError):
+            get_overview("best_case", bracket_format="bogus")
 
     def test_run_seeding_live_policy_flips(self) -> None:
         wl_only = run_seeding("confusing_play", forfeit_policy="forfeit_wl_only", revert_to_head_to_head=True)
@@ -147,6 +177,13 @@ class TestFastAPIServer(unittest.TestCase):
         self.assertEqual(r_index.status_code, 200)
         self.assertIn("DiamondOps", r_index.text)
         self.assertIn("Watch It Fix Chaos", r_index.text)
+        self.assertIn("Pool Games", r_index.text)
+        self.assertIn("Bracket Format", r_index.text)
+        header_html = r_index.text.split("</header>", 1)[0]
+        self.assertNotIn("API Docs", header_html)
+        footer_html = r_index.text.split("<footer", 1)[1]
+        self.assertIn("API Docs", footer_html)
+        self.assertIn("About / Engine Details", footer_html)
 
         r_css = self.client.get("/static/styles.css")
         self.assertEqual(r_css.status_code, 200)
@@ -169,6 +206,13 @@ class TestFastAPIServer(unittest.TestCase):
         r_ov = self.client.get("/api/overview?scenario=best_case")
         self.assertEqual(r_ov.status_code, 200)
         self.assertEqual(r_ov.json()["kpis"]["error_count"], 0)
+
+        r_ov_topn = self.client.get("/api/overview?scenario=best_case&guarantee=2&bracket_format=top_n&bracket_size=8")
+        self.assertEqual(r_ov_topn.status_code, 200)
+        self.assertEqual(r_ov_topn.json()["capacity"]["health_report"]["games_required"], 31)
+
+        r_ov_bad_fmt = self.client.get("/api/overview?scenario=best_case&bracket_format=bogus")
+        self.assertEqual(r_ov_bad_fmt.status_code, 400)
 
         r_404 = self.client.get("/api/overview?scenario=missing_id")
         self.assertEqual(r_404.status_code, 404)

@@ -111,8 +111,14 @@ def create_app() -> FastAPI:
         scenario: str = Query(default="best_case"),
         guarantee: Optional[int] = Query(default=None, ge=1, le=12),
         bracket_size: Optional[int] = Query(default=None, ge=0, le=64),
+        bracket_format: Optional[str] = Query(default=None),
     ) -> Response:
-        payload = get_overview(scenario_id=scenario, guarantee=guarantee, bracket_size=bracket_size)
+        payload = get_overview(
+            scenario_id=scenario,
+            guarantee=guarantee,
+            bracket_size=bracket_size,
+            bracket_format=bracket_format,
+        )
         return StrictJSONResponse(payload)
 
     @application.post("/api/seed")

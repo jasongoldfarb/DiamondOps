@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import copy
 import math
-from collections import Counter
+import re
+from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from diamondops.loader import load_tournament
-from diamondops.models import Field, Game, SeedingPolicy, Team, TournamentData, Umpire
+from diamondops.models import Field, Game, SeedingPolicy, Team, TournamentData, Umpire, ValidationIssue
 from diamondops.offline import VALID_PRESETS, compare_presets, resolve_disruption
-from diamondops.planner import stress_test, suggest_game_duration
+from diamondops.planner import compute_storm_capacity_impact, stress_test, suggest_game_duration
 from diamondops.report import build_impact_report, evaluate_schedule_metrics
 from diamondops.scheduler import optimize_stage1, optimize_stage2_bracket
 from diamondops.seeding import audit_pools, compute_standings, seed_bracket
@@ -112,7 +113,250 @@ def _default_now(data: TournamentData) -> str:
     return f"{first_date}T08:00:00"
 
 
+def _human_field_status(raw_status: str) -> Tuple[str, str]:
+    norm = (raw_status or "").strip().lower()
+    if norm == "open":
+        return "Open", "Open"
+    if norm == "closed - flooding":
+        return "Closed (Flooded)", "Flooded"
+    if norm == "closed - offline":
+        return "Closed (Offline)", "Offline"
+    if norm.startswith("closed -"):
+        reason = raw_status.split("-", 1)[1].strip().title()
+        return f"Closed ({reason})", reason
+    label = raw_status.strip().title() if raw_status else "Unknown"
+    return label, label
+
+
+def _clean_issue_message(message: str) -> str:
+    def _replace_status(match: re.Match) -> str:
+        full_label, _ = _human_field_status(match.group(1))
+        return full_label
+
+    return re.sub(r"status='([^']+)'", _replace_status, message)
+
+
+def _extract_game_ids_from_issue(issue: ValidationIssue) -> List[int]:
+    ids: List[int] = []
+    eids = issue.entity_ids or {}
+    if eids.get("game_id") is not None:
+        ids.append(int(eids["game_id"]))
+    for gid in eids.get("game_ids") or []:
+        if gid is not None:
+            ids.append(int(gid))
+    return ids
+
+
+def _build_grouped_alerts(data: TournamentData, issues: List[ValidationIssue]) -> Dict[str, Any]:
+    field_by_id = {f.id: f for f in data.fields}
+    game_by_id = {g.id: g for g in data.schedule}
+    team_by_id = {t.id: t for t in data.teams}
+
+    grouped: Dict[Tuple[int, str], List[ValidationIssue]] = defaultdict(list)
+    other_issues: List[Dict[str, Any]] = []
+
+    for issue in issues:
+        fid_raw = (issue.entity_ids or {}).get("field_id")
+        if fid_raw is not None and int(fid_raw) in field_by_id:
+            grouped[(int(fid_raw), issue.code)].append(issue)
+        else:
+            d = asdict(issue)
+            d["message"] = _clean_issue_message(issue.message)
+            other_issues.append(d)
+
+    field_groups: List[Dict[str, Any]] = []
+    severity_rank = {"error": 0, "warning": 1}
+    for (fid, code), group_issues in sorted(
+        grouped.items(),
+        key=lambda kv: (
+            min(severity_rank.get(i.severity, 2) for i in kv[1]),
+            kv[0][0],
+            kv[0][1],
+        ),
+    ):
+        f_obj = field_by_id[fid]
+        display_status, short_cause = _human_field_status(f_obj.status)
+        complex_name = f_obj.complex or ""
+        short_field = (
+            f_obj.name.replace(f"{complex_name} - ", "").strip()
+            if complex_name and f_obj.name.startswith(f"{complex_name} - ")
+            else f_obj.name
+        )
+        field_label = f_obj.name.replace(" - ", " — ")
+
+        game_id_set: Set[int] = set()
+        items: List[Dict[str, Any]] = []
+        seen_item_keys: Set[Tuple[Optional[int], str]] = set()
+        team_ids: Set[int] = set()
+        umpire_ids: Set[int] = set()
+
+        for iss in group_issues:
+            gids = _extract_game_ids_from_issue(iss)
+            for gid in gids:
+                game_id_set.add(gid)
+                g_obj = game_by_id.get(gid)
+                if g_obj:
+                    if g_obj.team1_id is not None:
+                        team_ids.add(g_obj.team1_id)
+                    if g_obj.team2_id is not None:
+                        team_ids.add(g_obj.team2_id)
+                    umpire_ids.update(g_obj.umpire_ids)
+            if gids:
+                g_obj = game_by_id.get(gids[0])
+                t1_name = (
+                    team_by_id[g_obj.team1_id].name
+                    if g_obj and g_obj.team1_id in team_by_id
+                    else (g_obj.team1_placeholder if g_obj and g_obj.team1_placeholder else "TBD")
+                )
+                t2_name = (
+                    team_by_id[g_obj.team2_id].name
+                    if g_obj and g_obj.team2_id in team_by_id
+                    else (g_obj.team2_placeholder if g_obj and g_obj.team2_placeholder else "TBD")
+                )
+                msg_clean = _clean_issue_message(iss.message)
+                item_key = (gids[0], msg_clean)
+                if item_key not in seen_item_keys:
+                    seen_item_keys.add(item_key)
+                    items.append(
+                        {
+                            "game_id": gids[0],
+                            "round": g_obj.round if g_obj else "",
+                            "start_time": g_obj.start_time if g_obj else None,
+                            "team1_name": t1_name,
+                            "team2_name": t2_name,
+                            "message": msg_clean,
+                        }
+                    )
+
+        sorted_game_ids = sorted(game_id_set)
+        cnt = len(sorted_game_ids)
+        game_word = "game" if cnt == 1 else "games"
+        preview_ids = ", ".join(f"#{gid}" for gid in sorted_game_ids[:8])
+        if cnt > 8:
+            preview_ids = f"{preview_ids}, +{cnt - 8} more"
+        id_suffix = f" ({preview_ids})" if preview_ids else ""
+
+        if code == "CLOSED_FIELD_SCHEDULED":
+            headline = f"{field_label} ({short_cause}): {cnt} {game_word} affected{id_suffix}"
+        elif code == "FIELD_DOUBLE_BOOKED":
+            headline = f"{field_label}: {cnt} overlapping {game_word}{id_suffix}"
+        elif code == "CURFEW_VIOLATION":
+            headline = f"{field_label}: {cnt} {game_word} past curfew{id_suffix}"
+        elif code == "DIVISION_MISMATCH":
+            headline = f"{field_label}: {cnt} division mismatch {game_word}{id_suffix}"
+        else:
+            code_label = code.replace("_", " ").title()
+            headline = f"{field_label} ({code_label}): {cnt} {game_word} affected{id_suffix}"
+
+        group_severity = "error" if any(i.severity == "error" for i in group_issues) else "warning"
+        items.sort(key=lambda item: (item["start_time"] or "", item["game_id"] or 0))
+        field_groups.append(
+            {
+                "field_id": fid,
+                "field_name": f_obj.name,
+                "complex": complex_name or f_obj.name,
+                "short_field_name": short_field,
+                "field_status_label": display_status,
+                "field_cause": short_cause,
+                "code": code,
+                "severity": group_severity,
+                "game_ids": sorted_game_ids,
+                "affected_game_count": cnt,
+                "affected_team_count": len(team_ids),
+                "affected_umpire_count": len(umpire_ids),
+                "reroutable": code in ("CLOSED_FIELD_SCHEDULED", "FIELD_DOUBLE_BOOKED", "CURFEW_VIOLATION"),
+                "headline": headline,
+                "items": items,
+            }
+        )
+
+    return {"field_groups": field_groups, "other_issues": other_issues}
+
+
+def _build_incident_summary(data: TournamentData) -> Optional[Dict[str, Any]]:
+    flooding = data.extra_reports.get("flooding_report")
+    advisory = data.extra_reports.get("weather_advisory")
+    dropout = data.extra_reports.get("dropout_report")
+
+    if isinstance(flooding, dict):
+        closed_field_ids = {f.id for f in data.fields if not f.is_available}
+        reported_ids = {int(gid) for gid in flooding.get("impacted_scheduled_game_ids") or []}
+        impacted_games: List[Game] = []
+        seen_gids: Set[int] = set()
+        for g in data.schedule:
+            on_closed = g.field_id is not None and g.field_id in closed_field_ids and g.status.strip().lower() == "scheduled"
+            if g.id in reported_ids or on_closed:
+                if g.id not in seen_gids:
+                    seen_gids.add(g.id)
+                    impacted_games.append(g)
+
+        team_ids: Set[int] = set()
+        umpire_ids: Set[int] = set()
+        tbd_games = 0
+        for g in impacted_games:
+            if g.team1_id is not None:
+                team_ids.add(g.team1_id)
+            if g.team2_id is not None:
+                team_ids.add(g.team2_id)
+            if g.team1_id is None or g.team2_id is None:
+                tbd_games += 1
+            umpire_ids.update(g.umpire_ids)
+
+        closed_fields = []
+        for f in data.fields:
+            if not f.is_available:
+                display_status, short_cause = _human_field_status(f.status)
+                closed_fields.append(
+                    {
+                        "id": f.id,
+                        "name": f.name,
+                        "display_status": display_status,
+                        "short_cause": short_cause,
+                    }
+                )
+
+        delay_minutes = 0
+        if isinstance(advisory, dict) and advisory.get("lightning_hold_minutes") is not None:
+            delay_minutes = int(advisory["lightning_hold_minutes"] or 0)
+
+        return {
+            "type": "weather",
+            "incident_id": flooding.get("incident_id"),
+            "reported_at": flooding.get("reported_at") or _default_now(data),
+            "note": flooding.get("note", ""),
+            "affected_games": len(impacted_games),
+            "affected_teams": len(team_ids),
+            "tbd_games": tbd_games,
+            "affected_umpire_crews": len(umpire_ids),
+            "closed_fields": closed_fields,
+            "weather_delay_minutes": delay_minutes,
+        }
+
+    if isinstance(dropout, dict):
+        wd_ids = {int(tid) for tid in dropout.get("withdrawn_team_ids") or []}
+        forfeit_ids = set(int(gid) for gid in dropout.get("forfeit_game_ids") or [])
+        cancelled_ids = set(int(gid) for gid in dropout.get("cancelled_game_ids") or [])
+        opp_teams: Set[int] = set()
+        for g in data.schedule:
+            if g.id in forfeit_ids or g.id in cancelled_ids:
+                for tid in (g.team1_id, g.team2_id):
+                    if tid is not None and tid not in wd_ids:
+                        opp_teams.add(tid)
+        return {
+            "type": "dropout",
+            "incident_id": dropout.get("report_id"),
+            "reported_at": dropout.get("generated_at") or _default_now(data),
+            "withdrawn_teams": len(wd_ids),
+            "forfeit_games": len(forfeit_ids),
+            "cancelled_games": len(cancelled_ids),
+            "affected_teams": len(opp_teams),
+        }
+
+    return None
+
+
 def _serialize_field(field_obj: Field) -> Dict[str, Any]:
+    display_status, short_cause = _human_field_status(field_obj.status)
     return {
         "id": field_obj.id,
         "name": field_obj.name,
@@ -121,6 +365,8 @@ def _serialize_field(field_obj: Field) -> Dict[str, Any]:
         "has_lights": field_obj.has_lights,
         "curfew_hour": field_obj.curfew_hour,
         "status": field_obj.status,
+        "display_status": display_status,
+        "short_cause": short_cause,
         "active": field_obj.active,
         "is_available": field_obj.is_available,
         "allowed_divisions": list(field_obj.allowed_divisions),
@@ -214,6 +460,7 @@ def get_overview(
     scenario_id: str,
     guarantee: Optional[int] = None,
     bracket_size: Optional[int] = None,
+    bracket_format: Optional[str] = None,
 ) -> Dict[str, Any]:
     path = resolve_scenario_path(scenario_id)
     meta = SCENARIO_REGISTRY[scenario_id]
@@ -223,14 +470,23 @@ def get_overview(
         raise ValueError("guarantee must be >= 1")
     if bracket_size is not None and bracket_size < 0:
         raise ValueError("bracket_size must be >= 0")
+    if bracket_format not in (None, "all_teams", "top_n"):
+        raise ValueError("bracket_format must be 'all_teams' or 'top_n'")
 
     eff_guarantee = guarantee if guarantee is not None else data.config.pool_games_guarantee
-    eff_bracket = bracket_size if bracket_size is not None else data.config.bracket_size
+    eff_format = (
+        bracket_format
+        if bracket_format is not None
+        else ("top_n" if bracket_size is not None else "all_teams")
+    )
+    all_teams_bracket = eff_format == "all_teams"
 
     issues = validate_tournament(data)
     errors = [i for i in issues if i.severity == "error"]
     warnings = [i for i in issues if i.severity == "warning"]
     code_counts = dict(Counter(i.code for i in issues).most_common())
+    grouped_alerts = _build_grouped_alerts(data, issues)
+    incident_summary = _build_incident_summary(data)
 
     audit = audit_pools(data.teams)
     metrics = evaluate_schedule_metrics(data)
@@ -239,6 +495,12 @@ def get_overview(
     open_fields = sum(1 for f in data.fields if f.is_available)
     dates = data.config.dates or sorted({g.start_time[:10] for g in data.schedule if g.start_time})
     days = max(1, len(dates))
+
+    eff_bracket = (
+        active_teams
+        if all_teams_bracket
+        else (bracket_size if bracket_size is not None else data.config.bracket_size)
+    )
 
     health_report = suggest_game_duration(
         teams=active_teams,
@@ -251,6 +513,7 @@ def get_overview(
         max_game_length=data.config.max_game_length,
         buffer=data.config.buffer_minutes,
         bracket_size=eff_bracket,
+        all_teams_bracket=all_teams_bracket,
     )
     sweep = stress_test(
         teams=active_teams,
@@ -263,7 +526,45 @@ def get_overview(
         max_game_length=data.config.max_game_length,
         buffer=data.config.buffer_minutes,
         bracket_size=eff_bracket,
+        all_teams_bracket=all_teams_bracket,
     )
+
+    storm_active = (
+        bool(data.extra_reports.get("flooding_report"))
+        or bool(data.extra_reports.get("weather_advisory"))
+        or open_fields < len(data.fields)
+    )
+    storm_impact: Optional[Dict[str, Any]] = None
+    if storm_active and dates:
+        advisory = data.extra_reports.get("weather_advisory")
+        delay_minutes = (
+            int(advisory.get("lightning_hold_minutes") or 0)
+            if isinstance(advisory, dict)
+            else 0
+        )
+        completed_games = sum(
+            1 for g in data.schedule if g.status.strip().lower() == "completed"
+        )
+        storm_impact = compute_storm_capacity_impact(
+            teams=active_teams,
+            guarantee=eff_guarantee,
+            total_fields=len(data.fields),
+            open_fields=open_fields,
+            dates=dates,
+            start_hour=data.config.start_hour,
+            end_hour=data.config.end_hour,
+            min_game_length=data.config.min_game_length,
+            max_game_length=data.config.max_game_length,
+            buffer=data.config.buffer_minutes,
+            now_iso=_default_now(data),
+            completed_games=completed_games,
+            delay_minutes=delay_minutes,
+            bracket_size=eff_bracket,
+            all_teams_bracket=all_teams_bracket,
+        )
+
+    display_util = storm_impact["after"]["utilization"] if storm_impact else health_report["utilization"]
+    display_risk = storm_impact["after"]["risk"] if storm_impact else health_report["risk"]
 
     try:
         rel_path = str(path.relative_to(REPO_ROOT))
@@ -308,16 +609,22 @@ def get_overview(
             "error_count": len(errors),
             "warning_count": len(warnings),
             "is_balanced": audit.is_balanced,
-            "utilization": health_report["utilization"],
-            "risk": health_report["risk"],
+            "utilization": display_util,
+            "risk": display_risk,
+            "original_utilization": storm_impact["before"]["utilization"] if storm_impact else health_report["utilization"],
+            "original_slots": storm_impact["before"]["original_slots"] if storm_impact else health_report["available_slots"],
+            "remaining_slots": storm_impact["after"]["remaining_slots"] if storm_impact else health_report["remaining_slots"],
             "overall_avg_travel_min": metrics["overall_avg_travel_min"],
             "top_seed_avg_travel_min": metrics["top_seed_avg_travel_min"],
             "has_travel_matrix": data.travel_matrix is not None,
         },
+        "incident_summary": incident_summary,
         "validation": {
             "error_count": len(errors),
             "warning_count": len(warnings),
             "code_counts": code_counts,
+            "field_groups": grouped_alerts["field_groups"],
+            "other_issues": grouped_alerts["other_issues"],
             "issues": [asdict(i) for i in issues],
         },
         "pool_audit": {
@@ -338,7 +645,9 @@ def get_overview(
         "capacity": {
             "effective_guarantee": eff_guarantee,
             "effective_bracket_size": eff_bracket,
+            "effective_bracket_format": eff_format,
             "health_report": health_report,
+            "storm_impact": storm_impact,
             "stress_test": sweep,
         },
         "fields": [_serialize_field(f) for f in data.fields],

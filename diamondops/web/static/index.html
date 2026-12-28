@@ -28,10 +28,9 @@
           <span class="picker-label">Scenario</span>
           <select id="scenarioSelect" aria-label="Select tournament scenario"></select>
         </label>
-        <a class="docs-link" href="/docs" target="_blank" rel="noopener">API Docs ↗</a>
-        <div class="status-dot-wrap" id="apiHealthBadge" title="API status">
+        <div class="status-dot-wrap" id="apiHealthBadge" title="Scheduling engine ready">
           <span class="status-dot"></span>
-          <span>Live Engine</span>
+          <span>Ready</span>
         </div>
       </div>
     </div>
@@ -63,7 +62,7 @@
         <button class="story-card" data-story="optimize" type="button">
           <span class="story-kicker kicker-success">Story 3 • Logistics</span>
           <span class="story-name">Optimize 15U Schedule</span>
-          <span class="story-desc">Run CP-SAT Stage 1 + umpire triads and compare Before vs. After prime time &amp; travel.</span>
+          <span class="story-desc">Auto-assign games &amp; umpire crews, then compare Before vs. After prime time &amp; travel.</span>
         </button>
 
         <button class="story-card" data-story="storm" type="button">
@@ -132,14 +131,26 @@
             <h2>Capacity Health &amp; Stress Test</h2>
             <p class="muted">Live slot rounding check across open fields and operating hours.</p>
           </div>
-          <div class="inline-controls">
+          <div class="inline-controls wrap">
             <label class="field-inline">
-              <span>Guarantee</span>
-              <input id="capGuaranteeInput" type="number" min="1" max="12" value="3">
+              <span>Pool Games</span>
+              <select id="capGuaranteeSelect" aria-label="Pool games per team">
+                <option value="2">2 games</option>
+                <option value="3" selected>3 games</option>
+              </select>
             </label>
             <label class="field-inline">
-              <span>Bracket</span>
-              <input id="capBracketInput" type="number" min="0" max="64" value="8">
+              <span>Bracket Format</span>
+              <select id="capBracketFormatSelect" aria-label="Bracket format">
+                <option value="all_teams" selected>All teams (Single Elim)</option>
+                <option value="top_8">Top 8</option>
+                <option value="top_16">Top 16</option>
+                <option value="top_n">Custom Top N</option>
+              </select>
+            </label>
+            <label class="field-inline hidden" id="capCustomBracketWrap">
+              <span>Top N</span>
+              <input id="capBracketInput" type="number" min="2" max="64" value="8">
             </label>
             <button id="capRecalcBtn" class="btn btn-secondary" type="button">Recalculate</button>
           </div>
@@ -179,9 +190,9 @@
           <label class="control-group">
             <span>Forfeit Policy</span>
             <select id="forfeitPolicySelect">
-              <option value="forfeit_wl_only">forfeit_wl_only (W–L only, safe stats)</option>
-              <option value="void_withdrawn">void_withdrawn (ignore withdrawn games)</option>
-              <option value="forfeit_full">forfeit_full (7–0 counts in all stats)</option>
+              <option value="forfeit_wl_only">W–L only (protect run tiebreakers)</option>
+              <option value="void_withdrawn">Ignore withdrawn-team games</option>
+              <option value="forfeit_full">Full 7–0 forfeit counts in all stats</option>
             </select>
           </label>
 
@@ -233,8 +244,8 @@
       <div class="card control-card">
         <div class="card-head wrap">
           <div>
-            <h2>OR-Tools CP-SAT Schedule Optimizer</h2>
-            <p class="muted">Priority hierarchy: <strong>Time → Travel → Other</strong> (turf, stickiness &amp; umpire triads).</p>
+            <h2>Schedule Optimizer</h2>
+            <p class="muted">Priority order: <strong>Time → Travel → Other</strong> (turf preference, complex continuity &amp; umpire crews).</p>
           </div>
           <div id="optSolveMeta" class="badge badge-neutral">Ready to optimize</div>
         </div>
@@ -299,6 +310,7 @@
             <label class="control-group">
               <span>Current Timestamp ("Now")</span>
               <input id="resolveNowInput" type="text" placeholder="2026-07-17T13:00:00">
+              <span id="resolveNowPreview" class="muted input-hint"></span>
             </label>
             <label class="control-group">
               <span>Additional Weather Delay: <strong id="delayValueLabel">0 min</strong></span>
@@ -328,12 +340,15 @@
             <h2>Game-by-Game Diff Table</h2>
             <p class="muted" id="diffTableSubtitle">Run "Compare All 3 Presets" to inspect every moved, postponed, or forfeited game.</p>
           </div>
-          <div class="filter-pills" id="diffFilterPills">
-            <button class="pill-btn active" data-diff="all" type="button">All</button>
-            <button class="pill-btn" data-diff="moved" type="button">Moved</button>
-            <button class="pill-btn" data-diff="postponed" type="button">Postponed</button>
-            <button class="pill-btn" data-diff="forfeit" type="button">Forfeited</button>
-            <button class="pill-btn" data-diff="cancelled" type="button">Cancelled</button>
+          <div class="inline-controls wrap">
+            <div id="diffActiveGameFilter" class="filter-chip hidden"></div>
+            <div class="filter-pills" id="diffFilterPills">
+              <button class="pill-btn active" data-diff="all" type="button">All</button>
+              <button class="pill-btn" data-diff="moved" type="button">Moved</button>
+              <button class="pill-btn" data-diff="postponed" type="button">Postponed</button>
+              <button class="pill-btn" data-diff="forfeit" type="button">Forfeited</button>
+              <button class="pill-btn" data-diff="cancelled" type="button">Cancelled</button>
+            </div>
           </div>
         </div>
         <div class="table-wrap">
@@ -360,7 +375,23 @@
   </main>
 
   <footer class="footer">
-    <span>DiamondOps • Zero-build FastAPI + OR-Tools CP-SAT Showcase • All calculations run offline on local JSON data.</span>
+    <div class="footer-row">
+      <span>DiamondOps • Tournament Operations &amp; Schedule Recovery</span>
+      <div class="footer-links">
+        <button id="engineDetailsToggle" type="button" class="footer-btn" aria-expanded="false" aria-controls="engineDetailsDrawer">
+          About / Engine Details ▾
+        </button>
+        <a class="footer-link" href="/docs" target="_blank" rel="noopener">API Docs ↗</a>
+      </div>
+    </div>
+    <div id="engineDetailsDrawer" class="engine-drawer hidden">
+      <div class="engine-drawer-grid">
+        <div><strong>Backend &amp; Solver:</strong> FastAPI + Uvicorn + Google OR-Tools CP-SAT</div>
+        <div><strong>Optimization Priority:</strong> Time → Travel → Other (turf, complex stickiness, umpire crews)</div>
+        <div><strong>Active Dataset Path:</strong> <code id="engineDatasetPath">data/scenarios/best_case</code></div>
+        <div><strong>Offline Execution:</strong> Zero external CDNs or live routing API calls required</div>
+      </div>
+    </div>
   </footer>
 
   <script src="/static/app.js"></script>

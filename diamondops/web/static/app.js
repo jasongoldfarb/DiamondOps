@@ -15,6 +15,8 @@
     resolve: null,
     selectedPreset: null,
     diffFilter: "all",
+    diffGameFilterIds: null,
+    diffFilterLabel: "",
   };
 
   const PRESET_META = {
@@ -78,10 +80,48 @@
       .replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
-  function formatTimeShort(iso) {
+  const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function parseLocalDate(iso) {
+    if (!iso || typeof iso !== "string") return null;
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
+  }
+
+  function formatTime12h(hour, minute) {
+    const suffix = hour >= 12 ? "PM" : "AM";
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    const mm = String(minute).padStart(2, "0");
+    return `${h12}:${mm} ${suffix}`;
+  }
+
+  function formatTimeStr12h(hhmm) {
+    if (!hhmm || typeof hhmm !== "string") return "TBD";
+    const m = hhmm.match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return hhmm;
+    return formatTime12h(Number(m[1]), Number(m[2]));
+  }
+
+  function formatDirectorDate(dateStr) {
+    const dt = parseLocalDate(dateStr);
+    if (!dt) return dateStr || "TBD";
+    return `${DAY_NAMES[dt.getDay()]}, ${MONTH_NAMES[dt.getMonth()]} ${dt.getDate()}`;
+  }
+
+  function formatDirectorDateTime(iso) {
     if (!iso) return "TBD";
-    if (iso.length >= 16) return `${iso.slice(5, 10)} ${iso.slice(11, 16)}`;
-    return iso;
+    const dt = parseLocalDate(iso);
+    if (!dt) return iso;
+    if (String(iso).length >= 16) {
+      return `${DAY_NAMES[dt.getDay()]}, ${MONTH_NAMES[dt.getMonth()]} ${dt.getDate()} at ${formatTime12h(dt.getHours(), dt.getMinutes())}`;
+    }
+    return formatDirectorDate(iso);
+  }
+
+  function formatTimeShort(iso) {
+    return formatDirectorDateTime(iso);
   }
 
   function switchTab(tabId) {
@@ -124,7 +164,10 @@
     });
   }
 
-  async function loadScenario(scenarioId, { guarantee = null, bracketSize = null, preserveResults = false } = {}) {
+  async function loadScenario(
+    scenarioId,
+    { guarantee = null, bracketSize = null, bracketFormat = null, preserveResults = false } = {}
+  ) {
     state.scenarioId = scenarioId;
     if (!preserveResults) {
       state.seeding = null;
@@ -134,16 +177,21 @@
       state.selectedPreset = null;
       state.gridMode = "baseline";
       state.gridDay = "all";
+      state.diffGameFilterIds = null;
+      state.diffFilterLabel = "";
     }
     renderScenarioSelectors();
 
     const params = new URLSearchParams({ scenario: scenarioId });
     if (guarantee !== null) params.set("guarantee", String(guarantee));
+    if (bracketFormat !== null) params.set("bracket_format", String(bracketFormat));
     if (bracketSize !== null) params.set("bracket_size", String(bracketSize));
 
     try {
       const data = await apiGet(`/api/overview?${params.toString()}`);
       state.overview = data;
+      const pathEl = $("engineDatasetPath");
+      if (pathEl && data.scenario) pathEl.textContent = data.scenario.path;
       renderOverview();
       renderResolverControls();
       renderOptimizerTab();
@@ -169,19 +217,48 @@
     // Context banner
     const banner = $("scenarioBanner");
     const extra = ov.extra_reports || {};
+    const inc = ov.incident_summary;
     if (ov.scenario.is_legacy) {
       banner.className = "context-banner danger";
-      banner.innerHTML = `<strong>Read-Only Chaos Fixture (${escapeHtml(ov.scenario.path)}):</strong> Raw external tournament data intentionally kept untouched to prove DiamondOps catches stacked pools, double-booked teams/fields, and mixed 12U/14U bracket placeholders automatically.`;
-    } else if (extra.flooding_report) {
+      banner.innerHTML = `<div class="incident-header"><strong>Read-Only Legacy Fixture</strong><span class="incident-meta" title="${escapeHtml(ov.scenario.path)}">External sample data</span></div><div class="incident-note">Raw external tournament data intentionally kept untouched to prove DiamondOps catches stacked pools, double-booked teams/fields, and mixed 12U/14U bracket placeholders automatically.</div>`;
+    } else if (inc && inc.type === "weather") {
       banner.className = "context-banner warning";
-      banner.innerHTML = `<strong>Active Weather Incident (${escapeHtml(extra.flooding_report.incident_id)}):</strong> ${escapeHtml(extra.flooding_report.note)} Reported at <code>${escapeHtml(extra.flooding_report.reported_at)}</code>. Open <strong>Storm / Dropout Re-Solver</strong> to compare mitigation presets.`;
-    } else if (extra.dropout_report) {
-      const wd = extra.dropout_report.withdrawn_team_ids || [];
+      const closedCount = (inc.closed_fields || []).length;
+      const gWord = inc.affected_games === 1 ? "game" : "games";
+      const tWord = inc.affected_teams === 1 ? "team" : "teams";
+      const uWord = inc.affected_umpire_crews === 1 ? "umpire crew" : "umpire crews";
+      const fWord = closedCount === 1 ? "field closed" : "fields closed";
+      const tbdNote = inc.tbd_games > 0 ? ` <span class="impact-pill" title="Games with TBD bracket/pool placeholders">+${inc.tbd_games} TBD slot${inc.tbd_games === 1 ? "" : "s"}</span>` : "";
+      banner.innerHTML = `
+        <div class="incident-header">
+          <strong title="Incident ID: ${escapeHtml(inc.incident_id || "N/A")}">Active Weather Incident</strong>
+          <span class="incident-meta">Reported ${escapeHtml(formatDirectorDateTime(inc.reported_at))}</span>
+        </div>
+        <div class="incident-note">${escapeHtml(inc.note)} Open <strong>Storm / Dropout Re-Solver</strong> to compare recovery options.</div>
+        <div class="impact-pills">
+          <span class="impact-pill">Affected: ${inc.affected_games} ${gWord}</span>
+          <span class="impact-pill">${inc.affected_teams} ${tWord}</span>
+          <span class="impact-pill">${inc.affected_umpire_crews} ${uWord}</span>
+          ${closedCount > 0 ? `<span class="impact-pill">${closedCount} ${fWord}</span>` : ""}
+          ${inc.weather_delay_minutes > 0 ? `<span class="impact-pill">${inc.weather_delay_minutes}m lightning hold</span>` : ""}
+          ${tbdNote}
+        </div>`;
+    } else if (inc && inc.type === "dropout") {
       banner.className = "context-banner warning";
-      banner.innerHTML = `<strong>Withdrawals Reported (${escapeHtml(extra.dropout_report.report_id)}):</strong> ${wd.length} teams withdrew (${escapeHtml((extra.dropout_report.forfeit_game_ids || []).length)} forfeits, ${escapeHtml((extra.dropout_report.cancelled_game_ids || []).length)} cancelled).`;
+      banner.innerHTML = `
+        <div class="incident-header">
+          <strong title="Report ID: ${escapeHtml(inc.incident_id || "N/A")}">Withdrawals Reported</strong>
+          <span class="incident-meta">Updated ${escapeHtml(formatDirectorDateTime(inc.reported_at))}</span>
+        </div>
+        <div class="impact-pills" style="margin-top:6px">
+          <span class="impact-pill">Affected: ${inc.withdrawn_teams} withdrawn teams</span>
+          <span class="impact-pill">${inc.affected_teams} opponent teams</span>
+          <span class="impact-pill">${inc.forfeit_games} forfeits</span>
+          <span class="impact-pill">${inc.cancelled_games} cancelled</span>
+        </div>`;
     } else if (extra.scenario_notes) {
       banner.className = "context-banner";
-      banner.innerHTML = `<strong>Tiebreaker Lab Dataset:</strong> Features 3-way circular H2H ties, rain-shortened innings (4 IP), a 17–1 blowout capped at ±8, a withdrawn team in Pool B, and exact Win%/Points ties in Pool C. Open <strong>Seeding &amp; Tiebreaker Lab</strong> to test live policy toggles.`;
+      banner.innerHTML = `<strong>Tiebreaker Lab Dataset:</strong> Features 3-way circular head-to-head ties, rain-shortened innings (4 IP), a 17–1 blowout capped at ±8, a withdrawn team in Pool B, and exact Win%/Points ties in Pool C. Open <strong>Seeding &amp; Tiebreaker Lab</strong> to test live rule toggles.`;
     } else {
       banner.className = "context-banner hidden";
     }
@@ -253,6 +330,23 @@
     renderCapacity();
   }
 
+  async function rerouteFromGroup(group) {
+    state.diffGameFilterIds = new Set(group.game_ids || []);
+    const gWord = group.affected_game_count === 1 ? "game" : "games";
+    state.diffFilterLabel = `${group.short_field_name} (${group.affected_game_count} ${gWord})`;
+    state.diffFilter = "all";
+    document.querySelectorAll("#diffFilterPills .pill-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.diff === "all");
+    });
+    switchTab("resolver");
+    if (!state.resolve || state.resolve.scenario_id !== state.scenarioId) {
+      await runResolveAll();
+    } else {
+      renderDiffTable();
+    }
+    showToast(`Filtered Re-Solver diffs to ${state.diffFilterLabel}`);
+  }
+
   function renderValidationList() {
     const val = state.overview.validation;
     $("validationSummary").textContent = `${val.error_count} error(s), ${val.warning_count} warning(s) across ${state.overview.scenario.label}`;
@@ -261,19 +355,54 @@
       .map(([code, cnt]) => `<span class="code-chip">${escapeHtml(code)}: ${cnt}</span>`)
       .join("");
 
-    const filtered = val.issues.filter(
+    const groups = (val.field_groups || []).filter(
+      (g) => state.valSeverity === "all" || g.severity === state.valSeverity
+    );
+    const others = (val.other_issues || []).filter(
       (i) => state.valSeverity === "all" || i.severity === state.valSeverity
     );
 
     const listEl = $("validationList");
-    if (!filtered.length) {
+    if (!groups.length && !others.length) {
       listEl.innerHTML = `<div class="alert-item clean">No ${state.valSeverity === "all" ? "validation issues" : escapeHtml(state.valSeverity + "s")} found. Tournament data is clean!</div>`;
       return;
     }
 
-    const capped = filtered.slice(0, 60);
-    listEl.innerHTML =
-      capped
+    const groupHtml = groups
+      .map((g, idx) => {
+        const metaParts = [];
+        if (g.affected_team_count > 0) {
+          metaParts.push(`${g.affected_team_count} ${g.affected_team_count === 1 ? "team" : "teams"}`);
+        }
+        if (g.affected_umpire_count > 0) {
+          metaParts.push(`${g.affected_umpire_count} ${g.affected_umpire_count === 1 ? "umpire crew" : "umpire crews"}`);
+        }
+        const itemsHtml = (g.items || [])
+          .slice(0, 20)
+          .map(
+            (item) =>
+              `<li><span><strong>#${item.game_id}</strong> • ${escapeHtml(item.team1_name)} vs ${escapeHtml(item.team2_name)}</span><span class="muted">${escapeHtml(item.start_time ? formatDirectorDateTime(item.start_time) : "TBD")}</span></li>`
+          )
+          .join("");
+        const rerouteBtn = g.reroutable
+          ? `<button type="button" class="btn btn-secondary reroute-btn" data-group-idx="${idx}">Re-route games →</button>`
+          : "";
+        return `<div class="field-group-card ${escapeHtml(g.severity)}">
+          <div class="field-group-top">
+            <div>
+              <div class="field-group-headline">${escapeHtml(g.headline)}</div>
+              <div class="field-group-sub">${escapeHtml(metaParts.join(" • ") || g.field_status_label)}</div>
+            </div>
+            ${rerouteBtn}
+          </div>
+          ${itemsHtml ? `<details class="group-details"><summary>View ${g.items.length} affected ${g.items.length === 1 ? "game" : "games"}</summary><ul class="group-game-list">${itemsHtml}</ul></details>` : ""}
+        </div>`;
+      })
+      .join("");
+
+    const cappedOthers = others.slice(0, 40);
+    const otherHtml =
+      cappedOthers
         .map(
           (i) =>
             `<div class="alert-item ${escapeHtml(i.severity)}">
@@ -282,9 +411,17 @@
             </div>`
         )
         .join("") +
-      (filtered.length > capped.length
-        ? `<div class="alert-item">Showing first ${capped.length} of ${filtered.length} alerts.</div>`
+      (others.length > cappedOthers.length
+        ? `<div class="alert-item">Showing first ${cappedOthers.length} of ${others.length} additional alerts.</div>`
         : "");
+
+    listEl.innerHTML = groupHtml + otherHtml;
+    listEl.querySelectorAll(".reroute-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = groups[Number(btn.dataset.groupIdx)];
+        if (g) rerouteFromGroup(g);
+      });
+    });
   }
 
   function renderPoolAudit() {
@@ -302,7 +439,7 @@
         return `<div class="pool-bar-row">
           <strong>Pool ${escapeHtml(pool)} (${count})</strong>
           <div class="pool-bar-track"><div class="pool-bar-fill ${pa.is_balanced ? "" : "imbalanced"}" style="width:${pct.toFixed(1)}%"></div></div>
-          <span>μ = ${Number(mean).toFixed(1)}</span>
+          <span title="Mean pre-seed (μ = ${Number(mean).toFixed(1)})">Avg seed: ${Number(mean).toFixed(1)}</span>
         </div>`;
       })
       .join("");
@@ -319,25 +456,88 @@
       : `<span class="delta-good">Zero organization or head-coach collisions inside any pool.</span>`;
   }
 
+  function syncCapacityControls(cap) {
+    const gSel = $("capGuaranteeSelect");
+    const gVal = String(cap.effective_guarantee);
+    if (!Array.from(gSel.options).some((o) => o.value === gVal)) {
+      const opt = document.createElement("option");
+      opt.value = gVal;
+      opt.textContent = `${gVal} games`;
+      gSel.appendChild(opt);
+    }
+    gSel.value = gVal;
+
+    const fSel = $("capBracketFormatSelect");
+    const customWrap = $("capCustomBracketWrap");
+    if (cap.effective_bracket_format === "all_teams") {
+      fSel.value = "all_teams";
+      customWrap.classList.add("hidden");
+    } else if (cap.effective_bracket_size === 8) {
+      fSel.value = "top_8";
+      customWrap.classList.add("hidden");
+    } else if (cap.effective_bracket_size === 16) {
+      fSel.value = "top_16";
+      customWrap.classList.add("hidden");
+    } else {
+      fSel.value = "top_n";
+      customWrap.classList.remove("hidden");
+      $("capBracketInput").value = cap.effective_bracket_size;
+    }
+  }
+
   function renderCapacity() {
     const cap = state.overview.capacity;
     const h = cap.health_report;
-    $("capGuaranteeInput").value = cap.effective_guarantee;
-    $("capBracketInput").value = cap.effective_bracket_size;
+    const si = cap.storm_impact;
+    syncCapacityControls(cap);
 
-    const riskClass = h.risk === "CRITICAL" ? "badge-danger" : h.risk === "HIGH" || h.risk === "MEDIUM" ? "badge-warning" : "badge-success";
-    const recs = (h.recommendations || []).length
-      ? `<ul class="cap-recs">${h.recommendations.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
-      : `<span class="delta-good">Healthy slot buffer (${h.remaining_slots} spare slots).</span>`;
+    const fmtLabel =
+      cap.effective_bracket_format === "all_teams"
+        ? "All-team Single Elim"
+        : `Top ${cap.effective_bracket_size} Single Elim`;
 
-    $("capacitySummary").innerHTML = `
-      <span class="badge ${riskClass}">Risk: ${escapeHtml(h.risk)} (${h.utilization}%)</span>
-      <span><strong>${h.games_required}</strong> games (${h.pool_games} pool + ${h.bracket_games} bracket)</span>
-      <span>Rec. length: <strong>${h.game_length}m</strong> + ${h.buffer}m buffer</span>
-      <span><strong>${h.available_slots}</strong> slots (${h.slots_per_field_per_day}/field/day)</span>
-      <span>Max teams: <strong>${h.max_supported_teams}</strong> (safe cap: ${h.recommended_team_cap})</span>
-      <div style="width:100%">${recs}</div>
-    `;
+    if (si) {
+      const b = si.before;
+      const a = si.after;
+      const d = si.delta;
+      const bRiskCls = b.risk === "CRITICAL" ? "badge-danger" : b.risk === "HIGH" || b.risk === "MEDIUM" ? "badge-warning" : "badge-success";
+      const aRiskCls = a.risk === "CRITICAL" ? "badge-danger" : a.risk === "HIGH" || a.risk === "MEDIUM" ? "badge-warning" : "badge-success";
+      const lossParts = [];
+      if (d.flooded_field_slots_lost > 0) lossParts.push(`-${d.flooded_field_slots_lost} closed fields`);
+      if (d.elapsed_slots > 0) lossParts.push(`-${d.elapsed_slots} elapsed`);
+      if (d.delay_slots_lost > 0) lossParts.push(`-${d.delay_slots_lost} weather delay`);
+      const lossBreakdown = lossParts.length ? ` (${lossParts.join(", ")})` : "";
+      const spareTxt = a.spare_slots >= 0 ? `${a.spare_slots} spare` : `${Math.abs(a.spare_slots)} short`;
+
+      $("capacitySummary").innerHTML = `
+        <div class="storm-cap-grid">
+          <div class="storm-cap-box">
+            <div class="storm-cap-title"><span>Before Storm (${escapeHtml(fmtLabel)})</span><span class="badge ${bRiskCls}">${escapeHtml(b.risk)}</span></div>
+            <div class="storm-cap-main">${b.original_slots} original slots</div>
+            <div class="storm-cap-sub">${h.pool_games} pool + ${h.bracket_games} bracket = <strong>${b.games_required} games</strong> • ${b.utilization}% util • ${b.spare_slots} spare</div>
+          </div>
+          <div class="storm-cap-box after ${a.risk === "CRITICAL" ? "critical" : ""}">
+            <div class="storm-cap-title"><span>After Storm (Remaining)</span><span class="badge ${aRiskCls}">${escapeHtml(a.risk)}</span></div>
+            <div class="storm-cap-main">${a.remaining_slots} remaining slots <span class="delta-bad">(-${d.slots_lost})</span></div>
+            <div class="storm-cap-sub">${a.remaining_games} games left (${a.completed_games} completed) • ${a.utilization}% util • ${spareTxt} • ${a.game_length}m games${escapeHtml(lossBreakdown)}</div>
+          </div>
+        </div>
+      `;
+    } else {
+      const riskClass = h.risk === "CRITICAL" ? "badge-danger" : h.risk === "HIGH" || h.risk === "MEDIUM" ? "badge-warning" : "badge-success";
+      const recs = (h.recommendations || []).length
+        ? `<ul class="cap-recs">${h.recommendations.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
+        : `<span class="delta-good">Healthy slot buffer (${h.remaining_slots} spare slots).</span>`;
+
+      $("capacitySummary").innerHTML = `
+        <span class="badge ${riskClass}">Risk: ${escapeHtml(h.risk)} (${h.utilization}%)</span>
+        <span><strong>${h.games_required}</strong> games (${h.pool_games} pool + ${h.bracket_games} bracket • ${escapeHtml(fmtLabel)})</span>
+        <span>Rec. length: <strong>${h.game_length}m</strong> + ${h.buffer}m buffer</span>
+        <span><strong>${h.available_slots}</strong> slots (${h.slots_per_field_per_day}/field/day)</span>
+        <span>Max teams: <strong>${h.max_supported_teams}</strong> (safe cap: ${h.recommended_team_cap})</span>
+        <div style="width:100%">${recs}</div>
+      `;
+    }
 
     const tbody = $("stressTestTable").querySelector("tbody");
     tbody.innerHTML = cap.stress_test
@@ -355,6 +555,21 @@
         </tr>`;
       })
       .join("");
+  }
+
+  function triggerCapacityRecalc() {
+    const g = Number($("capGuaranteeSelect").value) || 3;
+    const fmtVal = $("capBracketFormatSelect").value;
+    if (fmtVal === "all_teams") {
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "all_teams", preserveResults: true });
+    } else if (fmtVal === "top_8") {
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: 8, preserveResults: true });
+    } else if (fmtVal === "top_16") {
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: 16, preserveResults: true });
+    } else {
+      const br = Number($("capBracketInput").value) || 8;
+      loadScenario(state.scenarioId, { guarantee: g, bracketFormat: "top_n", bracketSize: br, preserveResults: true });
+    }
   }
 
   /* ================= TAB 2: SEEDING ================= */
@@ -662,7 +877,7 @@
       .concat(
         days.map(
           (d) =>
-            `<button class="pill-btn ${state.gridDay === d ? "active" : ""}" data-day="${escapeHtml(d)}" type="button">${escapeHtml(d.slice(5))}</button>`
+            `<button class="pill-btn ${state.gridDay === d ? "active" : ""}" data-day="${escapeHtml(d)}" type="button">${escapeHtml(formatDirectorDate(d))}</button>`
         )
       )
       .join("");
@@ -717,7 +932,9 @@
             const lightBadge = f.has_lights
               ? `<span class="mini-badge mb-lights">Lights (${f.curfew_hour}:00)</span>`
               : `<span class="mini-badge mb-nolights">No Lights</span>`;
-            const statusBadge = !f.is_available ? `<span class="mini-badge mb-closed">CLOSED</span>` : "";
+            const statusBadge = !f.is_available
+              ? `<span class="mini-badge mb-closed" title="${escapeHtml(f.status)}">${escapeHtml(f.display_status || "Closed")}</span>`
+              : "";
             return `<th class="field-head">
               <div class="field-head-name">${escapeHtml(f.name.replace(f.complex + " - ", ""))}</div>
               <div class="field-badges">
@@ -759,12 +976,12 @@
                 return `<td>${content}</td>`;
               })
               .join("");
-            return `<tr><td class="time-col">${escapeHtml(timeStr)}</td>${cells}</tr>`;
+            return `<tr><td class="time-col">${escapeHtml(formatTimeStr12h(timeStr))}</td>${cells}</tr>`;
           })
           .join("");
 
         return `<div class="day-section">
-          <div class="day-title"><span>${escapeHtml(day)}</span><span>${dayGames.length} scheduled games</span></div>
+          <div class="day-title"><span>${escapeHtml(formatDirectorDate(day))}</span><span>${dayGames.length} scheduled games</span></div>
           <table class="schedule-table">
             <thead>
               <tr><th class="complex-banner" rowspan="2">Time</th>${complexRow}</tr>
@@ -782,15 +999,22 @@
     const ov = state.overview;
     if (!ov) return;
     $("resolveNowInput").value = ov.tournament.default_now || "";
+    const previewEl = $("resolveNowPreview");
+    if (previewEl) {
+      previewEl.textContent = ov.tournament.default_now
+        ? formatDirectorDateTime(ov.tournament.default_now)
+        : "";
+    }
     $("resolveDelaySlider").value = "0";
     $("delayValueLabel").textContent = "0 min";
 
     $("resolveFieldsList").innerHTML = ov.fields
       .map((f) => {
         const closed = !f.is_available;
-        return `<label class="chk-item ${closed ? "already-closed" : ""}">
+        const closedLabel = f.display_status || "Closed";
+        return `<label class="chk-item ${closed ? "already-closed" : ""}" title="${escapeHtml(f.status)}">
           <input type="checkbox" class="close-field-chk" value="${f.id}" ${closed ? "checked disabled" : ""}>
-          <span><strong>${escapeHtml(f.name)}</strong><br><span class="muted">${escapeHtml(f.surface)} • ${closed ? "Already closed" : f.has_lights ? "Lights" : "No lights"}</span></span>
+          <span><strong>${escapeHtml(f.name)}</strong><br><span class="muted">${escapeHtml(f.surface)} • ${closed ? escapeHtml(closedLabel) : f.has_lights ? "Lights" : "No lights"}</span></span>
         </label>`;
       })
       .join("");
@@ -895,7 +1119,28 @@
     });
   }
 
+  function renderDiffFilterChip() {
+    const chip = $("diffActiveGameFilter");
+    if (!chip) return;
+    if (state.diffGameFilterIds && state.diffGameFilterIds.size > 0) {
+      chip.classList.remove("hidden");
+      chip.innerHTML = `<span>Showing: ${escapeHtml(state.diffFilterLabel)}</span><button type="button" id="clearDiffGameFilterBtn" aria-label="Show all games">Show all ✕</button>`;
+      const clearBtn = $("clearDiffGameFilterBtn");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", () => {
+          state.diffGameFilterIds = null;
+          state.diffFilterLabel = "";
+          renderDiffTable();
+        });
+      }
+    } else {
+      chip.classList.add("hidden");
+      chip.innerHTML = "";
+    }
+  }
+
   function renderDiffTable() {
+    renderDiffFilterChip();
     const tbody = $("diffTable").querySelector("tbody");
     if (!state.resolve || !state.selectedPreset || !state.resolve.presets[state.selectedPreset]) {
       $("diffTableSubtitle").textContent = `Run "Compare All 3 Presets" to inspect every moved, postponed, or forfeited game.`;
@@ -906,6 +1151,9 @@
     const p = state.resolve.presets[state.selectedPreset];
     const meta = PRESET_META[state.selectedPreset] || { title: state.selectedPreset };
     const diffs = (p.diffs || []).filter((d) => {
+      if (state.diffGameFilterIds && state.diffGameFilterIds.size > 0 && !state.diffGameFilterIds.has(d.game_id)) {
+        return false;
+      }
       if (state.diffFilter === "all") return true;
       const st = String(d.new_status || "").toLowerCase();
       if (state.diffFilter === "moved") return d.old_start !== d.new_start || d.old_field_id !== d.new_field_id;
@@ -915,7 +1163,7 @@
       return true;
     });
 
-    $("diffTableSubtitle").textContent = `Showing ${diffs.length} game diff(s) for ${meta.title} (now = ${state.resolve.now})`;
+    $("diffTableSubtitle").textContent = `Showing ${diffs.length} game diff(s) for ${meta.title} (as of ${formatDirectorDateTime(state.resolve.now)})`;
     if (!diffs.length) {
       tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">No games match this filter.</td></tr>`;
       return;
@@ -1000,11 +1248,29 @@
       });
     });
 
-    $("capRecalcBtn").addEventListener("click", () => {
-      const g = Number($("capGuaranteeInput").value) || 3;
-      const br = Number($("capBracketInput").value) || 0;
-      loadScenario(state.scenarioId, { guarantee: g, bracketSize: br, preserveResults: true });
+    $("capRecalcBtn").addEventListener("click", triggerCapacityRecalc);
+    $("capGuaranteeSelect").addEventListener("change", triggerCapacityRecalc);
+    $("capBracketFormatSelect").addEventListener("change", () => {
+      const isCustom = $("capBracketFormatSelect").value === "top_n";
+      $("capCustomBracketWrap").classList.toggle("hidden", !isCustom);
+      if (!isCustom) triggerCapacityRecalc();
     });
+    $("capBracketInput").addEventListener("change", triggerCapacityRecalc);
+
+    $("resolveNowInput").addEventListener("input", (e) => {
+      const previewEl = $("resolveNowPreview");
+      if (previewEl) previewEl.textContent = e.target.value.trim() ? formatDirectorDateTime(e.target.value.trim()) : "";
+    });
+
+    const engineToggle = $("engineDetailsToggle");
+    const engineDrawer = $("engineDetailsDrawer");
+    if (engineToggle && engineDrawer) {
+      engineToggle.addEventListener("click", () => {
+        const isHidden = engineDrawer.classList.toggle("hidden");
+        engineToggle.setAttribute("aria-expanded", isHidden ? "false" : "true");
+        engineToggle.textContent = isHidden ? "About / Engine Details ▾" : "About / Engine Details ▴";
+      });
+    }
 
     // Live seeding toggles
     $("applySeedingBtn").addEventListener("click", () => fetchSeeding(true));
