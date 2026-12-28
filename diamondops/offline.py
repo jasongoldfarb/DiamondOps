@@ -245,7 +245,7 @@ def _build_disruption_candidates(
         lo = max(start_day_tick, min_tick % TICKS_PER_DAY) if d_idx == min_tick // TICKS_PER_DAY else start_day_tick
         hi = end_day_tick
         if num_days >= 3 and game.round.strip().lower() == "pool_play" and d_idx == 1:
-            hi = min(hi, (13 * 60 + 30) // step)
+            hi = min(hi, (14 * 60) // step)
         elif num_days >= 3 and game.round.strip().lower() == "pool_play" and d_idx >= 2:
             continue
         t = lo
@@ -325,10 +325,16 @@ def _build_diffs_and_summary(
             )
         )
 
-    summary = [
-        f"Preset '{preset}': {len(moved_ids)} game(s) reassigned ({unaffected_moved} unaffected), "
-        f"{len(postponed_ids)} postponed TBD."
-    ]
+    if postponed_ids:
+        summary = [
+            f"Preset '{preset}': {len(moved_ids)} game(s) reassigned ({unaffected_moved} unaffected), "
+            f"{len(postponed_ids)} postponed TBD."
+        ]
+    else:
+        summary = [
+            f"Preset '{preset}': {len(moved_ids)} game(s) reassigned ({unaffected_moved} unaffected). "
+            "All games kept on the schedule (0 postponed)."
+        ]
     if compressed_count:
         summary.append(f"Compressed {compressed_count} game(s) toward min duration to preserve schedule slots.")
     if forfeited_ids:

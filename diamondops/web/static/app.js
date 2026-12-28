@@ -75,6 +75,28 @@
     return data;
   }
 
+  const ISSUE_CODE_LABELS = {
+    CLOSED_FIELD_SCHEDULED: "Closed Field",
+    TEAM_DOUBLE_BOOKED: "Team Double-Booked",
+    FIELD_DOUBLE_BOOKED: "Field Double-Booked",
+    COACH_DOUBLE_BOOKED: "Coach Double-Booked",
+    UMPIRE_DOUBLE_BOOKED: "Umpire Double-Booked",
+    COACH_TRANSIT_BUFFER: "Tight Coach Transit",
+    UMPIRE_TRANSIT_BUFFER: "Tight Umpire Transit",
+    STACKED_POOL_IMBALANCE: "Stacked Pools",
+    POOL_COLLISION: "Same-Org / Coach in Pool",
+    DIVISION_MISMATCH: "Division Mismatch",
+    CURFEW_VIOLATION: "Past Field Curfew",
+    WITHDRAWN_TEAM_SCHEDULED: "Withdrawn Team Scheduled",
+    MISSING_COORDINATES: "Missing Map Coordinates",
+    UNKNOWN_REFERENCE: "Missing Reference",
+  };
+
+  function formatIssueCode(code) {
+    if (!code) return "Issue";
+    return ISSUE_CODE_LABELS[code] || String(code).replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
   function formatRound(roundName) {
     return String(roundName || "")
       .replace(/_/g, " ")
@@ -390,9 +412,16 @@
         tone: "tone-info",
       },
       {
-        label: "Validator Errors",
+        label: "Action Needed",
         value: `${k.error_count}`,
-        sub: `${k.warning_count} warning(s)`,
+        sub:
+          k.error_count === 0 && k.warning_count === 0
+            ? "Schedule clean"
+            : k.error_count === 0
+            ? `${k.warning_count} ${k.warning_count === 1 ? "advisory" : "advisories"}`
+            : k.closed_fields > 0 && ov.incident_summary && ov.incident_summary.type === "weather"
+            ? `${ov.incident_summary.affected_games} games on closed fields`
+            : `${k.error_count} ${k.error_count === 1 ? "conflict" : "conflicts"} • ${k.warning_count} ${k.warning_count === 1 ? "advisory" : "advisories"}`,
         tone: k.error_count > 0 ? "tone-bad" : "tone-good",
       },
       {
@@ -456,10 +485,10 @@
 
   function renderValidationList() {
     const val = state.overview.validation;
-    $("validationSummary").textContent = `${val.error_count} error(s), ${val.warning_count} warning(s) across ${state.overview.scenario.label}`;
+    $("validationSummary").textContent = `${val.error_count} must-fix ${val.error_count === 1 ? "issue" : "issues"}, ${val.warning_count} ${val.warning_count === 1 ? "advisory" : "advisories"} across ${state.overview.scenario.label}`;
 
     $("validationCodeChips").innerHTML = Object.entries(val.code_counts)
-      .map(([code, cnt]) => `<span class="code-chip">${escapeHtml(code)}: ${cnt}</span>`)
+      .map(([code, cnt]) => `<span class="code-chip" title="${escapeHtml(code)}">${escapeHtml(formatIssueCode(code))}: ${cnt}</span>`)
       .join("");
 
     const groups = (val.field_groups || []).filter(
@@ -471,7 +500,13 @@
 
     const listEl = $("validationList");
     if (!groups.length && !others.length) {
-      listEl.innerHTML = `<div class="alert-item clean">No ${state.valSeverity === "all" ? "validation issues" : escapeHtml(state.valSeverity + "s")} found. Tournament data is clean!</div>`;
+      const emptyMsg =
+        state.valSeverity === "all"
+          ? "No schedule conflicts found — ready for first pitch!"
+          : state.valSeverity === "error"
+          ? "No must-fix issues found."
+          : "No advisories found.";
+      listEl.innerHTML = `<div class="alert-item clean">${escapeHtml(emptyMsg)}</div>`;
       return;
     }
 
@@ -513,7 +548,7 @@
         .map(
           (i) =>
             `<div class="alert-item ${escapeHtml(i.severity)}">
-              <span class="alert-code">${escapeHtml(i.severity.toUpperCase())} • ${escapeHtml(i.code)}</span>
+              <span class="alert-code" title="${escapeHtml(i.code)}">${i.severity === "error" ? "MUST FIX" : "ADVISORY"} • ${escapeHtml(formatIssueCode(i.code))}</span>
               <span>${escapeHtml(i.message)}</span>
             </div>`
         )
@@ -969,9 +1004,9 @@
         tone: o && o.top_seed_early_or_late_games <= b.top_seed_early_or_late_games ? "tone-good" : "tone-info",
       },
       {
-        label: "Validator Errors",
+        label: "Schedule Conflicts",
         value: o ? `${o.validator_error_count}` : `${b.validator_error_count}`,
-        sub: o ? `was ${b.validator_error_count}` : "Hard constraints",
+        sub: o ? `was ${b.validator_error_count}` : "Hard blockers",
         tone: (o ? o.validator_error_count : b.validator_error_count) === 0 ? "tone-good" : "tone-bad",
       },
       {
@@ -1256,6 +1291,7 @@
         const selected = key === state.selectedPreset;
         const stCls = p.status === "OPTIMAL" || p.status === "FEASIBLE" ? "badge-success" : "badge-danger";
         const errCls = (m.validator_error_count || 0) === 0 ? "delta-good" : "delta-bad";
+        const postpCls = (m.postponed_count || 0) === 0 ? "delta-good" : "delta-bad";
 
         return `<div class="preset-card ${selected ? "selected" : ""}">
           <div class="card-head" style="margin-bottom:0">
@@ -1268,8 +1304,8 @@
           <div class="preset-metrics">
             <div class="pm-box"><div class="pm-label">Moved</div><div class="pm-val">${m.moved_count ?? 0}</div></div>
             <div class="pm-box"><div class="pm-label">Unchanged</div><div class="pm-val">${m.unaffected_count ?? 0}</div></div>
-            <div class="pm-box"><div class="pm-label">Postponed</div><div class="pm-val">${m.postponed_count ?? 0}</div></div>
-            <div class="pm-box"><div class="pm-label">Errors</div><div class="pm-val ${errCls}">${m.validator_error_count ?? 0}</div></div>
+            <div class="pm-box"><div class="pm-label">Postponed</div><div class="pm-val ${postpCls}">${m.postponed_count ?? 0}</div></div>
+            <div class="pm-box"><div class="pm-label">Conflicts Left</div><div class="pm-val ${errCls}">${m.validator_error_count ?? 0}</div></div>
           </div>
           <ul class="preset-summary">${(p.summary || []).slice(0, 4).map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
           <button type="button" class="btn ${selected ? "btn-secondary" : "btn-outline"} view-diff-btn" data-preset="${escapeHtml(key)}">

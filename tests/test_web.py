@@ -203,6 +203,9 @@ class TestFastAPIServer(unittest.TestCase):
         self.assertNotIn("quickScenarioPills", r_index.text)
         self.assertIn("Pool Games", r_index.text)
         self.assertIn("Bracket Format", r_index.text)
+        self.assertIn("Schedule Conflicts &amp; Action Items", r_index.text)
+        self.assertIn("Must Fix", r_index.text)
+        self.assertNotIn("Validator Alerts", r_index.text)
         header_html = r_index.text.split("</header>", 1)[0]
         self.assertNotIn("API Docs", header_html)
         footer_html = r_index.text.split("<footer", 1)[1]

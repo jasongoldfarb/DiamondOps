@@ -51,6 +51,7 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
             self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"), f"{preset} failed: {res.status}")
             self.assertLess(res.solve_seconds, 5.0)
             self.assertEqual(res.metrics["validator_error_count"], 0, f"{preset} had validator errors")
+            self.assertEqual(res.metrics["postponed_count"], 0, f"{preset} unnecessarily postponed games: {res.postponed_games}")
             self.assertTrue(json.dumps(res.metrics, allow_nan=False))
             self.assertTrue(res.plain_english_summary)
 
