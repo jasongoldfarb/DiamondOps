@@ -930,8 +930,20 @@ def run_resolve(
         )
         results = {preset: single}
 
+    field_by_id = {f.id: f for f in data.fields}
     serialized_presets: Dict[str, Any] = {}
     for name, res in results.items():
+        enriched_diffs: List[Dict[str, Any]] = []
+        for d in res.game_diffs:
+            entry = asdict(d)
+            old_f = field_by_id.get(d.old_field_id) if d.old_field_id is not None else None
+            new_f = field_by_id.get(d.new_field_id) if d.new_field_id is not None else None
+            old_cmp = (old_f.complex or old_f.name) if old_f is not None else None
+            new_cmp = (new_f.complex or new_f.name) if new_f is not None else None
+            entry["old_complex"] = old_cmp
+            entry["new_complex"] = new_cmp
+            entry["same_complex"] = (old_cmp == new_cmp) if (old_cmp and new_cmp) else None
+            enriched_diffs.append(entry)
         serialized_presets[name] = {
             "preset": name,
             "status": res.status,
@@ -943,13 +955,20 @@ def run_resolve(
             "postponed_games": list(res.postponed_games),
             "forfeited_games": list(res.forfeited_games),
             "cancelled_games": list(res.cancelled_games),
-            "diffs": [asdict(d) for d in res.game_diffs],
+            "diffs": enriched_diffs,
             "updated_schedule": _serialize_schedule(data, res.updated_schedule),
         }
+
+    locked_summary = {
+        "completed_count": sum(1 for g in data.schedule if g.status.strip().lower() == "completed"),
+        "in_progress_count": sum(1 for g in data.schedule if g.status.strip().lower() == "in_progress"),
+        "freeze_horizon_minutes": int(data.config.freeze_horizon_minutes),
+    }
 
     return {
         "scenario_id": scenario_id,
         "now": now_str,
         "preset": preset,
+        "locked_summary": locked_summary,
         "presets": serialized_presets,
     }

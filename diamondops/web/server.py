@@ -92,6 +92,16 @@ def create_app() -> FastAPI:
             )
         return FileResponse(str(index_path), media_type="text/html")
 
+    @application.get("/classic", include_in_schema=False)
+    def classic_dashboard() -> Response:
+        classic_path = STATIC_DIR / "classic.html"
+        if not classic_path.exists():
+            return JSONResponse(
+                status_code=503,
+                content={"error": "Classic dashboard frontend assets not found."},
+            )
+        return FileResponse(str(classic_path), media_type="text/html")
+
     @application.get("/api/health")
     def health() -> Response:
         return StrictJSONResponse(
