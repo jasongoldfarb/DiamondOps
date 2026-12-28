@@ -54,11 +54,11 @@ SCENARIO_REGISTRY: Dict[str, Dict[str, Any]] = {
     },
     "legacy_messy_baseline": {
         "id": "legacy_messy_baseline",
-        "label": "Legacy Messy Baseline",
-        "description": "Read-only raw external dataset showing stacked pools, double-bookings, and mixed 12U/14U placeholders.",
+        "label": "Import Audit: Broken 84-Team Schedule",
+        "description": "Sample broken 84-team schedule showing double-booked teams, stacked pools, and mixed 12U/14U divisions.",
         "path": REPO_ROOT / "baseball-tournment-data" / "baseline",
         "is_legacy": True,
-        "badge": "Chaos Fixture",
+        "badge": "Import Audit",
     },
 }
 

@@ -37,56 +37,84 @@
   </header>
 
   <main class="container">
-    <section class="story-strip" aria-label="Guided demo stories">
+    <section id="welcomeCard" class="welcome-card" aria-label="Welcome to DiamondOps">
+      <div class="welcome-head">
+        <div>
+          <h1 class="welcome-title">Welcome to DiamondOps</h1>
+          <p class="welcome-lead">
+            DiamondOps helps travel-baseball tournament directors build balanced schedules that reward earned seeds—and recover fast when storms, flooded fields, or team dropouts hit mid-weekend.
+          </p>
+        </div>
+        <button id="hideWelcomeBtn" class="btn btn-outline btn-sm" type="button">Hide Guide</button>
+      </div>
+      <div class="welcome-steps">
+        <div class="welcome-step">
+          <span class="ws-num">1</span>
+          <span>Follow the <strong>4 weekend steps</strong> below in order (or jump anywhere).</span>
+        </div>
+        <div class="welcome-step">
+          <span class="ws-num">2</span>
+          <span>Tweak pool games, tiebreaker rules, field closures, or rain delays live.</span>
+        </div>
+        <div class="welcome-step">
+          <span class="ws-num">3</span>
+          <span>Compare <strong>Before vs. After</strong> schedules and recovery plans before notifying teams.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="story-strip" aria-label="15U tournament weekend walkthrough">
       <div class="story-header">
         <div>
-          <h1 class="story-title">Watch It Fix Chaos</h1>
-          <p class="story-subtitle">One-click stories showing fair seeding, earned-seed schedules, and storm recovery in seconds.</p>
+          <h2 class="story-title">Run a 15U Tournament Weekend</h2>
+          <p class="story-subtitle">Walk through a full 24-team Omaha tournament from Thursday setup to Sunday finals.</p>
         </div>
-        <div class="quick-pills" id="quickScenarioPills" aria-label="Quick scenario switcher"></div>
+        <button id="showWelcomeBtn" class="btn btn-outline btn-sm hidden" type="button">Show Guide</button>
       </div>
 
       <div class="story-grid">
-        <button class="story-card" data-story="chaos" type="button">
-          <span class="story-kicker kicker-danger">Story 1 • Audit</span>
-          <span class="story-name">Catch Hidden Chaos</span>
-          <span class="story-desc">Inspect the raw messy legacy file: double-books, stacked pools &amp; mixed divisions.</span>
+        <button class="story-card active" data-step="pre" type="button">
+          <span class="story-kicker kicker-info">Step 1 • Pre-Tournament</span>
+          <span class="story-name">Plan &amp; Build Schedule</span>
+          <span class="story-desc">Verify field capacity and balanced pools, then generate a fair Friday–Sunday schedule with umpire crews.</span>
         </button>
 
-        <button class="story-card" data-story="ties" type="button">
-          <span class="story-kicker kicker-info">Story 2 • Seeding</span>
-          <span class="story-name">Untangle Confusing Ties</span>
-          <span class="story-desc">Toggle forfeit rules &amp; H2H revert live on circular 3-way ties and 17–1 blowouts.</span>
+        <button class="story-card" data-step="storm" type="button">
+          <span class="story-kicker kicker-warning">Step 2 • Friday 1:00 PM</span>
+          <span class="story-name">Recover from Storm</span>
+          <span class="story-desc">Inspect flooded grass fields, lost capacity, and affected teams, then compare 3 recovery plans.</span>
         </button>
 
-        <button class="story-card" data-story="optimize" type="button">
-          <span class="story-kicker kicker-success">Story 3 • Logistics</span>
-          <span class="story-name">Optimize 15U Schedule</span>
-          <span class="story-desc">Auto-assign games &amp; umpire crews, then compare Before vs. After prime time &amp; travel.</span>
+        <button class="story-card" data-step="ties" type="button">
+          <span class="story-kicker kicker-danger">Step 3 • Saturday Night</span>
+          <span class="story-name">Seed Sunday's Bracket</span>
+          <span class="story-desc">Untangle 3-way ties, rain-shortened innings, and forfeits with transparent tiebreaker rules.</span>
         </button>
 
-        <button class="story-card" data-story="storm" type="button">
-          <span class="story-kicker kicker-warning">Story 4 • Recovery</span>
-          <span class="story-name">Survive Friday Storm</span>
-          <span class="story-desc">Compare all 3 mitigation presets after flooded grass fields &amp; a 2-hour delay.</span>
+        <button class="story-card" data-step="finals" type="button">
+          <span class="story-kicker kicker-success">Step 4 • Sunday Morning</span>
+          <span class="story-name">Optimize Finals</span>
+          <span class="story-desc">Lock bracket teams and hotels, then schedule Sunday's finals to reward earned top seeds.</span>
         </button>
       </div>
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard sections">
       <button class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">
-        Overview &amp; Health
-      </button>
-      <button class="tab-btn" role="tab" aria-selected="false" data-tab="seeding">
-        Seeding &amp; Tiebreaker Lab
+        Tournament Overview
       </button>
       <button class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">
-        Schedule Optimizer Impact
+        Schedule &amp; Optimizer
       </button>
       <button class="tab-btn" role="tab" aria-selected="false" data-tab="resolver">
-        Storm / Dropout Re-Solver
+        Live Disruptions
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="seeding">
+        Standings &amp; Bracket
       </button>
     </nav>
+
+    <section id="contextGuideBar" class="context-guide-bar" aria-live="polite"></section>
 
     <div id="globalToast" class="toast hidden" role="status" aria-live="polite"></div>
 
@@ -110,6 +138,11 @@
           </div>
           <div id="validationCodeChips" class="chip-row"></div>
           <div id="validationList" class="alert-list"></div>
+          <div class="card-inline-footer">
+            <button id="loadBrokenImportBtn" type="button" class="inline-link-btn">
+              Want to see the auditor catch 350+ issues? Test on a broken 84-team import →
+            </button>
+          </div>
         </div>
 
         <div class="card">
@@ -299,10 +332,15 @@
       <div class="card control-card">
         <div class="card-head wrap">
           <div>
-            <h2>Disruption Controls &amp; Re-Solver</h2>
-            <p class="muted">Protect past/completed games &amp; freeze horizons while comparing 3 mitigation strategies.</p>
+            <h2>Live Disruptions (Weather &amp; Dropouts)</h2>
+            <p class="muted">Protect past/completed games &amp; freeze horizons while comparing 3 recovery plans.</p>
           </div>
           <button id="runResolveAllBtn" class="btn btn-primary" type="button">Compare All 3 Presets</button>
+        </div>
+        <div class="card-inline-sub">
+          <button id="loadDropoutScenarioBtn" type="button" class="inline-link-btn">
+            Need to test withdrawals? Try the 4-team dropout scenario →
+          </button>
         </div>
 
         <div class="resolver-controls">

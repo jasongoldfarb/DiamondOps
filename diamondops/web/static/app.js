@@ -4,6 +4,7 @@
   const state = {
     scenarios: [],
     scenarioId: "best_case",
+    activeStep: "pre",
     activeTab: "overview",
     overview: null,
     seeding: null,
@@ -150,18 +151,107 @@
           `<option value="${escapeHtml(s.id)}" ${s.id === state.scenarioId ? "selected" : ""}>${escapeHtml(s.label)}</option>`
       )
       .join("");
+  }
 
-    const pills = $("quickScenarioPills");
-    pills.innerHTML = state.scenarios
-      .map(
-        (s) =>
-          `<button type="button" class="quick-pill ${s.id === state.scenarioId ? "active" : ""} ${s.is_legacy ? "legacy" : ""}" data-sid="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`
-      )
-      .join("");
+  const STEP_GUIDES = {
+    pre: {
+      badge: "Step 1 • Pre-Tournament",
+      badgeCls: "badge-info",
+      summary: "You're viewing a clean 24-team 15U Omaha tournament before Friday's first pitch.",
+      tryThis: "Check field capacity below, or click Optimize Weekend Schedule to generate game times and umpire crews.",
+      actionLabel: "Optimize Weekend Schedule",
+      nextLabel: "Next: Friday 1:00 PM — Storm Hits →",
+      nextStep: "storm",
+    },
+    storm: {
+      badge: "Step 2 • Friday 1:00 PM",
+      badgeCls: "badge-warning",
+      summary: "A morning thunderstorm delay just hit and grass Fields 4 & 6 are flooded.",
+      tryThis: "Review lost capacity (108 → 60 slots) and click Re-route games → on a flooded field card, or compare all 3 recovery plans.",
+      actionLabel: "Compare 3 Recovery Plans",
+      nextLabel: "Next: Saturday Night — Pool Ties →",
+      nextStep: "ties",
+    },
+    ties: {
+      badge: "Step 3 • Saturday Night",
+      badgeCls: "badge-danger",
+      summary: "Pool play is complete with a 3-way circular tie in Pool A, a dropout in Pool B, and an exact tie in Pool C.",
+      tryThis: "Flip Forfeit Policy or Revert to H2H below to watch team rankings and bracket matchups shift live.",
+      actionLabel: null,
+      nextLabel: "Next: Sunday Morning — Optimize Finals →",
+      nextStep: "finals",
+    },
+    finals: {
+      badge: "Step 4 • Sunday Morning",
+      badgeCls: "badge-success",
+      summary: "Actual bracket teams and their hotels are locked—now Sunday's elimination games are optimized for earned seeds.",
+      tryThis: "Toggle Before (Baseline) vs. After (Optimized) in the schedule grid to see top seeds on turf championship fields.",
+      actionLabel: null,
+      nextLabel: "Restart Weekend (Step 1) ↺",
+      nextStep: "pre",
+    },
+    custom_dropouts: {
+      badge: "Bonus • Withdrawals",
+      badgeCls: "badge-warning",
+      summary: "Four teams withdrew Friday evening, leaving an asymmetric Pool B, forfeits, and a cancelled game.",
+      tryThis: "Click Compare All 3 Presets to re-balance open slots, or inspect Pool B in Standings & Bracket.",
+      actionLabel: null,
+      nextLabel: "Back to Friday Storm (Step 2) →",
+      nextStep: "storm",
+    },
+    custom_import: {
+      badge: "Import Audit • 84 Teams",
+      badgeCls: "badge-danger",
+      summary: "You're auditing a broken 84-team 12U/14U schedule import (Team 45 double-booked, stacked Pool A vs Pool N, mixed divisions).",
+      tryThis: "Expand a field alert card or filter Errors vs. Warnings to see what DiamondOps catches before first pitch.",
+      actionLabel: null,
+      nextLabel: "Back to Clean 15U Tournament →",
+      nextStep: "pre",
+    },
+  };
 
-    pills.querySelectorAll(".quick-pill").forEach((btn) => {
-      btn.addEventListener("click", () => loadScenario(btn.dataset.sid));
+  function renderContextGuideBar() {
+    const bar = $("contextGuideBar");
+    if (!bar) return;
+    const guide = STEP_GUIDES[state.activeStep] || STEP_GUIDES.pre;
+
+    document.querySelectorAll(".story-card").forEach((c) => {
+      c.classList.toggle("active", c.dataset.step === state.activeStep);
     });
+
+    bar.innerHTML = `
+      <div class="context-guide-copy">
+        <div class="context-guide-headline">
+          <span class="badge ${guide.badgeCls}">${escapeHtml(guide.badge)}</span>
+          <span>${escapeHtml(guide.summary)}</span>
+        </div>
+        <div class="context-guide-try"><strong>Try this:</strong> ${escapeHtml(guide.tryThis)}</div>
+      </div>
+      <div class="context-guide-actions">
+        ${guide.actionLabel ? `<button id="guidePrimaryActionBtn" type="button" class="btn btn-primary btn-sm">${escapeHtml(guide.actionLabel)}</button>` : ""}
+        <button id="guideNextStepBtn" type="button" class="btn btn-outline btn-sm">${escapeHtml(guide.nextLabel)}</button>
+      </div>
+    `;
+
+    const actionBtn = $("guidePrimaryActionBtn");
+    if (actionBtn) {
+      actionBtn.addEventListener("click", async () => {
+        if (state.activeStep === "pre") {
+          switchTab("optimizer");
+          $("optStageSelect").value = "1";
+          $("optAssignUmpires").checked = true;
+          await runOptimize();
+        } else if (state.activeStep === "storm") {
+          switchTab("resolver");
+          await runResolveAll();
+        }
+      });
+    }
+
+    const nextBtn = $("guideNextStepBtn");
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => selectStep(guide.nextStep));
+    }
   }
 
   async function loadScenario(
@@ -234,7 +324,7 @@
           <strong title="Incident ID: ${escapeHtml(inc.incident_id || "N/A")}">Active Weather Incident</strong>
           <span class="incident-meta">Reported ${escapeHtml(formatDirectorDateTime(inc.reported_at))}</span>
         </div>
-        <div class="incident-note">${escapeHtml(inc.note)} Open <strong>Storm / Dropout Re-Solver</strong> to compare recovery options.</div>
+        <div class="incident-note">${escapeHtml(inc.note)} Open <strong>Live Disruptions</strong> to compare recovery options.</div>
         <div class="impact-pills">
           <span class="impact-pill">Affected: ${inc.affected_games} ${gWord}</span>
           <span class="impact-pill">${inc.affected_teams} ${tWord}</span>
@@ -258,7 +348,7 @@
         </div>`;
     } else if (extra.scenario_notes) {
       banner.className = "context-banner";
-      banner.innerHTML = `<strong>Tiebreaker Lab Dataset:</strong> Features 3-way circular head-to-head ties, rain-shortened innings (4 IP), a 17–1 blowout capped at ±8, a withdrawn team in Pool B, and exact Win%/Points ties in Pool C. Open <strong>Seeding &amp; Tiebreaker Lab</strong> to test live rule toggles.`;
+      banner.innerHTML = `<strong>Tiebreaker Lab Dataset:</strong> Features 3-way circular head-to-head ties, rain-shortened innings (4 IP), a 17–1 blowout capped at ±8, a withdrawn team in Pool B, and exact Win%/Points ties in Pool C. Open <strong>Standings &amp; Bracket</strong> to test live rule toggles.`;
     } else {
       banner.className = "context-banner hidden";
     }
@@ -1200,41 +1290,90 @@
       .join("");
   }
 
-  /* ================= STORIES ================= */
-  async function runStory(storyKey) {
-    document.querySelectorAll(".story-card").forEach((c) => {
-      c.classList.toggle("active", c.dataset.story === storyKey);
-    });
+  /* ================= WEEKEND STEPS ================= */
+  async function selectStep(stepKey) {
+    state.activeStep = stepKey;
+    renderContextGuideBar();
 
-    if (storyKey === "chaos") {
-      await loadScenario("legacy_messy_baseline");
+    if (stepKey === "pre") {
+      await loadScenario("best_case");
       switchTab("overview");
-      showToast("Loaded messy legacy dataset — look at the validator alerts!");
-    } else if (storyKey === "ties") {
+    } else if (stepKey === "storm") {
+      await loadScenario("bad_storms");
+      switchTab("overview");
+      showToast("Friday storm active — review affected fields or compare recovery plans.");
+    } else if (stepKey === "ties") {
       state.activeTab = "overview";
       await loadScenario("confusing_play");
       switchTab("seeding");
-      showToast("Try flipping Forfeit Policy or H2H Revert to watch seeds shift!");
-    } else if (storyKey === "optimize") {
-      await loadScenario("best_case");
+      showToast("Try flipping Forfeit Policy or Revert to H2H to watch seeds shift!");
+    } else if (stepKey === "finals") {
+      await loadScenario("confusing_play");
       switchTab("optimizer");
-      $("optStageSelect").value = "1";
+      $("optStageSelect").value = "2";
       $("optAssignUmpires").checked = true;
       await runOptimize();
-    } else if (storyKey === "storm") {
-      await loadScenario("bad_storms");
-      switchTab("resolver");
-      await runResolveAll();
     }
+    renderContextGuideBar();
+  }
+
+  function stepForScenarioId(sid) {
+    if (sid === "best_case") return "pre";
+    if (sid === "bad_storms") return "storm";
+    if (sid === "confusing_play") return "ties";
+    if (sid === "team_dropouts") return "custom_dropouts";
+    if (sid === "legacy_messy_baseline") return "custom_import";
+    return "pre";
   }
 
   /* ================= WIRE UP ================= */
   function bindEvents() {
-    $("scenarioSelect").addEventListener("change", (e) => loadScenario(e.target.value));
+    $("scenarioSelect").addEventListener("change", async (e) => {
+      const sid = e.target.value;
+      state.activeStep = stepForScenarioId(sid);
+      await loadScenario(sid);
+      renderContextGuideBar();
+    });
 
     document.querySelectorAll(".story-card").forEach((card) => {
-      card.addEventListener("click", () => runStory(card.dataset.story));
+      card.addEventListener("click", () => selectStep(card.dataset.step));
     });
+
+    const hideWelcomeBtn = $("hideWelcomeBtn");
+    const showWelcomeBtn = $("showWelcomeBtn");
+    const welcomeCard = $("welcomeCard");
+    if (hideWelcomeBtn && showWelcomeBtn && welcomeCard) {
+      hideWelcomeBtn.addEventListener("click", () => {
+        welcomeCard.classList.add("hidden");
+        showWelcomeBtn.classList.remove("hidden");
+      });
+      showWelcomeBtn.addEventListener("click", () => {
+        welcomeCard.classList.remove("hidden");
+        showWelcomeBtn.classList.add("hidden");
+      });
+    }
+
+    const brokenBtn = $("loadBrokenImportBtn");
+    if (brokenBtn) {
+      brokenBtn.addEventListener("click", async () => {
+        state.activeStep = "custom_import";
+        await loadScenario("legacy_messy_baseline");
+        switchTab("overview");
+        renderContextGuideBar();
+        showToast("Loaded broken 84-team schedule import — 358 issues flagged!");
+      });
+    }
+
+    const dropoutBtn = $("loadDropoutScenarioBtn");
+    if (dropoutBtn) {
+      dropoutBtn.addEventListener("click", async () => {
+        state.activeStep = "custom_dropouts";
+        await loadScenario("team_dropouts");
+        switchTab("resolver");
+        renderContextGuideBar();
+        showToast("Loaded 4-team dropout scenario — compare recovery plans or view Pool B.");
+      });
+    }
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -1313,7 +1452,7 @@
       const listRes = await apiGet("/api/scenarios");
       state.scenarios = listRes.scenarios || [];
       renderScenarioSelectors();
-      await loadScenario("best_case");
+      await selectStep("pre");
     } catch (err) {
       $("apiHealthBadge").classList.add("offline");
       showToast(`Backend unavailable: ${err.message}`, true);
