@@ -84,14 +84,21 @@ def score_schedule_objective(
     movable = (
         movable_game_ids
         if movable_game_ids is not None
-        else {g.id for g in schedule if g.status.strip().lower() in ("scheduled", "delayed")}
+        else {g.id for g in schedule if g.status.strip().lower() in ("scheduled", "delayed", "postponed - tbd")}
     )
 
     total = 0
     games_by_team: Dict[int, List[Tuple[Game, int, int, str]]] = defaultdict(list)
 
     for g in schedule:
-        if g.id not in movable or not g.start_time or g.field_id is None:
+        if g.id not in movable:
+            continue
+        if g.status.strip().lower() == "postponed - tbd" or not g.start_time or g.field_id is None:
+            has_top_seed = any(
+                tid in team_by_id and team_by_id[tid].seed <= top_cutoff
+                for tid in (g.team1_id, g.team2_id)
+            )
+            total += 50000 + (8000 if has_top_seed else 0) + (5000 if g.round != "pool_play" else 0)
             continue
         f_obj = field_by_id.get(g.field_id)
         if f_obj is None:
@@ -711,7 +718,7 @@ def solve_simulated_annealing(
             old_t, old_f, old_s = g.start_time, g.field_id, g.status
             g.start_time = _tick_to_iso(new_st, dates, step)
             g.field_id = new_f.id
-            if mode == "disruption" and g.status.strip().lower() == "postponed - tbd":
+            if g.status.strip().lower() == "postponed - tbd":
                 g.status = "scheduled"
             new_obj = _score(work.schedule)
             delta = new_obj - cur_obj
