@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "name": "KC Ump 1",
+    "home_complex": "Overland Turf Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "KC Ump 2",
+    "home_complex": "Overland Turf Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "KC Ump 3",
+    "home_complex": "Overland Turf Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "KC Ump 4",
+    "home_complex": "Overland Turf Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "KC Ump 5",
+    "home_complex": "Overland Turf Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "KC Ump 6",
+    "home_complex": "Shawnee Park Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "KC Ump 7",
+    "home_complex": "Shawnee Park Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "KC Ump 8",
+    "home_complex": "Shawnee Park Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "KC Ump 9",
+    "home_complex": "Shawnee Park Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 10,
+    "name": "KC Ump 10",
+    "home_complex": "Shawnee Park Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  }
+]

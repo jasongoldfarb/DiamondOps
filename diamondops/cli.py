@@ -372,6 +372,48 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     return 0 if passed else 1
 
 
+def _cmd_proof_test(args: argparse.Namespace) -> int:
+    from diamondops.director_proof import render_proof_markdown, run_director_proof_test
+
+    keys = None if args.tournament == "all" else [args.tournament]
+    payload = run_director_proof_test(
+        tournament_keys=keys,
+        time_limit_s=float(args.time_limit),
+        root=args.root,
+    )
+    if args.output_md:
+        md_path = Path(args.output_md)
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(render_proof_markdown(payload), encoding="utf-8")
+    if args.output_json:
+        json_path = Path(args.output_json)
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8")
+
+    if args.json:
+        _emit_json(payload)
+    else:
+        print("\nDIAMONDOPS LOCAL-DIRECTOR CO-PILOT PROOF TEST")
+        print("=" * 84)
+        for t in payload["tournaments"]:
+            p1 = t["part1_audit_and_seeding"]
+            p2 = t["part2_stage1_stage2"]
+            p3 = t["part3_storm_recovery"]
+            nb = p3["naive_batch_shift"]
+            rec = p3["recommendation"] or {}
+            rec_name = rec.get("preset", "minimal_churn")
+            rec_m = p3["presets"].get(rec_name, {}).get("metrics", {})
+            print(f"\n[{t['name']}] ({t['teams']}T, {t['complexes']} complexes / {t['fields']} fields, {t['games']} games)")
+            print(f"  Part 1 Audit:  {p1['error_count']} err, {p1['warning_count']} warn | {p1['dead_gaps']} dead gaps | {p1['complex_switches']} switches | pool collisions={p1['pool_collisions']}")
+            print(f"  Part 2 Opt:    S1={p2['stage1_status']} ({p2['stage1_seconds']:.2f}s, {p2['stage1_errors']} err) | S2={p2['stage2_status']} ({p2['stage2_seconds']:.2f}s, {p2['stage2_errors']} err)")
+            print(f"  Part 3 Storm:  Naive={nb['postponed_count']} postp / {nb['validator_error_count']} err  vs  Rec '{rec_name}'={rec_m.get('postponed_count', 0)} postp / {rec_m.get('validator_error_count', 0)} err")
+        if args.output_md:
+            print(f"\nWrote Markdown report: {args.output_md}")
+        if args.output_json:
+            print(f"Wrote JSON results:    {args.output_json}")
+    return 0
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     from diamondops.web.server import serve_dashboard
 
@@ -431,6 +473,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--time-limit", type=float, default=5.0)
     p_bench.add_argument("--json", action="store_true")
     p_bench.set_defaults(func=_cmd_benchmark)
+
+    p_proof = sub.add_parser("proof-test", help="Run 3-part Co-Pilot proof test on simulated local-director tournaments")
+    p_proof.add_argument("--tournament", choices=("all", "heartland_classic", "river_valley_bash"), default="all")
+    p_proof.add_argument("--root", default="data/scenarios")
+    p_proof.add_argument("--time-limit", type=float, default=5.0)
+    p_proof.add_argument("--output-md", default=None)
+    p_proof.add_argument("--output-json", default=None)
+    p_proof.add_argument("--json", action="store_true")
+    p_proof.set_defaults(func=_cmd_proof_test)
 
     p_serve = sub.add_parser("serve", help="Launch the FastAPI Director Dashboard web UI")
     p_serve.add_argument("--host", default="127.0.0.1")

@@ -1,0 +1,146 @@
+[
+  {
+    "id": 1,
+    "name": "West Des Moines Turf - Field 1",
+    "address": "5500 Mills Civic Pkwy, West Des Moines, IA",
+    "active": true,
+    "lat": 41.5635,
+    "lng": -93.782,
+    "complex": "West Des Moines Turf Complex",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "West Des Moines Turf - Field 2",
+    "address": "5500 Mills Civic Pkwy, West Des Moines, IA",
+    "active": true,
+    "lat": 41.5638,
+    "lng": -93.7812,
+    "complex": "West Des Moines Turf Complex",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "West Des Moines Turf - Field 3",
+    "address": "5500 Mills Civic Pkwy, West Des Moines, IA",
+    "active": true,
+    "lat": 41.5641,
+    "lng": -93.7804,
+    "complex": "West Des Moines Turf Complex",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "West Des Moines Turf - Field 4",
+    "address": "5500 Mills Civic Pkwy, West Des Moines, IA",
+    "active": true,
+    "lat": 41.5644,
+    "lng": -93.7796,
+    "complex": "West Des Moines Turf Complex",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Riverfront Park - Field 5",
+    "address": "900 E Market St, Des Moines, IA",
+    "active": true,
+    "lat": 41.5845,
+    "lng": -93.606,
+    "complex": "Riverfront Park",
+    "surface": "grass",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 21,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Riverfront Park - Field 6",
+    "address": "900 E Market St, Des Moines, IA",
+    "active": true,
+    "lat": 41.5848,
+    "lng": -93.6052,
+    "complex": "Riverfront Park",
+    "surface": "grass",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 21,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "Riverfront Park - Field 7",
+    "address": "900 E Market St, Des Moines, IA",
+    "active": true,
+    "lat": 41.5851,
+    "lng": -93.6044,
+    "complex": "Riverfront Park",
+    "surface": "grass",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 21,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "Northside Community - Field 8",
+    "address": "3100 NW Oralabor Rd, Ankeny, IA",
+    "active": true,
+    "lat": 41.703,
+    "lng": -93.608,
+    "complex": "Northside Community Diamonds",
+    "surface": "grass",
+    "status": "open",
+    "has_lights": false,
+    "curfew_hour": 20,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "Northside Community - Field 9",
+    "address": "3100 NW Oralabor Rd, Ankeny, IA",
+    "active": true,
+    "lat": 41.7033,
+    "lng": -93.6072,
+    "complex": "Northside Community Diamonds",
+    "surface": "grass",
+    "status": "open",
+    "has_lights": false,
+    "curfew_hour": 20,
+    "allowed_divisions": [
+      "15U"
+    ]
+  }
+]

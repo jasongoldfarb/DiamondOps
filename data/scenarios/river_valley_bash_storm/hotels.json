@@ -1,0 +1,47 @@
+[
+  {
+    "id": 1,
+    "name": "Marriott West Des Moines",
+    "address": "1250 Jordan Creek Pkwy, West Des Moines, IA",
+    "lat": 41.5682,
+    "lng": -93.7975,
+    "block_code": null,
+    "rooms_blocked": 0
+  },
+  {
+    "id": 2,
+    "name": "Hilton Downtown Des Moines",
+    "address": "435 Park St, Des Moines, IA",
+    "lat": 41.5892,
+    "lng": -93.6238,
+    "block_code": null,
+    "rooms_blocked": 0
+  },
+  {
+    "id": 3,
+    "name": "Holiday Inn Ankeny",
+    "address": "1309 E 1st St, Ankeny, IA",
+    "lat": 41.7315,
+    "lng": -93.582,
+    "block_code": null,
+    "rooms_blocked": 0
+  },
+  {
+    "id": 4,
+    "name": "Courtyard Altoona",
+    "address": "2720 Adventureland Dr, Altoona, IA",
+    "lat": 41.6562,
+    "lng": -93.489,
+    "block_code": null,
+    "rooms_blocked": 0
+  },
+  {
+    "id": 5,
+    "name": "Hampton Inn Urbandale",
+    "address": "8811 Plum Dr, Urbandale, IA",
+    "lat": 41.6302,
+    "lng": -93.7395,
+    "block_code": null,
+    "rooms_blocked": 0
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "incident_id": "KC-WX-01",
+  "reported_at": "2026-06-20T11:30:00",
+  "closed_field_ids": [
+    4,
+    5,
+    6
+  ],
+  "frozen_in_progress_game_ids": [],
+  "impacted_scheduled_game_ids": [
+    17,
+    18,
+    19,
+    20
+  ],
+  "note": "Shawnee Park grass Fields 4-6 flooded; Overland Turf Park resumes after +45m lightning hold; 2 umpires depart at 3:00 PM."
+}
