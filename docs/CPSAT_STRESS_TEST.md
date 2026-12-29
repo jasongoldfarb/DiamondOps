@@ -38,7 +38,7 @@ Generated: `2026-12-28T15:40:46Z` • Issue #20 • Standardized Engine: **Googl
 
 ## Pillar 3 — Real-World Tournament Tier Scaling (`8 → 96` Teams)
 
-| Tier | Teams | Fields | Games | Mode | Status | Time (s) | Prime % | Avg Trip (m) | Dead Gaps | Errors |
+| Tier | Teams | Fields | Games | Mode | Status | Time (s) | Core Hours % | Avg Trip (m) | Dead Gaps | Errors |
 | :--- | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | Community | 8 | 2 | 19 | `interactive` | OPTIMAL | 2.039 | 100.0% | 10.07 | 0 | 0 |
 | Standard Weekend | 16 | 4 | 31 | `interactive` | FEASIBLE | 4.694 | 100.0% | 10.17 | 2 | 0 |
@@ -61,7 +61,7 @@ Generated: `2026-12-28T15:40:46Z` • Issue #20 • Standardized Engine: **Googl
 
 ## Pillar 5 — Weight Sensitivity & Pareto Frontier (`best_case`)
 
-| Profile | Status | Time (s) | Prime % | Top Prime % | Avg Trip (m) | Top Trip (m) | Dead Gaps | Switches | Errors |
+| Profile | Status | Time (s) | Core Hours % | Top Core Hours % | Avg Trip (m) | Top Trip (m) | Dead Gaps | Switches | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Time-First | FEASIBLE | 7.528 | 100.0% | 100.0% | 16.04 | 13.34 | 4 | 1 | 0 |
 | Balanced (Default) | FEASIBLE | 7.649 | 100.0% | 100.0% | 16.04 | 13.34 | 4 | 1 | 0 |
@@ -87,4 +87,4 @@ Generated: `2026-12-28T15:40:46Z` • Issue #20 • Standardized Engine: **Googl
 
 ### Confirmed Pass (No Action Needed)
 
-- **Weight plateau robustness** — Perturbing default `OptimizationWeights` by `±30%` produced identical `100%` prime-time / `4`-gap schedules (zero brittle weight cliffs), while extreme `Travel-First` intentionally traded prime time (`86.1%`) for lower dead gaps (`3`).
+- **Weight plateau robustness** — Perturbing default `OptimizationWeights` by `±30%` produced identical `100%` core-hours / `4`-gap schedules (zero brittle weight cliffs), while extreme `Travel-First` intentionally traded core hours (`86.1%`) for lower dead gaps (`3`).

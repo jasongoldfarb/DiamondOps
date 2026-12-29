@@ -926,7 +926,7 @@ def _build_preset_recommendation(serialized_presets: Dict[str, Any]) -> Optional
                 else "Some top seeds may slide to later slots or grass fields."
             )
         elif name == "protect_top_seeds":
-            pro = f"Rewards earned seeds with prime time & turf ({turf_pct:.0f}% top-seed turf share)."
+            pro = f"Rewards earned seeds with core hours & turf ({turf_pct:.0f}% top-seed turf share)."
             con = (
                 f"Moves {moved} games ({unaff} unaffected) and still postpones {postp}."
                 if postp > 0

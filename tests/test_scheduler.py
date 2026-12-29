@@ -303,6 +303,85 @@ class TestScheduler(unittest.TestCase):
         # Lighted turf fields allow curfew 22:00 -> 2h championship can start at 20:00 (tick 80 on day 2)
         self.assertTrue(any((t % 96) >= 76 for t in cands))
 
+    def test_coach_overload_precheck_fails_fast_with_reason(self) -> None:
+        from diamondops.cpsat_stress import build_multidivision_44
+
+        md_bad = build_multidivision_44(overload_coach=True)
+        res = optimize_stage1(md_bad, time_limit_s=5.0)
+        self.assertEqual(res.status, "INFEASIBLE")
+        self.assertLess(res.solve_seconds, 0.5)
+        reason = res.diagnostics.get("reason", "")
+        self.assertIn("Coach MegaOrg", reason)
+        self.assertIn("wave", reason)
+
+        # Synthetic non-pool single-day overall coach overload covers the all-games check branch
+        hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
+        fields = [
+            Field(id=1, name="F1", complex="A", address="", lat=41.2045, lng=-96.1568, has_lights=False, curfew_hour=12),
+            Field(id=2, name="F2", complex="A", address="", lat=41.2048, lng=-96.1558, has_lights=False, curfew_hour=12),
+            Field(id=3, name="F3", complex="A", address="", lat=41.2050, lng=-96.1550, has_lights=False, curfew_hour=12),
+        ]
+        teams = [
+            Team(id=i, name=f"T{i}", seed=i, hotel_id=1, head_coach="Overloaded")
+            for i in range(1, 7)
+        ]
+        games = [
+            Game(id=1, round="consolation", team1_id=1, team2_id=2, duration_minutes=105),
+            Game(id=2, round="consolation", team1_id=3, team2_id=4, duration_minutes=105),
+            Game(id=3, round="consolation", team1_id=5, team2_id=6, duration_minutes=105),
+        ]
+        small = TournamentData(
+            config=TournamentConfig(dates=["2026-07-17"], start_hour=8, end_hour=12, unlit_curfew_hour=12.0),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=games,
+        )
+        res_all = optimize_stage1(small, time_limit_s=3.0)
+        self.assertEqual(res_all.status, "INFEASIBLE")
+        self.assertLess(res_all.solve_seconds, 0.5)
+        self.assertIn("Overloaded", res_all.diagnostics.get("reason", ""))
+        self.assertIn("wave", res_all.diagnostics.get("reason", ""))
+
+    def test_stage1_and_stage2_clear_stale_umpire_ids_unless_respected(self) -> None:
+        hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
+        fields = [
+            Field(id=1, name="F1", complex="A", address="", lat=41.2045, lng=-96.1568, surface="turf"),
+            Field(id=2, name="F2", complex="A", address="", lat=41.2048, lng=-96.1558, surface="grass"),
+        ]
+        teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 5)]
+        games = [
+            Game(id=1, round="pool_play", team1_id=1, team2_id=2, umpire_ids=[99], duration_minutes=90),
+            Game(id=2, round="pool_play", team1_id=3, team2_id=4, umpire_ids=[99], duration_minutes=90),
+        ]
+        data = TournamentData(
+            config=TournamentConfig(dates=["2026-07-17"], buffer_minutes=15),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=games,
+        )
+        res1 = optimize_stage1(data, time_limit_s=3.0, respect_assigned_umpires=False, assign_umpire_triads=False)
+        self.assertIn(res1.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertTrue(all(g.umpire_ids == [] for g in res1.schedule))
+        chk = copy.deepcopy(data)
+        chk.schedule = res1.schedule
+        self.assertEqual([i for i in validate_tournament(chk) if i.severity == "error"], [])
+
+        # Stage 2 clears stale umpire_ids on movable bracket games while keeping pool_play intact
+        cp = load_tournament("data/scenarios/confusing_play")
+        for g in cp.schedule:
+            g.umpire_ids = [77]
+        standings = compute_standings(cp.teams, cp.schedule, policy=SeedingPolicy())
+        bracket = seed_bracket(standings, cp.schedule, bracket_size=8)
+        res2 = optimize_stage2_bracket(cp, bracket, time_limit_s=5.0, respect_assigned_umpires=False, assign_umpire_triads=False)
+        self.assertIn(res2.status, ("OPTIMAL", "FEASIBLE"))
+        for g in res2.schedule:
+            if g.round == "pool_play":
+                self.assertEqual(g.umpire_ids, [77])
+            elif g.status in ("scheduled", "delayed"):
+                self.assertEqual(g.umpire_ids, [])
+
 
 if __name__ == "__main__":
     unittest.main()

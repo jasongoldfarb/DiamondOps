@@ -221,7 +221,7 @@ def print_impact_report(report: Dict[str, Any]) -> None:
     print("-" * 56)
     print(f"{'Overall Avg Travel (min)':<32} {b['overall_avg_travel_min']:>10.2f} {o['overall_avg_travel_min']:>10.2f}")
     print(f"{'Top-Seed Avg Travel (min)':<32} {b['top_seed_avg_travel_min']:>10.2f} {o['top_seed_avg_travel_min']:>10.2f}")
-    print(f"{'Top-Seed Prime Time (%)':<32} {b['top_seed_prime_time_pct']:>10.1f} {o['top_seed_prime_time_pct']:>10.1f}")
+    print(f"{'Top-Seed Core Hours (%)':<32} {b['top_seed_prime_time_pct']:>10.1f} {o['top_seed_prime_time_pct']:>10.1f}")
     print(f"{'Top-Seed Early/Late Games':<32} {b['top_seed_early_or_late_games']:>10d} {o['top_seed_early_or_late_games']:>10d}")
     print(f"{'Top-Seed Turf Share (%)':<32} {b['top_seed_turf_pct']:>10.1f} {o['top_seed_turf_pct']:>10.1f}")
     print(f"{'Top-Seed Complex Switches':<32} {b['top_seed_complex_switches']:>10d} {o['top_seed_complex_switches']:>10d}")

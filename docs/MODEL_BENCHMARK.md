@@ -9,7 +9,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 ## Pillar 1 — Head-to-Head: Greedy vs. Simulated Annealing vs. CP-SAT
 
 ### Omaha 15U `best_case` (Pre-Tournament Stage 1)
-| Solver | Status | Time (s) | Objective | Prime % | Top Prime % | Avg Trip (m) | Dead Gaps | Switches | Errors |
+| Solver | Status | Time (s) | Objective | Core Hours % | Top Core Hours % | Avg Trip (m) | Dead Gaps | Switches | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Greedy | PARTIAL | 0.034 | 41,282 | 100.0% | 100.0% | 14.10 | 8 | 2 | 0 |
 | SA 5s | PARTIAL | 5.001 | 29,516 | 100.0% | 100.0% | 14.48 | 2 | 2 | 0 |
@@ -40,7 +40,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 ## Pillar 2 — Unseen Out-of-Sample Holdout Scenarios
 
 ### Holdout A: `holdout_kc_uneven_32` (32 teams, 8 uneven fields across 3 complexes, 4 local teams, 3 shared coaches)
-| Solver | Status | Time (s) | Objective | Prime % | Top Prime % | Avg Trip (m) | Dead Gaps | Switches | Errors |
+| Solver | Status | Time (s) | Objective | Core Hours % | Top Core Hours % | Avg Trip (m) | Dead Gaps | Switches | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Greedy | PARTIAL | 0.064 | 73,360 | 100.0% | 100.0% | 23.84 | 12 | 1 | 0 |
 | SA 5s | PARTIAL | 5.000 | 49,069 | 91.3% | 100.0% | 22.49 | 6 | 1 | 0 |
@@ -62,7 +62,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 ## Pillar 3 — Tournament Scaling Stress Test (`24 → 64` Teams)
 
 ### 24 Teams • 6 Fields • 43 Games
-| Solver | Status | Time (s) | Objective | Prime % | Top Prime % | Avg Trip (m) | Dead Gaps | Switches | Errors |
+| Solver | Status | Time (s) | Objective | Core Hours % | Top Core Hours % | Avg Trip (m) | Dead Gaps | Switches | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Greedy | PARTIAL | 0.037 | 53,919 | 100.0% | 100.0% | 11.67 | 7 | 2 | 0 |
 | SA 5s | PARTIAL | 5.001 | 21,631 | 97.1% | 100.0% | 11.50 | 4 | 0 | 0 |
@@ -70,7 +70,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 | CP-SAT 30s | FEASIBLE | 26.473 | 18,692 | 100.0% | 100.0% | 11.19 | 0 | 0 | 0 |
 
 ### 36 Teams • 9 Fields • 61 Games
-| Solver | Status | Time (s) | Objective | Prime % | Top Prime % | Avg Trip (m) | Dead Gaps | Switches | Errors |
+| Solver | Status | Time (s) | Objective | Core Hours % | Top Core Hours % | Avg Trip (m) | Dead Gaps | Switches | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Greedy | FEASIBLE | 0.079 | 94,122 | 100.0% | 100.0% | 13.98 | 12 | 3 | 0 |
 | SA 5s | FEASIBLE | 5.000 | 50,151 | 92.6% | 96.3% | 14.03 | 6 | 3 | 0 |
@@ -78,7 +78,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 | CP-SAT 30s | FEASIBLE | 25.835 | 32,831 | 100.0% | 100.0% | 13.60 | 2 | 0 | 0 |
 
 ### 48 Teams • 12 Fields • 79 Games
-| Solver | Status | Time (s) | Objective | Prime % | Top Prime % | Avg Trip (m) | Dead Gaps | Switches | Errors |
+| Solver | Status | Time (s) | Objective | Core Hours % | Top Core Hours % | Avg Trip (m) | Dead Gaps | Switches | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Greedy | FEASIBLE | 0.144 | 122,575 | 100.0% | 100.0% | 14.07 | 16 | 4 | 0 |
 | SA 5s | FEASIBLE | 5.001 | 71,260 | 97.2% | 100.0% | 14.18 | 16 | 5 | 0 |
@@ -87,7 +87,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 | Greedy+CP-SAT 5s | FEASIBLE | 4.016 | 122,575 | 100.0% | 100.0% | 14.07 | 16 | 4 | 0 |
 
 ### 64 Teams • 16 Fields • 103 Games
-| Solver | Status | Time (s) | Objective | Prime % | Top Prime % | Avg Trip (m) | Dead Gaps | Switches | Errors |
+| Solver | Status | Time (s) | Objective | Core Hours % | Top Core Hours % | Avg Trip (m) | Dead Gaps | Switches | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Greedy | PARTIAL | 0.260 | 154,569 | 100.0% | 100.0% | 16.19 | 17 | 10 | 0 |
 | SA 5s | PARTIAL | 5.002 | 90,790 | 97.9% | 100.0% | 16.28 | 12 | 10 | 0 |
@@ -99,7 +99,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 
 ## Pillar 4 — Deep-Solve Optimality Gap & Stride Curve (`best_case` Stage 1)
 
-| Solver | Status | Time (s) | Objective | Best Bound | Gap % | Prime % | Top Prime % | Avg Trip (m) | Dead Gaps | Errors |
+| Solver | Status | Time (s) | Objective | Best Bound | Gap % | Core Hours % | Top Core Hours % | Avg Trip (m) | Dead Gaps | Errors |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | CP-SAT 5s (30m) | FEASIBLE | 4.696 | 33,001 | 17,592.0 | 46.69% | 100.0% | 100.0% | 16.04 | 4 | 0 |
 | CP-SAT 30s (30m) | FEASIBLE | 29.110 | 25,478 | 17,598.0 | 30.93% | 100.0% | 100.0% | 14.63 | 3 | 8 |
@@ -115,14 +115,14 @@ All solvers are scored by the **exact same independent objective function** (`Op
 ## Key Takeaways (Data-Backed Findings)
 
 1. **CP-SAT is non-negotiable for Storm Recovery.** On `bad_storms` (`minimal_churn`), Greedy, SA `5s`, and even SA `30s` all got stuck postponing **2 games** (`111,638`, `PARTIAL`). CP-SAT proved global **`OPTIMAL` in `1.035s` with `0` postponed (`5,363` — 20× lower cost)**. On `protect_top_seeds`, CP-SAT `5s` (`19,998`) beat SA `30s` (`20,711`) in 1/6th the time, and CP-SAT `60s` proved global **`OPTIMAL` (`16,995`)**.
-2. **Pre-tournament publishing should use a `30–60s` CP-SAT budget — not `5s`.** At `5s`, CP-SAT struggled as layouts got harder or larger (`holdout_kc_uneven_32`: `116,919` / `50%` prime; `64` teams: `INFEASIBLE`). At **`30–60s`**, CP-SAT crushed every alternative across the board:
-   - `holdout_kc_uneven_32` (`60s`): **`37,666` (`68%` better)**, **`100%` prime, `0` dead gaps, `0` switches**.
-   - `64` teams / `16` fields / `103` games (`29.8s`): **`69,088`**, **`100%` prime, `0` dead gaps, `0` switches** (vs. SA `5s` `90,790`, `12` dead gaps, `10` switches).
+2. **Pre-tournament publishing should use a `30–60s` CP-SAT budget — not `5s`.** At `5s`, CP-SAT struggled as layouts got harder or larger (`holdout_kc_uneven_32`: `116,919` / `50%` core hours; `64` teams: `INFEASIBLE`). At **`30–60s`**, CP-SAT crushed every alternative across the board:
+   - `holdout_kc_uneven_32` (`60s`): **`37,666` (`68%` better)**, **`100%` core hours, `0` dead gaps, `0` switches**.
+   - `64` teams / `16` fields / `103` games (`29.8s`): **`69,088`**, **`100%` core hours, `0` dead gaps, `0` switches** (vs. SA `5s` `90,790`, `12` dead gaps, `10` switches).
 3. **Greedy & SA routinely produce `PARTIAL` schedules under tight constraints.** Even when `validate_tournament()` shows `0` conflicts, Greedy/SA frequently left games unplaced (`PARTIAL`) on `best_case`, `kc_uneven_32`, and `64` teams — whereas CP-SAT `30–60s` placed **100% of games** (`FEASIBLE`/`OPTIMAL`).
 4. **Unexpected insight — SA is strong at `5s` Stage 1.** On `5s` raw pre-tournament Stage 1, SA beat CP-SAT `5s` on `best_case` (`29,516` vs `36,181`) and `kc_uneven_32` (`49,069` vs `116,919`), making a **longer CP-SAT solve (`30–60s`)** or a future **SA-warm-started CP-SAT hybrid** a great enhancement.
 5. **Optimality gap & stride curve (`Pillar 4`, `best_case`):**
    - `30m` stride beat `15m` at `5s` (`33,001` vs. `69,901`, `46.69%` vs. `74.83%` gap).
-   - At `120s`, **`15m` stride closed the gap to `23.94%`** (`23,137` vs. `17,598` bound, **`100%` prime, `0` dead gaps**).
+   - At `120s`, **`15m` stride closed the gap to `23.94%`** (`23,137` vs. `17,598` bound, **`100%` core hours, `0` dead gaps**).
    - *Measurement note:* Pillar 4 ran `optimize_stage1(..., respect_assigned_umpires=False)` so CP-SAT could freely re-optimize times/fields before running fresh `assign_umpires()`; the `6–11` validator errors shown in Pillar 4 reflect stale pre-assigned baseline `umpire_ids` rather than schedule conflicts.
    - *Holdout B note:* All 5 solvers report `8` errors on `holdout_des_moines_storm_24` due to the 2 withdrawn teams' pre-existing `completed`/`in_progress` games remaining on the immutable roster (handled identically across all solvers).
 
@@ -138,7 +138,7 @@ All solvers are scored by the **exact same independent objective function** (`Op
 | :--- | :--- |
 | **Hard-constraint safety** | **100% guaranteed** zero double-bookings, dusk curfew compliance, freeze-horizon protection, lighted finals, and feeder precedence. Greedy/SA dropped games (`PARTIAL`) under tight constraints. |
 | **Mid-storm recovery** | Proved global **`OPTIMAL` in `1.035s`** (`0` postponed, `5,363`) on `bad_storms` `minimal_churn`, vs. Greedy, SA `5s`, and SA `30s` all postponing **2 games** (`111,638`). |
-| **Scaling & generalization** | On unseen `kc_uneven_32` (`60s`): **`37,666` (`68%` better than `5s`), `100%` prime, `0` dead gaps, `0` switches**. On `64` teams / `16` fields / `103` games (`29.8s`): **`100%` prime, `0` dead gaps, `0` switches**. |
+| **Scaling & generalization** | On unseen `kc_uneven_32` (`60s`): **`37,666` (`68%` better than `5s`), `100%` core hours, `0` dead gaps, `0` switches**. On `64` teams / `16` fields / `103` games (`29.8s`): **`100%` core hours, `0` dead gaps, `0` switches**. |
 | **Interpretability & defensibility** | Highest accountability for directors and coaches: every rule and `Time > Travel > Turf` weight is explicit and deterministic (`random_seed=13`), with mathematical optimality bounds (`BestObjectiveBound`). |
 
 ### Operating Policy Going Forward

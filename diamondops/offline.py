@@ -80,6 +80,20 @@ class ResolutionResult:
     solve_seconds: float = 0.0
 
 
+def _auto_finalize_past_games(work_data: TournamentData, now_dt: datetime) -> List[int]:
+    """Mark past scheduled games ending on or before `now_dt` as completed."""
+    finalized_ids: List[int] = []
+    for g in sorted(work_data.schedule, key=lambda x: x.id):
+        if g.status.strip().lower() != "scheduled" or not g.start_time:
+            continue
+        st = datetime.fromisoformat(g.start_time)
+        en = st + timedelta(minutes=int(g.duration_minutes))
+        if en <= now_dt:
+            g.status = "completed"
+            finalized_ids.append(g.id)
+    return finalized_ids
+
+
 def _apply_disruption_events(
     work_data: TournamentData,
     closed_field_ids: Optional[Sequence[int]],
@@ -393,6 +407,7 @@ def _build_resolution_result(
     reasons: Dict[int, str],
     compression_tier: Optional[str] = None,
     pool_game_length_minutes: Optional[int] = None,
+    auto_finalized_count: int = 0,
 ) -> ResolutionResult:
     field_by_id = {f.id: f for f in work_data.fields}
     team_by_id = {t.id: t for t in work_data.teams}
@@ -415,6 +430,7 @@ def _build_resolution_result(
         "top_seed_avg_travel_min": m["top_seed_avg_travel_min"],
         "top_seed_turf_pct": m["top_seed_turf_pct"],
         "solve_seconds": elapsed,
+        "auto_finalized_count": auto_finalized_count,
     }
     if compression_tier is not None:
         metrics["compression_tier"] = compression_tier
@@ -720,6 +736,7 @@ def resolve_disruption(
     withdrawn_team_ids: Optional[Sequence[int]] = None,
     time_limit_s: float = 5.0,
     respect_assigned_umpires: bool = False,
+    auto_finalize_past_games: bool = True,
 ) -> ResolutionResult:
     """
     Targeted CP-SAT disruption re-solver honoring completed/in-progress games,
@@ -730,14 +747,22 @@ def resolve_disruption(
 
     t0 = time.perf_counter()
     work_data = copy.deepcopy(data)
-    orig_by_id = {g.id: copy.deepcopy(g) for g in data.schedule}
+    now_dt = datetime.fromisoformat(now)
+    auto_finalized_ids = _auto_finalize_past_games(work_data, now_dt) if auto_finalize_past_games else []
+    orig_by_id = {g.id: copy.deepcopy(g) for g in work_data.schedule}
 
     forfeited_ids, cancelled_ids = _apply_disruption_events(
         work_data, closed_field_ids, withdrawn_team_ids
     )
     movable_ids, impacted_ids, urgent_warnings, reasons = _classify_games(
-        work_data, datetime.fromisoformat(now), int(delay_minutes), preset
+        work_data, now_dt, int(delay_minutes), preset
     )
+    if auto_finalized_ids:
+        urgent_warnings.insert(
+            0,
+            f"Auto-finalized {len(auto_finalized_ids)} past scheduled game(s) ending on or before "
+            f"{now} as completed (pass auto_finalize_past_games=False to disable).",
+        )
 
     compression_tier: Optional[str] = None
     pool_game_length_minutes: Optional[int] = None
@@ -810,6 +835,7 @@ def resolve_disruption(
         impacted_ids, forfeited_ids, cancelled_ids, urgent_warnings, reasons,
         compression_tier=compression_tier,
         pool_game_length_minutes=pool_game_length_minutes,
+        auto_finalized_count=len(auto_finalized_ids),
     )
 
 
@@ -822,6 +848,7 @@ def compare_presets(
     withdrawn_team_ids: Optional[Sequence[int]] = None,
     time_limit_s: float = 5.0,
     respect_assigned_umpires: bool = False,
+    auto_finalize_past_games: bool = True,
 ) -> Dict[str, ResolutionResult]:
     """Run multiple mitigation presets side-by-side for director comparison."""
     return {
@@ -834,6 +861,7 @@ def compare_presets(
             withdrawn_team_ids=withdrawn_team_ids,
             time_limit_s=time_limit_s,
             respect_assigned_umpires=respect_assigned_umpires,
+            auto_finalize_past_games=auto_finalize_past_games,
         )
         for p in presets
     }

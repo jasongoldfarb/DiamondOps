@@ -243,6 +243,13 @@ class TestFastAPIServer(unittest.TestCase):
         self.assertIn("Ordinary Approach", r_simple_js.text)
         self.assertIn("Weighting Seeding", r_simple_js.text)
         self.assertIn("Compress & Extend", r_simple_js.text)
+        self.assertIn("Top-Seed Core Hours", r_simple_js.text)
+        self.assertNotIn("Top-Seed Prime Time", r_simple_js.text)
+
+        r_app_js = self.client.get("/static/app.js")
+        self.assertEqual(r_app_js.status_code, 200)
+        self.assertIn("Top-Seed Core Hours", r_app_js.text)
+        self.assertNotIn("Top-Seed Prime Time", r_app_js.text)
 
         r_classic = self.client.get("/classic")
         self.assertEqual(r_classic.status_code, 200)
