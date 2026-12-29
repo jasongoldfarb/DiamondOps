@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T01:45:19Z",
+  "generated_at": "2026-12-29T18:29:56Z",
   "time_limit_s": 5.0,
   "assumptions": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "category": "Shared Coaches & Umpires",
-      "detail": "2\u20133 shared head coaches and 10\u201314 certified umpires modeled with 30m turnaround and cross-complex transit buffers."
+      "detail": "2\u20133 shared head coaches and 14\u201320 certified umpires (2-umpire crews required on every pool and bracket game) modeled with 30m turnaround and cross-complex transit buffers."
     },
     {
       "category": "Game Lengths & Storms",
@@ -46,7 +46,7 @@
       },
       "part2_stage1_stage2": {
         "stage1_status": "FEASIBLE",
-        "stage1_seconds": 4.707,
+        "stage1_seconds": 4.6769,
         "stage1_errors": 0,
         "baseline": {
           "overall_avg_travel_min": 18.09,
@@ -64,11 +64,11 @@
           "validator_warning_count": 0
         },
         "optimized": {
-          "overall_avg_travel_min": 16.17,
-          "per_game_avg_travel_min": 16.24,
-          "top_seed_avg_travel_min": 13.57,
-          "p90_travel_min": 29.71,
-          "overall_prime_time_pct": 95.0,
+          "overall_avg_travel_min": 16.53,
+          "per_game_avg_travel_min": 16.23,
+          "top_seed_avg_travel_min": 12.3,
+          "p90_travel_min": 30.2,
+          "overall_prime_time_pct": 100.0,
           "top_seed_prime_time_pct": 100.0,
           "top_seed_early_or_late_games": 0,
           "dead_gap_count": 0,
@@ -79,8 +79,8 @@
           "validator_warning_count": 0
         },
         "deltas": {
-          "travel_savings_pct": 10.6,
-          "top_seed_travel_savings_pct": 18.9,
+          "travel_savings_pct": 8.6,
+          "top_seed_travel_savings_pct": 26.5,
           "top_seed_prime_time_gain_pts": 30.0,
           "top_seed_turf_gain_pts": 60.0,
           "dead_gap_delta": -5,
@@ -88,15 +88,15 @@
         },
         "umpire_assignment": {
           "status": "OPTIMAL",
-          "assigned_slots": 34,
-          "required_slots": 34,
+          "assigned_slots": 54,
+          "required_slots": 54,
           "unassigned_slots": 0,
-          "home_complex_rate": 97.1,
+          "home_complex_rate": 100.0,
           "max_daily_load": 4,
-          "solve_seconds": 1.7131
+          "solve_seconds": 1.0392
         },
         "stage2_status": "OPTIMAL",
-        "stage2_seconds": 0.0704,
+        "stage2_seconds": 0.0433,
         "stage2_errors": 0
       },
       "part3_storm_recovery": {
@@ -116,7 +116,7 @@
         "presets": {
           "minimal_churn": {
             "status": "OPTIMAL",
-            "solve_seconds": 1.1653,
+            "solve_seconds": 1.0413,
             "metrics": {
               "moved_count": 10,
               "unaffected_moved_count": 0,
@@ -127,7 +127,7 @@
               "validator_error_count": 0,
               "top_seed_avg_travel_min": 15.54,
               "top_seed_turf_pct": 50.0,
-              "solve_seconds": 1.1653,
+              "solve_seconds": 1.0413,
               "auto_finalized_count": 0
             },
             "summary": [
@@ -136,7 +136,7 @@
           },
           "compress_and_extend": {
             "status": "OPTIMAL",
-            "solve_seconds": 1.9295,
+            "solve_seconds": 1.5231,
             "metrics": {
               "moved_count": 11,
               "unaffected_moved_count": 0,
@@ -147,7 +147,7 @@
               "validator_error_count": 0,
               "top_seed_avg_travel_min": 15.54,
               "top_seed_turf_pct": 50.0,
-              "solve_seconds": 1.9295,
+              "solve_seconds": 1.5231,
               "auto_finalized_count": 0,
               "compression_tier": "Tier 3 \u2014 Severe (1h drop-dead pool)",
               "pool_game_length_minutes": 60
@@ -159,7 +159,7 @@
           },
           "protect_top_seeds": {
             "status": "OPTIMAL",
-            "solve_seconds": 1.1503,
+            "solve_seconds": 1.0527,
             "metrics": {
               "moved_count": 10,
               "unaffected_moved_count": 0,
@@ -170,7 +170,7 @@
               "validator_error_count": 0,
               "top_seed_avg_travel_min": 15.53,
               "top_seed_turf_pct": 50.0,
-              "solve_seconds": 1.1503,
+              "solve_seconds": 1.0527,
               "auto_finalized_count": 0
             },
             "summary": [
@@ -229,7 +229,7 @@
       },
       "part2_stage1_stage2": {
         "stage1_status": "FEASIBLE",
-        "stage1_seconds": 9.7369,
+        "stage1_seconds": 9.7115,
         "stage1_errors": 0,
         "baseline": {
           "overall_avg_travel_min": 18.78,
@@ -247,39 +247,39 @@
           "validator_warning_count": 27
         },
         "optimized": {
-          "overall_avg_travel_min": 16.77,
-          "per_game_avg_travel_min": 16.55,
-          "top_seed_avg_travel_min": 17.13,
-          "p90_travel_min": 29.58,
-          "overall_prime_time_pct": 85.7,
-          "top_seed_prime_time_pct": 85.7,
+          "overall_avg_travel_min": 18.21,
+          "per_game_avg_travel_min": 17.15,
+          "top_seed_avg_travel_min": 16.26,
+          "p90_travel_min": 31.04,
+          "overall_prime_time_pct": 90.5,
+          "top_seed_prime_time_pct": 90.5,
           "top_seed_early_or_late_games": 1,
-          "dead_gap_count": 3,
-          "same_complex_doubleheader_rate": 61.3,
-          "top_seed_turf_pct": 66.7,
+          "dead_gap_count": 4,
+          "same_complex_doubleheader_rate": 76.7,
+          "top_seed_turf_pct": 42.9,
           "top_seed_complex_switches": 4,
           "validator_error_count": 0,
           "validator_warning_count": 8
         },
         "deltas": {
-          "travel_savings_pct": 10.7,
-          "top_seed_travel_savings_pct": 16.8,
-          "top_seed_prime_time_gain_pts": 47.6,
-          "top_seed_turf_gain_pts": 33.4,
-          "dead_gap_delta": -18,
+          "travel_savings_pct": 3.0,
+          "top_seed_travel_savings_pct": 21.0,
+          "top_seed_prime_time_gain_pts": 52.4,
+          "top_seed_turf_gain_pts": 9.6,
+          "dead_gap_delta": -17,
           "top_seed_complex_switches_delta": -3
         },
         "umpire_assignment": {
           "status": "OPTIMAL",
-          "assigned_slots": 56,
-          "required_slots": 56,
+          "assigned_slots": 98,
+          "required_slots": 98,
           "unassigned_slots": 0,
-          "home_complex_rate": 94.6,
+          "home_complex_rate": 96.9,
           "max_daily_load": 4,
-          "solve_seconds": 5.6576
+          "solve_seconds": 4.3516
         },
         "stage2_status": "OPTIMAL",
-        "stage2_seconds": 0.1041,
+        "stage2_seconds": 0.0653,
         "stage2_errors": 0
       },
       "part3_storm_recovery": {
@@ -301,7 +301,7 @@
         "presets": {
           "minimal_churn": {
             "status": "OPTIMAL",
-            "solve_seconds": 4.5709,
+            "solve_seconds": 4.5431,
             "metrics": {
               "moved_count": 26,
               "unaffected_moved_count": 0,
@@ -312,7 +312,7 @@
               "validator_error_count": 0,
               "top_seed_avg_travel_min": 18.42,
               "top_seed_turf_pct": 40.0,
-              "solve_seconds": 4.5709,
+              "solve_seconds": 4.5431,
               "auto_finalized_count": 0
             },
             "summary": [
@@ -322,7 +322,7 @@
           },
           "compress_and_extend": {
             "status": "FEASIBLE",
-            "solve_seconds": 1.9715,
+            "solve_seconds": 1.784,
             "metrics": {
               "moved_count": 26,
               "unaffected_moved_count": 0,
@@ -333,7 +333,7 @@
               "validator_error_count": 0,
               "top_seed_avg_travel_min": 18.88,
               "top_seed_turf_pct": 35.0,
-              "solve_seconds": 1.9715,
+              "solve_seconds": 1.784,
               "auto_finalized_count": 0,
               "compression_tier": "Tier 1 \u2014 Mild (1h 30m pool)",
               "pool_game_length_minutes": 90
@@ -346,7 +346,7 @@
           },
           "protect_top_seeds": {
             "status": "OPTIMAL",
-            "solve_seconds": 4.5809,
+            "solve_seconds": 4.0583,
             "metrics": {
               "moved_count": 26,
               "unaffected_moved_count": 0,
@@ -357,7 +357,7 @@
               "validator_error_count": 0,
               "top_seed_avg_travel_min": 18.42,
               "top_seed_turf_pct": 40.0,
-              "solve_seconds": 4.5809,
+              "solve_seconds": 4.0583,
               "auto_finalized_count": 0
             },
             "summary": [

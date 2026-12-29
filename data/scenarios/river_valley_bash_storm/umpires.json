@@ -124,5 +124,59 @@
     "certified_divisions": [
       "15U"
     ]
+  },
+  {
+    "id": 15,
+    "name": "DM Ump 15",
+    "home_complex": "Northside Community Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 16,
+    "name": "DM Ump 16",
+    "home_complex": "West Des Moines Turf Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 17,
+    "name": "DM Ump 17",
+    "home_complex": "Riverfront Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 18,
+    "name": "DM Ump 18",
+    "home_complex": "Northside Community Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 19,
+    "name": "DM Ump 19",
+    "home_complex": "West Des Moines Turf Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 20,
+    "name": "DM Ump 20",
+    "home_complex": "Riverfront Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
   }
 ]

@@ -31,8 +31,7 @@ class TestUmpiresAndCLI(unittest.TestCase):
 
         ump_by_id = {u.id: u for u in data.umpires}
         for g in res.schedule:
-            expected_count = 2 if g.round != "pool_play" else 1
-            self.assertEqual(len(g.umpire_ids), expected_count, f"Game {g.id} ({g.round}) umpire count")
+            self.assertEqual(len(g.umpire_ids), 2, f"Game {g.id} ({g.round}) umpire count")
             for uid in g.umpire_ids:
                 self.assertIn(g.division, ump_by_id[uid].certified_divisions)
 
@@ -72,9 +71,10 @@ class TestUmpiresAndCLI(unittest.TestCase):
         )
         res = assign_umpires(data, time_limit_s=2.0)
         self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertEqual(res.required_slots, 6)
         self.assertEqual(res.assigned_slots, 1)
-        self.assertEqual(res.unassigned_slots, 2)
-        self.assertEqual(len(res.warnings), 2)
+        self.assertEqual(res.unassigned_slots, 5)
+        self.assertEqual(len(res.warnings), 3)
         self.assertTrue(all("Under-staffed" in w for w in res.warnings))
 
     def test_validator_flags_umpire_overlap_and_transit_buffers(self) -> None:
@@ -119,6 +119,8 @@ class TestUmpiresAndCLI(unittest.TestCase):
             umpires=[
                 Umpire(id=1, name="U1", home_complex="A"),
                 Umpire(id=2, name="U2", home_complex="A"),
+                Umpire(id=3, name="U3", home_complex="A"),
+                Umpire(id=4, name="U4", home_complex="A"),
             ],
             schedule=[
                 Game(id=1, round="pool_play", team1_id=1, team2_id=2, duration_minutes=90),
@@ -129,7 +131,7 @@ class TestUmpiresAndCLI(unittest.TestCase):
         self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"))
         self.assertIn("umpire_assignment", res.diagnostics)
         self.assertEqual(res.diagnostics["umpire_assignment"]["unassigned_slots"], 0)
-        self.assertTrue(all(g.umpire_ids for g in res.schedule))
+        self.assertTrue(all(len(g.umpire_ids) == 2 for g in res.schedule))
 
     def test_recommended_umpire_time_limit_and_multidiv_assignment(self) -> None:
         from diamondops.cpsat_stress import build_multidivision_44
@@ -144,7 +146,8 @@ class TestUmpiresAndCLI(unittest.TestCase):
         self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"))
         ua = res.diagnostics.get("umpire_assignment", {})
         self.assertIn(ua.get("status"), ("OPTIMAL", "FEASIBLE"))
-        self.assertGreaterEqual(ua.get("assigned_slots", 0), 80)
+        self.assertEqual(ua.get("required_slots"), 174)
+        self.assertGreaterEqual(ua.get("assigned_slots", 0), 160)
 
     def test_cli_all_subcommands_console_and_json(self) -> None:
         def run_cli(argv: list) -> tuple:

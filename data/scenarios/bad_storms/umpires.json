@@ -65,6 +65,60 @@
   {
     "id": 8,
     "name": "B. Hughes",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "C. Jensen",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 10,
+    "name": "L. Kowalski",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 11,
+    "name": "N. Morales",
+    "home_complex": "Riverfront Sports Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 12,
+    "name": "P. O'Brien",
+    "home_complex": "Riverfront Sports Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 13,
+    "name": "R. Patel",
+    "home_complex": "Championship Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 14,
+    "name": "E. Vance",
     "home_complex": "Riverfront Sports Complex",
     "available": true,
     "certified_divisions": [

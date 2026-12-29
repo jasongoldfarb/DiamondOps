@@ -110,8 +110,8 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(inc["type"], "weather")
         self.assertEqual(inc["affected_games"], 7)
         self.assertEqual(inc["affected_teams"], 9)
-        # Field 4 QF now has 2 umpires ([4, 10]) + Field 6 ([6]) = 3 affected umpire crews
-        self.assertEqual(inc["affected_umpire_crews"], 3)
+        # Field 4 has 2 umpires ([4, 10]) + Field 6 has 2 umpires ([6, 12]) = 4 affected umpires
+        self.assertEqual(inc["affected_umpire_crews"], 4)
         groups = storms["validation"]["field_groups"]
         error_groups = [g for g in groups if g["severity"] == "error"]
         self.assertEqual(len(error_groups), 2)
