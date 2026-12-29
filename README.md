@@ -15,15 +15,17 @@ After years around competitive **15U** travel baseball weekends, the pattern is 
 
 **DiamondOps** is an open-source, optimization-driven youth baseball tournament scheduling and storm-recovery Co-Pilot powered by **Google OR-Tools CP-SAT**.
 
+> **Project Status:** Reference implementation and Operations Research case study (local-first, MIT licensed, no active SaaS feature roadmap).
+
 ### Key Empirical Highlights
 
 | Benchmark / Proof Test | Result |
 | :--- | :--- |
 | **Live Storm Recovery (`bad_storms`, `minimal_churn`)** | CP-SAT proved global **`OPTIMAL` in `1.035s`** (`0` postponed, `5,363` cost) — **20× lower cost** than Greedy, SA `5s`, and SA `30s` (all postponed `2` games, `111,638` cost). |
 | **Tier Scaling Stress Test (`8 → 96` Teams)** | Solved **`64T / 16F / 103G`** in `29.8s` and **`96T / 24F / 151G`** in `40.4s` (`0` errors, `0` dead gaps). |
-| **Director 1 — Heartland Classic (`20T` KC, Patchwork Storm)** | Core Hours `70% → 100%`, Turf `40% → 100%`, Dead Gaps `5 → 0`; Saturday storm (`3` flooded grass fields, `+45m` hold, `2` departing umpires): Naive Shift `1` postponed vs. DiamondOps **`0` postponed in `1.93s`**. |
-| **Director 2 — River Valley Bash (`28T` IA, 3-Complex Cascade)** | Core Hours `38.1% → 85.7%`, Turf `33.3% → 66.7%`, Dead Gaps `21 → 3`; Friday storm + Team `#27` withdrawal solved `OPTIMAL` (`0` postponed, `0` errors). |
-| **Verification** | `83` unit tests (`90%–97%` threaded statement coverage across core modules), deterministic `random_seed = 13`, `< 5.0s` scenario benchmark pass. |
+| **Director 1 — Heartland Classic (`20T` KC, Patchwork Storm)** | Core Hours `70% → 100%`, Turf `40% → 100%`, Dead Gaps `5 → 0`, `54/54` 2-umpire crews; Saturday storm (`3` flooded grass fields, `+45m` hold, `2` departing umpires): Naive Shift `1` postponed vs. DiamondOps **`0` postponed in `1.52s`**. |
+| **Director 2 — River Valley Bash (`28T` IA, 3-Complex Cascade)** | Core Hours `38.1% → 90.5%`, Same-Complex DH `35.7% → 76.7%`, Dead Gaps `21 → 4`, `98/98` 2-umpire crews; Friday storm + Team `#27` withdrawal solved `OPTIMAL` (`0` postponed, `0` errors). |
+| **Verification** | `83` unit tests (`90%–97%` threaded statement coverage across core modules), 2-umpire crews on every game, deterministic `random_seed = 13`, `< 5.0s` scenario benchmark pass. |
 
 ---
 
