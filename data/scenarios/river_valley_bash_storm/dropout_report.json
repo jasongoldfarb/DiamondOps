@@ -1,0 +1,12 @@
+{
+  "report_id": "DM-DO-01",
+  "generated_at": "2026-07-24T14:00:00",
+  "withdrawn_team_ids": [
+    27
+  ],
+  "forfeit_game_ids": [
+    24,
+    31
+  ],
+  "cancelled_game_ids": []
+}

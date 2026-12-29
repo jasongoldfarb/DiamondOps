@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "name": "Courtyard Overland Park",
+    "address": "11301 Metcalf Ave, Overland Park, KS",
+    "lat": 38.9235,
+    "lng": -94.668,
+    "block_code": null,
+    "rooms_blocked": 0
+  },
+  {
+    "id": 2,
+    "name": "Hilton Garden Inn Olathe",
+    "address": "12080 S Strang Line Rd, Olathe, KS",
+    "lat": 38.9082,
+    "lng": -94.756,
+    "block_code": null,
+    "rooms_blocked": 0
+  },
+  {
+    "id": 3,
+    "name": "Holiday Inn Shawnee",
+    "address": "7050 Midland Dr, Shawnee, KS",
+    "lat": 39.0218,
+    "lng": -94.696,
+    "block_code": null,
+    "rooms_blocked": 0
+  },
+  {
+    "id": 4,
+    "name": "Sheraton Crown Center KC",
+    "address": "2345 McGee St, Kansas City, MO",
+    "lat": 39.0835,
+    "lng": -94.5812,
+    "block_code": null,
+    "rooms_blocked": 0
+  }
+]

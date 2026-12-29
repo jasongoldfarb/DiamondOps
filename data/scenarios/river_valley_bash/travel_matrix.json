@@ -1,0 +1,706 @@
+{
+  "entries": [
+    {
+      "hotel_id": -28,
+      "field_id": 1,
+      "distance_miles": 5.07,
+      "drive_minutes": 11.8
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 2,
+      "distance_miles": 5.01,
+      "drive_minutes": 11.7
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 3,
+      "distance_miles": 4.96,
+      "drive_minutes": 11.6
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 4,
+      "distance_miles": 4.9,
+      "drive_minutes": 11.5
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 5,
+      "distance_miles": 7.79,
+      "drive_minutes": 15.4
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 6,
+      "distance_miles": 7.83,
+      "drive_minutes": 15.4
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 7,
+      "distance_miles": 7.88,
+      "drive_minutes": 15.5
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 8,
+      "distance_miles": 11.43,
+      "drive_minutes": 20.2
+    },
+    {
+      "hotel_id": -28,
+      "field_id": 9,
+      "distance_miles": 11.48,
+      "drive_minutes": 20.3
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 1,
+      "distance_miles": 21.62,
+      "drive_minutes": 33.8
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 2,
+      "distance_miles": 21.56,
+      "drive_minutes": 33.7
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 3,
+      "distance_miles": 21.51,
+      "drive_minutes": 33.7
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 4,
+      "distance_miles": 21.45,
+      "drive_minutes": 33.6
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 5,
+      "distance_miles": 10.45,
+      "drive_minutes": 18.9
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 6,
+      "distance_miles": 10.4,
+      "drive_minutes": 18.9
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 7,
+      "distance_miles": 10.34,
+      "drive_minutes": 18.8
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 8,
+      "distance_miles": 10.54,
+      "drive_minutes": 19.1
+    },
+    {
+      "hotel_id": -22,
+      "field_id": 9,
+      "distance_miles": 10.51,
+      "drive_minutes": 19.0
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 1,
+      "distance_miles": 7.86,
+      "drive_minutes": 15.5
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 2,
+      "distance_miles": 7.89,
+      "drive_minutes": 15.5
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 3,
+      "distance_miles": 7.92,
+      "drive_minutes": 15.6
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 4,
+      "distance_miles": 7.95,
+      "drive_minutes": 15.6
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 5,
+      "distance_miles": 18.18,
+      "drive_minutes": 29.2
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 6,
+      "distance_miles": 18.22,
+      "drive_minutes": 29.3
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 7,
+      "distance_miles": 18.27,
+      "drive_minutes": 29.4
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 8,
+      "distance_miles": 19.53,
+      "drive_minutes": 31.0
+    },
+    {
+      "hotel_id": -21,
+      "field_id": 9,
+      "distance_miles": 19.58,
+      "drive_minutes": 31.1
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 1,
+      "distance_miles": 10.9,
+      "drive_minutes": 19.5
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 2,
+      "distance_miles": 10.85,
+      "drive_minutes": 19.5
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 3,
+      "distance_miles": 10.81,
+      "drive_minutes": 19.4
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 4,
+      "distance_miles": 10.76,
+      "drive_minutes": 19.3
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 5,
+      "distance_miles": 9.68,
+      "drive_minutes": 17.9
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 6,
+      "distance_miles": 9.69,
+      "drive_minutes": 17.9
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 7,
+      "distance_miles": 9.7,
+      "drive_minutes": 17.9
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 8,
+      "distance_miles": 6.36,
+      "drive_minutes": 13.5
+    },
+    {
+      "hotel_id": -16,
+      "field_id": 9,
+      "distance_miles": 6.41,
+      "drive_minutes": 13.5
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 1,
+      "distance_miles": 7.11,
+      "drive_minutes": 14.5
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 2,
+      "distance_miles": 7.05,
+      "drive_minutes": 14.4
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 3,
+      "distance_miles": 7.0,
+      "drive_minutes": 14.3
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 4,
+      "distance_miles": 6.95,
+      "drive_minutes": 14.3
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 5,
+      "distance_miles": 7.77,
+      "drive_minutes": 15.4
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 6,
+      "distance_miles": 7.8,
+      "drive_minutes": 15.4
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 7,
+      "distance_miles": 7.83,
+      "drive_minutes": 15.4
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 8,
+      "distance_miles": 9.39,
+      "drive_minutes": 17.5
+    },
+    {
+      "hotel_id": -8,
+      "field_id": 9,
+      "distance_miles": 9.44,
+      "drive_minutes": 17.6
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 1,
+      "distance_miles": 18.57,
+      "drive_minutes": 29.8
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 2,
+      "distance_miles": 18.51,
+      "drive_minutes": 29.7
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 3,
+      "distance_miles": 18.46,
+      "drive_minutes": 29.6
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 4,
+      "distance_miles": 18.41,
+      "drive_minutes": 29.5
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 5,
+      "distance_miles": 12.57,
+      "drive_minutes": 21.8
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 6,
+      "distance_miles": 12.54,
+      "drive_minutes": 21.7
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 7,
+      "distance_miles": 12.52,
+      "drive_minutes": 21.7
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 8,
+      "distance_miles": 2.39,
+      "drive_minutes": 8.2
+    },
+    {
+      "hotel_id": -7,
+      "field_id": 9,
+      "distance_miles": 2.35,
+      "drive_minutes": 8.1
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 1,
+      "distance_miles": 2.5,
+      "drive_minutes": 8.3
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 2,
+      "distance_miles": 2.44,
+      "drive_minutes": 8.3
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 3,
+      "distance_miles": 2.39,
+      "drive_minutes": 8.2
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 4,
+      "distance_miles": 2.33,
+      "drive_minutes": 8.1
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 5,
+      "distance_miles": 9.04,
+      "drive_minutes": 17.1
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 6,
+      "distance_miles": 9.1,
+      "drive_minutes": 17.1
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 7,
+      "distance_miles": 9.15,
+      "drive_minutes": 17.2
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 8,
+      "distance_miles": 14.36,
+      "drive_minutes": 24.1
+    },
+    {
+      "hotel_id": -2,
+      "field_id": 9,
+      "distance_miles": 14.41,
+      "drive_minutes": 24.2
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 1,
+      "distance_miles": 9.79,
+      "drive_minutes": 18.1
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 2,
+      "distance_miles": 9.73,
+      "drive_minutes": 18.0
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 3,
+      "distance_miles": 9.68,
+      "drive_minutes": 17.9
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 4,
+      "distance_miles": 9.62,
+      "drive_minutes": 17.8
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 5,
+      "distance_miles": 1.96,
+      "drive_minutes": 7.6
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 6,
+      "distance_miles": 2.0,
+      "drive_minutes": 7.7
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 7,
+      "distance_miles": 2.04,
+      "drive_minutes": 7.7
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 8,
+      "distance_miles": 9.83,
+      "drive_minutes": 18.1
+    },
+    {
+      "hotel_id": -1,
+      "field_id": 9,
+      "distance_miles": 9.86,
+      "drive_minutes": 18.1
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 1,
+      "distance_miles": 1.08,
+      "drive_minutes": 6.4
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 2,
+      "distance_miles": 1.12,
+      "drive_minutes": 6.5
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 3,
+      "distance_miles": 1.16,
+      "drive_minutes": 6.5
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 4,
+      "distance_miles": 1.2,
+      "drive_minutes": 6.6
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 5,
+      "distance_miles": 12.45,
+      "drive_minutes": 21.6
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 6,
+      "distance_miles": 12.51,
+      "drive_minutes": 21.7
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 7,
+      "distance_miles": 12.56,
+      "drive_minutes": 21.7
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 8,
+      "distance_miles": 16.89,
+      "drive_minutes": 27.5
+    },
+    {
+      "hotel_id": 1,
+      "field_id": 9,
+      "distance_miles": 16.94,
+      "drive_minutes": 27.6
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 1,
+      "distance_miles": 10.46,
+      "drive_minutes": 18.9
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 2,
+      "distance_miles": 10.4,
+      "drive_minutes": 18.9
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 3,
+      "distance_miles": 10.35,
+      "drive_minutes": 18.8
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 4,
+      "distance_miles": 10.29,
+      "drive_minutes": 18.7
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 5,
+      "distance_miles": 1.22,
+      "drive_minutes": 6.6
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 6,
+      "distance_miles": 1.26,
+      "drive_minutes": 6.7
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 7,
+      "distance_miles": 1.3,
+      "drive_minutes": 6.7
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 8,
+      "distance_miles": 9.88,
+      "drive_minutes": 18.2
+    },
+    {
+      "hotel_id": 2,
+      "field_id": 9,
+      "distance_miles": 9.91,
+      "drive_minutes": 18.2
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 1,
+      "distance_miles": 19.42,
+      "drive_minutes": 30.9
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 2,
+      "distance_miles": 19.37,
+      "drive_minutes": 30.8
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 3,
+      "distance_miles": 19.31,
+      "drive_minutes": 30.7
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 4,
+      "distance_miles": 19.26,
+      "drive_minutes": 30.7
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 5,
+      "distance_miles": 12.79,
+      "drive_minutes": 22.1
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 6,
+      "distance_miles": 12.76,
+      "drive_minutes": 22.0
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 7,
+      "distance_miles": 12.73,
+      "drive_minutes": 22.0
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 8,
+      "distance_miles": 2.98,
+      "drive_minutes": 9.0
+    },
+    {
+      "hotel_id": 3,
+      "field_id": 9,
+      "distance_miles": 2.93,
+      "drive_minutes": 8.9
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 1,
+      "distance_miles": 20.54,
+      "drive_minutes": 32.4
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 2,
+      "distance_miles": 20.49,
+      "drive_minutes": 32.3
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 3,
+      "distance_miles": 20.43,
+      "drive_minutes": 32.2
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 4,
+      "distance_miles": 20.37,
+      "drive_minutes": 32.2
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 5,
+      "distance_miles": 9.77,
+      "drive_minutes": 18.0
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 6,
+      "distance_miles": 9.71,
+      "drive_minutes": 17.9
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 7,
+      "distance_miles": 9.66,
+      "drive_minutes": 17.9
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 8,
+      "distance_miles": 8.68,
+      "drive_minutes": 16.6
+    },
+    {
+      "hotel_id": 4,
+      "field_id": 9,
+      "distance_miles": 8.64,
+      "drive_minutes": 16.5
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 1,
+      "distance_miles": 6.38,
+      "drive_minutes": 13.5
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 2,
+      "distance_miles": 6.34,
+      "drive_minutes": 13.5
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 3,
+      "distance_miles": 6.29,
+      "drive_minutes": 13.4
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 4,
+      "distance_miles": 6.25,
+      "drive_minutes": 13.3
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 5,
+      "distance_miles": 9.48,
+      "drive_minutes": 17.6
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 6,
+      "distance_miles": 9.52,
+      "drive_minutes": 17.7
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 7,
+      "distance_miles": 9.55,
+      "drive_minutes": 17.7
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 8,
+      "distance_miles": 10.56,
+      "drive_minutes": 19.1
+    },
+    {
+      "hotel_id": 5,
+      "field_id": 9,
+      "distance_miles": 10.62,
+      "drive_minutes": 19.2
+    }
+  ]
+}

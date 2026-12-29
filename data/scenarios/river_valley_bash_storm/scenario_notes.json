@@ -1,0 +1,9 @@
+{
+  "director_persona": "Director 2 \u2014 Regional 3-Complex Cascade + Team Withdrawal",
+  "flaws_modeled": [
+    "Tight 15m field turnarounds between Friday/Saturday waves",
+    "Same-organization pool collision (two Des Moines Rebels teams in Pool A)",
+    "Cross-complex switches and 3h+ dead gaps between morning and afternoon waves"
+  ],
+  "assumptions": "Des Moines metro complexes and turf/lighting specs mirror typical Midwest park layouts; hotel blocks, shared coaches, and umpire crews are simulated."
+}

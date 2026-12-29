@@ -20,8 +20,24 @@
   };
   const OPTION_ORDER = ["minimal_churn", "protect_top_seeds", "compress_and_extend"];
 
+  const DEFAULT_TOURNAMENTS = [
+    {
+      id: "omaha_classic",
+      label: "Omaha 15U Summer Classic (24T • 2 Complexes)",
+      short_label: "Omaha 15U Summer Classic",
+      baseline_scenario: "best_case",
+      storm_scenario: "bad_storms",
+      finals_day: "2026-07-19",
+      storm_cta: "Fast-Forward: Friday 1:00 PM Storm Hits →",
+      default_delay_minutes: 0,
+      default_withdrawn_team_ids: [],
+    },
+  ];
+
   const state = {
     step: 1,
+    tournaments: [...DEFAULT_TOURNAMENTS],
+    activeTournament: DEFAULT_TOURNAMENTS[0],
     bestOverview: null,
     stormOverview: null,
     s1Optimize: null,
@@ -184,8 +200,12 @@
     const ov = state.bestOverview;
     if (!ov) return;
     const k = ov.kpis;
-    $("tournamentLine").textContent = `${ov.tournament.name} • ${k.total_teams} Teams • ${k.total_fields} Fields`;
-    $("step1Summary").textContent = `${k.total_teams} teams (${k.hotel_teams} host hotel • ${k.local_teams} local) • ${k.total_fields} fields across 2 complexes • ${ov.tournament.dates.length} days.`;
+    const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
+    const complexCount = new Set((ov.fields || []).map((f) => f.complex || f.name)).size || 2;
+    $("tournamentLine").textContent = `${t.short_label} • ${k.total_teams} Teams • ${k.total_fields} Fields`;
+    $("step1Summary").textContent = `${k.total_teams} teams (${k.hotel_teams} host hotel • ${k.local_teams} local) • ${k.total_fields} fields across ${complexCount} complex${complexCount === 1 ? "" : "es"} • ${ov.tournament.dates.length} days.`;
+    if ($("toStep2Btn") && t.storm_cta) $("toStep2Btn").textContent = t.storm_cta;
+    if ($("expFields") && document.activeElement !== $("expFields")) $("expFields").value = String(k.total_fields);
 
     populateTeamSelect($("s1TeamFilter"), ov.teams, "All Teams", state.s1TeamId);
 
@@ -280,12 +300,13 @@
   }
 
   async function refreshExpansion() {
+    const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
     const g = Number($("expGuarantee").value) || 3;
     const bVal = $("expBracket").value;
     const fields = Number($("expFields").value) || 6;
     const extraH = Number($("expExtraHours").value) || 0;
     const params = new URLSearchParams({
-      scenario: "best_case",
+      scenario: t.baseline_scenario,
       guarantee: String(g),
       fields_override: String(fields),
     });
@@ -312,8 +333,9 @@
     btn.disabled = true;
     btn.textContent = "Building schedule…";
     try {
+      const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
       const data = await apiPost("/api/optimize", {
-        scenario_id: "best_case",
+        scenario_id: t.baseline_scenario,
         stage: 1,
         assign_umpires: true,
         time_limit_s: 5.0,
@@ -495,9 +517,10 @@
 
   /* ==================== STEP 2: STORM RECOVERY ==================== */
   async function ensureStormLoaded() {
+    const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
     if (!state.stormOverview) {
       try {
-        state.stormOverview = await apiGet("/api/overview?scenario=bad_storms");
+        state.stormOverview = await apiGet(`/api/overview?scenario=${encodeURIComponent(t.storm_scenario)}`);
         renderStormHeader();
       } catch (err) {
         toast(`Failed to load storm scenario: ${err.message}`, true);
@@ -545,11 +568,13 @@
     const extraClosed = Array.from(document.querySelectorAll(".extra-close-chk:checked")).map((el) => Number(el.value));
 
     try {
+      const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
       const data = await apiPost("/api/resolve", {
-        scenario_id: "bad_storms",
+        scenario_id: t.storm_scenario,
         preset: "all",
         closed_field_ids: extraClosed,
-        delay_minutes: 0,
+        delay_minutes: Number(t.default_delay_minutes || 0),
+        withdrawn_team_ids: t.default_withdrawn_team_ids || [],
         time_limit_s: 5.0,
       });
       state.resolveData = data;
@@ -713,9 +738,11 @@
     const baseSched = preset.updated_schedule || [];
     if (!state.finalsResult) return baseSched;
 
+    const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
+    const finalsDay = t.finals_day || "2026-07-19";
     // Keep Friday & Saturday storm-recovered games intact; swap in Sunday's optimized seeded bracket.
-    const sunGames = state.finalsResult.optimized_schedule.filter((g) => g.day === "2026-07-19");
-    const nonSun = baseSched.filter((g) => g.day !== "2026-07-19");
+    const sunGames = state.finalsResult.optimized_schedule.filter((g) => g.day === finalsDay);
+    const nonSun = baseSched.filter((g) => g.day !== finalsDay);
     return nonSun.concat(sunGames);
   }
 
@@ -782,7 +809,8 @@
     }
 
     if (state.finalsResult) {
-      $("finalsStatusText").textContent = `Sunday Finals locked & optimized (${state.finalsResult.status} in ${state.finalsResult.solve_seconds.toFixed(2)}s). Switch day pill to Sun, Jul 19 to see top seeds on Championship turf.`;
+      const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
+      $("finalsStatusText").textContent = `Sunday Finals locked & optimized (${state.finalsResult.status} in ${state.finalsResult.solve_seconds.toFixed(2)}s). Switch day pill to ${fmtDate(t.finals_day)} to see top seeds on Championship turf.`;
     } else {
       $("finalsStatusText").textContent = "Once Saturday pool play finishes, lock earned seeds and optimize Sunday's games onto turf fields close to team hotels & local areas.";
     }
@@ -812,10 +840,11 @@
   function buildCoachUpdateText() {
     const preset = state.resolveData && state.resolveData.presets[state.confirmedPreset];
     if (!preset) return "";
+    const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
     const meta = OPTION_META[state.confirmedPreset] || { title: state.confirmedPreset };
     const lines = [
-      `Omaha 15U Summer Classic — Schedule Update (${meta.title})`,
-      "Due to flooded grass fields, the following games have been updated:",
+      `${t.short_label} — Schedule Update (${meta.title})`,
+      "Due to weather/field changes, the following games have been updated:",
       "",
     ];
     (preset.diffs || []).forEach((d) => {
@@ -827,7 +856,7 @@
     if (state.finalsResult) {
       lines.push("", "Sunday Championship Bracket (Seeded & Optimized):");
       state.finalsResult.optimized_schedule
-        .filter((g) => g.day === "2026-07-19")
+        .filter((g) => g.day === t.finals_day)
         .sort((a, b) => (a.start_time || "").localeCompare(b.start_time || ""))
         .forEach((g) => {
           lines.push(`• ${fmtRound(g.round)}: ${g.team1_name} vs ${g.team2_name} — ${fmtDateTime(g.start_time)} at ${g.field_name}`);
@@ -841,8 +870,9 @@
     const preset = state.resolveData && state.resolveData.presets[state.confirmedPreset];
     if (!preset) return "";
     const finalById = new Map(getActiveFinalSchedule().map((g) => [g.id, g]));
+    const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
     const lines = [
-      "Omaha 15U Summer Classic — Umpire Crew Update",
+      `${t.short_label} — Umpire Crew Update`,
       "Updated assignments for moved/adjusted games:",
       "",
     ];
@@ -874,14 +904,15 @@
     btn.disabled = true;
     btn.textContent = "Optimizing Sunday…";
     try {
+      const t = state.activeTournament || DEFAULT_TOURNAMENTS[0];
       const data = await apiPost("/api/optimize", {
-        scenario_id: "best_case",
+        scenario_id: t.baseline_scenario,
         stage: 2,
         assign_umpires: true,
         time_limit_s: 5.0,
       });
       state.finalsResult = data;
-      state.s3Day = "2026-07-19";
+      state.s3Day = t.finals_day;
       renderStep3();
       toast(`Sunday Finals optimized (${data.status}) in ${data.solve_seconds.toFixed(2)}s!`);
     } catch (err) {
@@ -969,6 +1000,35 @@
     $("copyCoachBtn").addEventListener("click", () => copyText(buildCoachUpdateText(), "Coach update"));
     $("copyUmpireBtn").addEventListener("click", () => copyText(buildUmpireUpdateText(), "Umpire update"));
     $("optimizeFinalsBtn").addEventListener("click", optimizeSundayFinals);
+    const picker = $("wizardTournamentSelect");
+    if (picker) {
+      picker.addEventListener("change", (e) => selectTournament(e.target.value));
+    }
+  }
+
+  async function selectTournament(tournamentId) {
+    const found = state.tournaments.find((item) => item.id === tournamentId) || state.tournaments[0];
+    if (!found) return;
+    state.activeTournament = found;
+    state.bestOverview = null;
+    state.stormOverview = null;
+    state.s1Optimize = null;
+    state.s1Mode = "baseline";
+    state.s1Day = null;
+    state.s1TeamId = "all";
+    state.resolveData = null;
+    state.confirmedPreset = null;
+    state.finalsResult = null;
+    state.s3Day = null;
+    state.s3TeamId = "all";
+    state.s3UpdateTeamId = "all";
+    try {
+      state.bestOverview = await apiGet(`/api/overview?scenario=${encodeURIComponent(found.baseline_scenario)}`);
+      renderStep1();
+      goToStep(1);
+    } catch (err) {
+      toast(`Failed to load tournament: ${err.message}`, true);
+    }
   }
 
   async function init() {
@@ -976,7 +1036,23 @@
     try {
       const h = await apiGet("/api/health");
       $("apiReadyBadge").classList.toggle("offline", h.status !== "ok");
-      state.bestOverview = await apiGet("/api/overview?scenario=best_case");
+      try {
+        const wt = await apiGet("/api/wizard-tournaments");
+        if (wt && Array.isArray(wt.tournaments) && wt.tournaments.length) {
+          state.tournaments = wt.tournaments;
+          state.activeTournament = wt.tournaments[0];
+        }
+      } catch (_err) {
+        state.tournaments = [...DEFAULT_TOURNAMENTS];
+      }
+      const picker = $("wizardTournamentSelect");
+      if (picker) {
+        picker.innerHTML = state.tournaments
+          .map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`)
+          .join("");
+        picker.value = state.activeTournament.id;
+      }
+      state.bestOverview = await apiGet(`/api/overview?scenario=${encodeURIComponent(state.activeTournament.baseline_scenario)}`);
       renderStep1();
     } catch (err) {
       $("apiReadyBadge").classList.add("offline");

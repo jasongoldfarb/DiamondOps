@@ -29,6 +29,10 @@ class TestWebAPI(unittest.TestCase):
                 "bad_storms",
                 "team_dropouts",
                 "confusing_play",
+                "heartland_classic",
+                "heartland_classic_storm",
+                "river_valley_bash",
+                "river_valley_bash_storm",
                 "legacy_messy_baseline",
             ],
         )
@@ -45,6 +49,10 @@ class TestWebAPI(unittest.TestCase):
             "bad_storms",
             "team_dropouts",
             "confusing_play",
+            "heartland_classic",
+            "heartland_classic_storm",
+            "river_valley_bash",
+            "river_valley_bash_storm",
             "legacy_messy_baseline",
         ):
             payload = get_overview(sid)
@@ -232,8 +240,14 @@ class TestFastAPIServer(unittest.TestCase):
         self.assertIn("Copy Umpire Update", r_index.text)
         self.assertIn("Optimize Sunday Finals", r_index.text)
         self.assertIn("/classic", r_index.text)
+        self.assertIn("wizardTournamentSelect", r_index.text)
         self.assertNotIn('id="delayPills"', r_index.text)
         self.assertNotIn("Extra Delay", r_index.text)
+
+        r_wt = self.client.get("/api/wizard-tournaments")
+        self.assertEqual(r_wt.status_code, 200)
+        wt_ids = [t["id"] for t in r_wt.json()["tournaments"]]
+        self.assertEqual(wt_ids, ["omaha_classic", "heartland_classic", "river_valley_bash"])
 
         r_simple_css = self.client.get("/static/simple.css")
         self.assertEqual(r_simple_css.status_code, 200)
@@ -278,7 +292,7 @@ class TestFastAPIServer(unittest.TestCase):
 
         r_scenarios = self.client.get("/api/scenarios")
         self.assertEqual(r_scenarios.status_code, 200)
-        self.assertEqual(len(r_scenarios.json()["scenarios"]), 5)
+        self.assertEqual(len(r_scenarios.json()["scenarios"]), 9)
 
         r_ov = self.client.get("/api/overview?scenario=best_case")
         self.assertEqual(r_ov.status_code, 200)
@@ -332,6 +346,27 @@ class TestFastAPIServer(unittest.TestCase):
 
         r_res_bad = self.client.post("/api/resolve", json={"scenario_id": "bad_storms", "preset": "nope"})
         self.assertEqual(r_res_bad.status_code, 400)
+
+        # Verify both simulated local-director tournaments resolve cleanly via API
+        r_hc = self.client.post(
+            "/api/resolve",
+            json={"scenario_id": "heartland_classic_storm", "preset": "all", "delay_minutes": 45, "time_limit_s": 5.0},
+        )
+        self.assertEqual(r_hc.status_code, 200)
+        self.assertEqual(r_hc.json()["recommendation"]["preset"], "compress_and_extend")
+
+        r_rv = self.client.post(
+            "/api/resolve",
+            json={
+                "scenario_id": "river_valley_bash_storm",
+                "preset": "minimal_churn",
+                "delay_minutes": 60,
+                "withdrawn_team_ids": [27],
+                "time_limit_s": 5.0,
+            },
+        )
+        self.assertEqual(r_rv.status_code, 200)
+        self.assertEqual(r_rv.json()["presets"]["minimal_churn"]["metrics"]["validator_error_count"], 0)
 
     def test_cli_serve_command_dispatch(self) -> None:
         parser = build_parser()

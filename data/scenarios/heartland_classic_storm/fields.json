@@ -1,0 +1,98 @@
+[
+  {
+    "id": 1,
+    "name": "Overland Turf Park - Field 1",
+    "address": "12400 Pflumm Rd, Overland Park, KS",
+    "active": true,
+    "lat": 38.9035,
+    "lng": -94.742,
+    "complex": "Overland Turf Park",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Overland Turf Park - Field 2",
+    "address": "12400 Pflumm Rd, Overland Park, KS",
+    "active": true,
+    "lat": 38.9038,
+    "lng": -94.7412,
+    "complex": "Overland Turf Park",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Overland Turf Park - Field 3",
+    "address": "12400 Pflumm Rd, Overland Park, KS",
+    "active": true,
+    "lat": 38.9041,
+    "lng": -94.7404,
+    "complex": "Overland Turf Park",
+    "surface": "turf",
+    "status": "open",
+    "has_lights": true,
+    "curfew_hour": 22,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Shawnee Park Diamonds - Field 4",
+    "address": "19200 W 63rd St, Shawnee, KS",
+    "active": false,
+    "lat": 39.0195,
+    "lng": -94.805,
+    "complex": "Shawnee Park Diamonds",
+    "surface": "grass",
+    "status": "closed - flooding",
+    "has_lights": false,
+    "curfew_hour": 20,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Shawnee Park Diamonds - Field 5",
+    "address": "19200 W 63rd St, Shawnee, KS",
+    "active": false,
+    "lat": 39.0198,
+    "lng": -94.8042,
+    "complex": "Shawnee Park Diamonds",
+    "surface": "grass",
+    "status": "closed - flooding",
+    "has_lights": false,
+    "curfew_hour": 20,
+    "allowed_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Shawnee Park Diamonds - Field 6",
+    "address": "19200 W 63rd St, Shawnee, KS",
+    "active": false,
+    "lat": 39.0201,
+    "lng": -94.8034,
+    "complex": "Shawnee Park Diamonds",
+    "surface": "grass",
+    "status": "closed - flooding",
+    "has_lights": false,
+    "curfew_hour": 20,
+    "allowed_divisions": [
+      "15U"
+    ]
+  }
+]

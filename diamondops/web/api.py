@@ -52,6 +52,38 @@ SCENARIO_REGISTRY: Dict[str, Dict[str, Any]] = {
         "is_legacy": False,
         "badge": "Tiebreaker Lab",
     },
+    "heartland_classic": {
+        "id": "heartland_classic",
+        "label": "Director 1: Heartland Turf & Park Classic (KC 15U)",
+        "description": "Simulated 20-team KC suburban tournament (2 complexes / 6 fields, 3-game guarantee) with manual dead gaps and cross-complex switches.",
+        "path": REPO_ROOT / "data" / "scenarios" / "heartland_classic",
+        "is_legacy": False,
+        "badge": "Director 1",
+    },
+    "heartland_classic_storm": {
+        "id": "heartland_classic_storm",
+        "label": "Director 1 Storm: Heartland Patchwork Flooding",
+        "description": "Saturday 11:30 AM storm floods Complex B grass fields (+45m lightning hold, 2 departing umpires).",
+        "path": REPO_ROOT / "data" / "scenarios" / "heartland_classic_storm",
+        "is_legacy": False,
+        "badge": "Director 1 Crisis",
+    },
+    "river_valley_bash": {
+        "id": "river_valley_bash",
+        "label": "Director 2: River Valley Summer Bash (Des Moines 15U)",
+        "description": "Simulated 28-team regional tournament (3 complexes / 9 fields, 4-game guarantee) with tight 15m turnarounds and a Pool A org collision.",
+        "path": REPO_ROOT / "data" / "scenarios" / "river_valley_bash",
+        "is_legacy": False,
+        "badge": "Director 2",
+    },
+    "river_valley_bash_storm": {
+        "id": "river_valley_bash_storm",
+        "label": "Director 2 Storm: River Valley Cascade + Dropout",
+        "description": "Friday 2:00 PM storm (+60m hold, Complex C flooded) combined with Team #27 withdrawal.",
+        "path": REPO_ROOT / "data" / "scenarios" / "river_valley_bash_storm",
+        "is_legacy": False,
+        "badge": "Director 2 Crisis",
+    },
     "legacy_messy_baseline": {
         "id": "legacy_messy_baseline",
         "label": "Import Audit: Broken 84-Team Schedule",
@@ -61,6 +93,47 @@ SCENARIO_REGISTRY: Dict[str, Dict[str, Any]] = {
         "badge": "Import Audit",
     },
 }
+
+WIZARD_TOURNAMENTS: List[Dict[str, Any]] = [
+    {
+        "id": "omaha_classic",
+        "label": "Omaha 15U Summer Classic (24T • 2 Complexes)",
+        "short_label": "Omaha 15U Summer Classic",
+        "baseline_scenario": "best_case",
+        "storm_scenario": "bad_storms",
+        "finals_day": "2026-07-19",
+        "storm_cta": "Fast-Forward: Friday 1:00 PM Storm Hits →",
+        "default_delay_minutes": 0,
+        "default_withdrawn_team_ids": [],
+    },
+    {
+        "id": "heartland_classic",
+        "label": "Director 1: Heartland Turf & Park Classic (20T • KC)",
+        "short_label": "Heartland Turf & Park Classic",
+        "baseline_scenario": "heartland_classic",
+        "storm_scenario": "heartland_classic_storm",
+        "finals_day": "2026-06-21",
+        "storm_cta": "Fast-Forward: Saturday 11:30 AM Storm Hits →",
+        "default_delay_minutes": 45,
+        "default_withdrawn_team_ids": [],
+    },
+    {
+        "id": "river_valley_bash",
+        "label": "Director 2: River Valley Summer Bash (28T • Des Moines)",
+        "short_label": "River Valley Summer Bash",
+        "baseline_scenario": "river_valley_bash",
+        "storm_scenario": "river_valley_bash_storm",
+        "finals_day": "2026-07-26",
+        "storm_cta": "Fast-Forward: Friday 2:00 PM Storm + Dropout →",
+        "default_delay_minutes": 60,
+        "default_withdrawn_team_ids": [27],
+    },
+]
+
+
+def list_wizard_tournaments() -> List[Dict[str, Any]]:
+    return [dict(item) for item in WIZARD_TOURNAMENTS]
+
 
 VALID_FORFEIT_POLICIES = ("forfeit_wl_only", "void_withdrawn", "forfeit_full")
 VALID_RANKING_METRICS = ("win_pct", "points")

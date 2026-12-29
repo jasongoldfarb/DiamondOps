@@ -1,0 +1,9 @@
+{
+  "director_persona": "Director 1 \u2014 Suburban KC Weekend (Patchwork Storm + Umpire Attrition)",
+  "flaws_modeled": [
+    "3h+ Saturday dead gaps between morning and afternoon pool games",
+    "Same-day cross-complex switches (Overland Turf Park <-> Shawnee Park Diamonds)",
+    "Top seeds assigned to 8:00 AM unlighted grass fields"
+  ],
+  "assumptions": "Park complexes and turf/lighting profiles are realistic KC suburban layouts; team hotels, shared coaches, and umpire rosters are simulated for Co-Pilot evaluation."
+}

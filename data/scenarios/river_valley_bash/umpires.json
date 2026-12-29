@@ -1,0 +1,128 @@
+[
+  {
+    "id": 1,
+    "name": "DM Ump 1",
+    "home_complex": "West Des Moines Turf Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "DM Ump 2",
+    "home_complex": "Riverfront Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "DM Ump 3",
+    "home_complex": "Northside Community Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "DM Ump 4",
+    "home_complex": "West Des Moines Turf Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "DM Ump 5",
+    "home_complex": "Riverfront Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "DM Ump 6",
+    "home_complex": "Northside Community Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "DM Ump 7",
+    "home_complex": "West Des Moines Turf Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "DM Ump 8",
+    "home_complex": "Riverfront Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "DM Ump 9",
+    "home_complex": "Northside Community Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 10,
+    "name": "DM Ump 10",
+    "home_complex": "West Des Moines Turf Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 11,
+    "name": "DM Ump 11",
+    "home_complex": "Riverfront Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 12,
+    "name": "DM Ump 12",
+    "home_complex": "Northside Community Diamonds",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 13,
+    "name": "DM Ump 13",
+    "home_complex": "West Des Moines Turf Complex",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  },
+  {
+    "id": 14,
+    "name": "DM Ump 14",
+    "home_complex": "Riverfront Park",
+    "available": true,
+    "certified_divisions": [
+      "15U"
+    ]
+  }
+]

@@ -15,6 +15,7 @@ from diamondops.web.api import (
     SCENARIO_REGISTRY,
     get_overview,
     list_scenarios,
+    list_wizard_tournaments,
     run_optimize,
     run_resolve,
     run_seeding,
@@ -115,6 +116,10 @@ def create_app() -> FastAPI:
     @application.get("/api/scenarios")
     def scenarios() -> Response:
         return StrictJSONResponse({"scenarios": list_scenarios()})
+
+    @application.get("/api/wizard-tournaments")
+    def wizard_tournaments() -> Response:
+        return StrictJSONResponse({"tournaments": list_wizard_tournaments()})
 
     @application.get("/api/overview")
     def overview(
