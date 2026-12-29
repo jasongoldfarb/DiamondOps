@@ -12,7 +12,7 @@ class TestValidatorAndScenarios(unittest.TestCase):
         self.assertEqual(len(data.teams), 24)
         self.assertEqual(len(data.fields), 6)
         self.assertEqual(len(data.hotels), 5)
-        self.assertEqual(len(data.umpires), 8)
+        self.assertEqual(len(data.umpires), 14)
         self.assertEqual(len(data.schedule), 43)
         self.assertIsNotNone(data.travel_matrix)
         # (5 hotels + 2 local team origins) * 6 fields = 42

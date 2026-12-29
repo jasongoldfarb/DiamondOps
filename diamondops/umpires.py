@@ -62,11 +62,12 @@ def assign_umpires(
     transit_buffer_minutes: int = 30,
     max_daily_games: int = 4,
     bracket_umpires: int = 2,
-    pool_umpires: int = 1,
+    pool_umpires: int = 2,
     time_limit_s: Optional[float] = None,
 ) -> UmpireAssignmentResult:
     """
     Assign certified umpires across games using OR-Tools CP-SAT.
+    Every active game (pool play and bracket) requires 2 certified umpires by default.
     Enforces hard no-overlap + inter-complex transit buffers, keeps umpires at their
     home complex when possible, balances daily/total workload, and emits soft warnings
     instead of returning INFEASIBLE if a peak timeslot is under-staffed.

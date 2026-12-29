@@ -250,8 +250,8 @@ def build_heartland_classic() -> Tuple[TournamentData, TournamentData, Dict[int,
     ]
 
     umpires = [
-        Umpire(id=i + 1, name=f"KC Ump {i + 1}", home_complex="Overland Turf Park" if i < 5 else "Shawnee Park Diamonds", certified_divisions=["15U"])
-        for i in range(10)
+        Umpire(id=i + 1, name=f"KC Ump {i + 1}", home_complex="Overland Turf Park" if i < 7 else "Shawnee Park Diamonds", certified_divisions=["15U"])
+        for i in range(14)
     ]
 
     by_pool: Dict[str, List[int]] = defaultdict(list)
@@ -379,7 +379,7 @@ def build_heartland_classic() -> Tuple[TournamentData, TournamentData, Dict[int,
             f.active = False
             f.status = "closed - flooding"
     for u in storm.umpires:
-        if u.id in (9, 10):
+        if u.id in (13, 14):
             u.available = False
 
     completed_ids: List[int] = []
@@ -501,7 +501,7 @@ def build_river_valley_bash() -> Tuple[TournamentData, TournamentData, Dict[int,
     complexes = ["West Des Moines Turf Complex", "Riverfront Park", "Northside Community Diamonds"]
     umpires = [
         Umpire(id=i + 1, name=f"DM Ump {i + 1}", home_complex=complexes[i % 3], certified_divisions=["15U"])
-        for i in range(14)
+        for i in range(20)
     ]
 
     by_pool: Dict[str, List[int]] = defaultdict(list)
@@ -1004,7 +1004,7 @@ def run_director_proof_test(
             },
             {
                 "category": "Shared Coaches & Umpires",
-                "detail": "2–3 shared head coaches and 10–14 certified umpires modeled with 30m turnaround and cross-complex transit buffers.",
+                "detail": "2–3 shared head coaches and 14–20 certified umpires (2-umpire crews required on every pool and bracket game) modeled with 30m turnaround and cross-complex transit buffers.",
             },
             {
                 "category": "Game Lengths & Storms",

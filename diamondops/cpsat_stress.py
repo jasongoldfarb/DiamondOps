@@ -185,7 +185,7 @@ def build_tier_tournament(num_teams: int, num_fields: int, all_unlighted: bool =
         ))
     umpires = [
         Umpire(id=i + 1, name=f"Ump {i + 1}", home_complex=fields[i % num_fields].complex, certified_divisions=["15U"])
-        for i in range(max(4, num_fields + 4))
+        for i in range(max(6, 2 * num_fields + 4))
     ]
 
     by_pool: Dict[str, List[int]] = defaultdict(list)
@@ -289,10 +289,10 @@ def build_multidivision_44(overload_coach: bool = False) -> TournamentData:
         Umpire(
             id=i + 1,
             name=f"MD Ump {i + 1}",
-            home_complex="Hub" if i < 6 else "East",
-            certified_divisions=["12U", "14U"] if i < 4 else (["14U", "15U"] if i < 10 else ["12U", "14U", "15U"]),
+            home_complex="Hub" if i < 14 else "East",
+            certified_divisions=["12U", "14U"] if i < 8 else (["14U", "15U"] if i < 20 else ["12U", "14U", "15U"]),
         )
-        for i in range(14)
+        for i in range(28)
     ]
     matrix = build_travel_matrix(hotels, fields, teams=teams)
     cfg = TournamentConfig(name="Multi-Division 44T", location="Omaha, NE", dates=dates, divisions=["12U", "14U", "15U"], buffer_minutes=30, start_hour=8.0, end_hour=21.0, unlit_curfew_hour=20.5)

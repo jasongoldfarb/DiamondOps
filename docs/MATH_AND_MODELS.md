@@ -1,6 +1,6 @@
 # DiamondOps — Math, Optimization Weights & Architecture Reference
 
-This document explains every formula, threshold, constraint, and optimization weight across DiamondOps—plus worked examples from the default **Omaha 15U Summer Classic** (`24` teams: `22` host hotel + `2` local, `6` fields across `2` complexes, `10` umpires, `3` days).
+This document explains every formula, threshold, constraint, and optimization weight across DiamondOps—plus worked examples from the default **Omaha 15U Summer Classic** (`24` teams: `22` host hotel + `2` local, `6` fields across `2` complexes, `14` umpires with 2-umpire crews on every game, `3` days).
 
 > **Note:** DiamondOps intentionally keeps the Simple 3-Step Director Wizard (`/`) focused on operations. All underlying math and worked examples live here.
 
@@ -239,7 +239,7 @@ Source: [`diamondops/offline.py`](../diamondops/offline.py), [`diamondops/web/ap
 
 Source: [`diamondops/umpires.py`](../diamondops/umpires.py)
 
-- **Staffing:** **`2` umpires** for **all bracket games** (quarterfinals, semifinals, championship) and **`1` umpire** for pool play.
+- **Staffing:** **`2` umpires** required for **every game** (all pool play and bracket games: quarterfinals, semifinals, championship).
 - **Hard constraints:** Division certification, no overlap, same-complex turnaround (`buffer_minutes`), and **`30m` cross-complex transit buffer**.
 - **Soft penalty hierarchy:**
 

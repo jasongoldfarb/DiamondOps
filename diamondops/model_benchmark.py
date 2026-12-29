@@ -903,7 +903,7 @@ def build_holdout_kc_uneven_32() -> TournamentData:
             home_address="KC Metro" if is_local else None,
             head_coach=coach,
         ))
-    umpires = [Umpire(id=i, name=f"KC Ump {i}", home_complex="Metro Hub" if i <= 6 else "East Creek", certified_divisions=["15U"]) for i in range(1, 13)]
+    umpires = [Umpire(id=i, name=f"KC Ump {i}", home_complex="Metro Hub" if i <= 9 else "East Creek", certified_divisions=["15U"]) for i in range(1, 19)]
 
     by_pool: Dict[str, List[int]] = defaultdict(list)
     for t in teams:
@@ -1022,7 +1022,7 @@ def build_scalable_tournament(num_teams: int) -> TournamentData:
         ))
     umpires = [
         Umpire(id=i + 1, name=f"Ump {i + 1}", home_complex=fields[i % num_fields].complex, certified_divisions=["15U"])
-        for i in range(num_fields + 4)
+        for i in range(2 * num_fields + 4)
     ]
 
     by_pool: Dict[str, List[int]] = defaultdict(list)

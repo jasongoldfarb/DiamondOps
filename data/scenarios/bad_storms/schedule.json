@@ -12,7 +12,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      1
+      1,
+      7
     ],
     "status": "completed",
     "result": {
@@ -42,7 +43,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      2
+      2,
+      8
     ],
     "status": "completed",
     "result": {
@@ -72,7 +74,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      3
+      3,
+      9
     ],
     "status": "completed",
     "result": {
@@ -102,7 +105,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      4
+      4,
+      10
     ],
     "status": "completed",
     "result": {
@@ -132,7 +136,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      5
+      5,
+      11
     ],
     "status": "completed",
     "result": {
@@ -162,7 +167,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      6
+      6,
+      12
     ],
     "status": "completed",
     "result": {
@@ -192,7 +198,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      1
+      1,
+      7
     ],
     "status": "completed",
     "result": {
@@ -222,7 +229,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      2
+      2,
+      8
     ],
     "status": "completed",
     "result": {
@@ -252,7 +260,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      3
+      3,
+      9
     ],
     "status": "completed",
     "result": {
@@ -282,7 +291,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      4
+      4,
+      10
     ],
     "status": "completed",
     "result": {
@@ -312,7 +322,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      5
+      5,
+      11
     ],
     "status": "completed",
     "result": {
@@ -342,7 +353,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      6
+      6,
+      12
     ],
     "status": "completed",
     "result": {
@@ -372,7 +384,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      1
+      1,
+      7
     ],
     "status": "in_progress",
     "result": null,
@@ -392,7 +405,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      2
+      2,
+      8
     ],
     "status": "in_progress",
     "result": null,
@@ -412,7 +426,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      3
+      3,
+      9
     ],
     "status": "in_progress",
     "result": null,
@@ -432,7 +447,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      4
+      4,
+      10
     ],
     "status": "in_progress",
     "result": null,
@@ -452,7 +468,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      5
+      5,
+      11
     ],
     "status": "in_progress",
     "result": null,
@@ -472,7 +489,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      6
+      6,
+      12
     ],
     "status": "in_progress",
     "result": null,
@@ -492,7 +510,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      1
+      1,
+      7
     ],
     "status": "scheduled",
     "result": null,
@@ -512,7 +531,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      2
+      2,
+      8
     ],
     "status": "scheduled",
     "result": null,
@@ -532,7 +552,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      3
+      3,
+      9
     ],
     "status": "scheduled",
     "result": null,
@@ -552,7 +573,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      4
+      4,
+      10
     ],
     "status": "scheduled",
     "result": null,
@@ -572,7 +594,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      5
+      5,
+      11
     ],
     "status": "scheduled",
     "result": null,
@@ -592,7 +615,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      6
+      6,
+      12
     ],
     "status": "scheduled",
     "result": null,
@@ -612,7 +636,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      1
+      1,
+      7
     ],
     "status": "scheduled",
     "result": null,
@@ -632,7 +657,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      2
+      2,
+      8
     ],
     "status": "scheduled",
     "result": null,
@@ -652,7 +678,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      3
+      3,
+      9
     ],
     "status": "scheduled",
     "result": null,
@@ -672,7 +699,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      4
+      4,
+      10
     ],
     "status": "scheduled",
     "result": null,
@@ -692,7 +720,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      5
+      5,
+      11
     ],
     "status": "scheduled",
     "result": null,
@@ -712,7 +741,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      6
+      6,
+      12
     ],
     "status": "scheduled",
     "result": null,
@@ -732,7 +762,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      1
+      1,
+      7
     ],
     "status": "scheduled",
     "result": null,
@@ -752,7 +783,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      2
+      2,
+      8
     ],
     "status": "scheduled",
     "result": null,
@@ -772,7 +804,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      3
+      3,
+      9
     ],
     "status": "scheduled",
     "result": null,
@@ -792,7 +825,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      4
+      4,
+      10
     ],
     "status": "scheduled",
     "result": null,
@@ -812,7 +846,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      5
+      5,
+      11
     ],
     "status": "scheduled",
     "result": null,
@@ -832,7 +867,8 @@
     "team1_placeholder": null,
     "team2_placeholder": null,
     "umpire_ids": [
-      6
+      6,
+      12
     ],
     "status": "scheduled",
     "result": null,

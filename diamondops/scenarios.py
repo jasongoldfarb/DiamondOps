@@ -145,6 +145,8 @@ def _base_fields() -> List[Field]:
 
 
 def _base_umpires() -> List[Umpire]:
+    # 14 certified 15U umpires (9 at 4-field Championship Complex, 5 at 2-field Riverfront)
+    # supports 2-umpire crews across all 6 concurrent fields (12 active + 2 backup umpires).
     return [
         Umpire(id=1, name="M. Alvarez", home_complex="Championship Complex", certified_divisions=["15U"]),
         Umpire(id=2, name="D. Brooks", home_complex="Championship Complex", certified_divisions=["15U"]),
@@ -153,7 +155,13 @@ def _base_umpires() -> List[Umpire]:
         Umpire(id=5, name="T. Ellison", home_complex="Riverfront Sports Complex", certified_divisions=["15U"]),
         Umpire(id=6, name="J. Foster", home_complex="Riverfront Sports Complex", certified_divisions=["15U"]),
         Umpire(id=7, name="S. Grant", home_complex="Championship Complex", certified_divisions=["15U"]),
-        Umpire(id=8, name="B. Hughes", home_complex="Riverfront Sports Complex", certified_divisions=["15U"]),
+        Umpire(id=8, name="B. Hughes", home_complex="Championship Complex", certified_divisions=["15U"]),
+        Umpire(id=9, name="C. Jensen", home_complex="Championship Complex", certified_divisions=["15U"]),
+        Umpire(id=10, name="L. Kowalski", home_complex="Championship Complex", certified_divisions=["15U"]),
+        Umpire(id=11, name="N. Morales", home_complex="Riverfront Sports Complex", certified_divisions=["15U"]),
+        Umpire(id=12, name="P. O'Brien", home_complex="Riverfront Sports Complex", certified_divisions=["15U"]),
+        Umpire(id=13, name="R. Patel", home_complex="Championship Complex", certified_divisions=["15U"]),
+        Umpire(id=14, name="E. Vance", home_complex="Riverfront Sports Complex", certified_divisions=["15U"]),
     ]
 
 
@@ -328,7 +336,7 @@ def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
                     "team2_id": t2_id,
                     "team1_placeholder": None,
                     "team2_placeholder": None,
-                    "umpire_ids": [field_idx],
+                    "umpire_ids": [field_idx, field_idx + 6],
                     "status": "scheduled",
                     "result": None,
                     "feeder_game1_id": None,
