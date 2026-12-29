@@ -49,6 +49,13 @@ def _games_conflict_for_umpire(
     return gap_min < required_gap
 
 
+def recommended_umpire_time_limit(num_games: int) -> float:
+    """Auto-scale umpire CP-SAT time limit proportionally with game count."""
+    if num_games <= 45:
+        return 2.0
+    return round(max(2.0, min(15.0, num_games * 0.12)), 2)
+
+
 def assign_umpires(
     data: TournamentData,
     schedule: Optional[List[Game]] = None,
@@ -56,7 +63,7 @@ def assign_umpires(
     max_daily_games: int = 4,
     bracket_umpires: int = 2,
     pool_umpires: int = 1,
-    time_limit_s: float = 2.0,
+    time_limit_s: Optional[float] = None,
 ) -> UmpireAssignmentResult:
     """
     Assign certified umpires across games using OR-Tools CP-SAT.
@@ -171,7 +178,12 @@ def assign_umpires(
 
     model.Minimize(sum(objective_terms))
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = max(0.25, float(time_limit_s) - 0.35)
+    eff_time_limit = (
+        recommended_umpire_time_limit(len(target_games))
+        if time_limit_s is None
+        else float(time_limit_s)
+    )
+    solver.parameters.max_time_in_seconds = max(0.25, eff_time_limit - 0.35)
     solver.parameters.num_search_workers = 4
     solver.parameters.interleave_search = True
     solver.parameters.random_seed = 13

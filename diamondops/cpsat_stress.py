@@ -540,7 +540,7 @@ def run_pillar_4_adversarial_and_determinism(quick: bool = False) -> Dict[str, A
         rng.shuffle(perm.teams)
         rng.shuffle(perm.fields)
         rng.shuffle(perm.schedule)
-        r = optimize_stage1(perm, time_limit_s=2.0 if quick else 5.0)
+        r = optimize_stage1(perm, time_limit_s=10.0, max_deterministic_time=1.0 if quick else 3.0)
         sig = tuple((g.id, g.field_id, g.start_time) for g in sorted(r.schedule, key=lambda x: x.id))
         signatures.add(sig)
         objs.add(r.objective_value)
@@ -669,7 +669,7 @@ def render_stress_markdown(payload: Dict[str, Any]) -> str:
         "",
         "## Pillar 3 — Real-World Tournament Tier Scaling (`8 → 96` Teams)",
         "",
-        "| Tier | Teams | Fields | Games | Mode | Status | Time (s) | Prime % | Avg Trip (m) | Dead Gaps | Errors |",
+        "| Tier | Teams | Fields | Games | Mode | Status | Time (s) | Core Hours % | Avg Trip (m) | Dead Gaps | Errors |",
         "| :--- | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
     ])
     for r in p3:
@@ -697,7 +697,7 @@ def render_stress_markdown(payload: Dict[str, Any]) -> str:
         "",
         "## Pillar 5 — Weight Sensitivity & Pareto Frontier (`best_case`)",
         "",
-        "| Profile | Status | Time (s) | Prime % | Top Prime % | Avg Trip (m) | Top Trip (m) | Dead Gaps | Switches | Errors |",
+        "| Profile | Status | Time (s) | Core Hours % | Top Core Hours % | Avg Trip (m) | Top Trip (m) | Dead Gaps | Switches | Errors |",
         "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ])
     for r in p5:
@@ -725,7 +725,7 @@ def render_stress_markdown(payload: Dict[str, Any]) -> str:
         "",
         "### Confirmed Pass (No Action Needed)",
         "",
-        "- **Weight plateau robustness** — Perturbing default `OptimizationWeights` by `±30%` produced identical `100%` prime-time / `4`-gap schedules (zero brittle weight cliffs), while extreme `Travel-First` intentionally traded prime time (`86.1%`) for lower dead gaps (`3`).",
+        "- **Weight plateau robustness** — Perturbing default `OptimizationWeights` by `±30%` produced identical `100%` core-hours / `4`-gap schedules (zero brittle weight cliffs), while extreme `Travel-First` intentionally traded core hours (`86.1%`) for lower dead gaps (`3`).",
         "",
     ])
     return "\n".join(lines)

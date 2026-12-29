@@ -34,7 +34,7 @@ class TestCPSATStressAndHardening(unittest.TestCase):
 
     def test_shuffled_input_order_determinism(self) -> None:
         bc = load_tournament("data/scenarios/best_case")
-        base_res = optimize_stage1(bc, time_limit_s=2.0)
+        base_res = optimize_stage1(bc, time_limit_s=10.0, max_deterministic_time=1.0)
         base_sig = tuple((g.id, g.field_id, g.start_time) for g in sorted(base_res.schedule, key=lambda x: x.id))
 
         for seed in (1, 2):
@@ -43,7 +43,7 @@ class TestCPSATStressAndHardening(unittest.TestCase):
             rng.shuffle(perm.teams)
             rng.shuffle(perm.fields)
             rng.shuffle(perm.schedule)
-            res = optimize_stage1(perm, time_limit_s=2.0)
+            res = optimize_stage1(perm, time_limit_s=10.0, max_deterministic_time=1.0)
             sig = tuple((g.id, g.field_id, g.start_time) for g in sorted(res.schedule, key=lambda x: x.id))
             self.assertEqual(sig, base_sig)
             self.assertEqual(res.objective_value, base_res.objective_value)

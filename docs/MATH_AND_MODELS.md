@@ -169,7 +169,7 @@ Source: [`diamondops/scheduler.py`](../diamondops/scheduler.py), [`diamondops/va
 
 ### Hard Constraints (Zero Violations Allowed)
 
-- Discretization: `15m` ticks (`96` ticks/day), **`30m` default start stride** (packs `105m + 30m` into `2h 30m` waves inside `< 5s`: `100%` prime time, `4` dead gaps vs. `24` baseline). Passing `start_stride_minutes=15` with a `10s` solve budget hits **`0` dead gaps** in `~8.2s` (while `15m` at `5s` stalls at the warm-start hint).
+- Discretization: `15m` ticks (`96` ticks/day), **`30m` default start stride** (packs `105m + 30m` into `2h 30m` waves inside `< 5s`: `100%` core hours, `4` dead gaps vs. `24` baseline). Passing `start_stride_minutes=15` with a `10s` solve budget hits **`0` dead gaps** in `~8.2s` (while `15m` at `5s` stalls at the warm-start hint).
 - Zero overlap on **fields** (`+ buffer_minutes = 30m`), **teams** (`+ 30m` rest), **shared coaches** (`+ 30m` transit), and **umpires**.
 - Field curfews honoring `has_lights`, `curfew_hour`, and `config.unlit_curfew_hour` (`20.5` default).
 - **Finals protection (`semifinal` / `championship`):** Always full game length, restricted to **lighted fields** when available, and permitted to run late up to each lighted field's `curfew_hour` (`22:00`).
@@ -182,7 +182,7 @@ Hierarchy: **`Time > Travel > Surface + Stickiness`**
 
 | Weight | Value | Purpose |
 | :--- | :---: | :--- |
-| `time_prime_penalty` (`10 AM–6 PM`) | `0` | Ideal game window |
+| `time_prime_penalty` (`10 AM–6 PM`) | `0` | Core hours window (ideal game window) |
 | `time_shoulder_penalty` (`9 AM`, `6 PM`) | `300 × w` | Mild off-peak penalty |
 | `time_undesirable_penalty` (`8 AM`, `7 PM+`) | `750 × w` | Strong early/late penalty |
 | `travel_per_minute` | `8 × w` | Drive-minute cost per team |
@@ -196,9 +196,9 @@ Hierarchy: **`Time > Travel > Surface + Stickiness`**
 | `dead_gap_penalty` (`> 180m`) | `180` (`×2` top) | Avoids >3h idle waits between games |
 
 **Why `Time` now strictly beats `Travel` (dominance check for a top seed, `w = 4`):**
-- Moving from **Prime → 8:00 AM** costs `750 × 4 = 3,000`.
+- Moving from **Core Hours → 8:00 AM** costs `750 × 4 = 3,000`.
 - Saving a **20-minute drive** saves only `20 × 8 × 4 = 640` (even saving `25m` with `5m` regret saves `800 + 100 = 900`).
-- Moving from **Prime → Shoulder (9 AM / 6 PM)** costs `300 × 4 = 1,200`, still strictly larger than a `20m` drive (`640`).
+- Moving from **Core Hours → Shoulder (9 AM / 6 PM)** costs `300 × 4 = 1,200`, still strictly larger than a `20m` drive (`640`).
 - And avoidable **Travel Regret** warnings in `_collect_soft_warnings()` only fire when a closer compatible field was actually **free** during that wave (eliminating false alarms when a 2-field complex is full).
 
 ---
@@ -274,7 +274,7 @@ See [docs/MODEL_BENCHMARK.md](MODEL_BENCHMARK.md) for the full 4-pillar empirica
 
 - **Storm Recovery (live):** **CP-SAT is non-negotiable** (`bad_storms` `minimal_churn`: global **`OPTIMAL` in `1.035s`, `0` postponed**, vs. Greedy/SA `5s`/SA `30s` all postponing `2` games).
 - **Interactive UI default:** `< 5.0s` for instant feedback while exploring.
-- **Pre-tournament publish solve (`30–60s`, `15m` stride + fresh `assign_umpires()`):** Strongly recommended before publishing the final weekend schedule — cuts objective `30–68%` over `5s`, closes the `120s` optimality gap to `23.9%` (`0` dead gaps), and scales cleanly to **`64` teams / `16` fields / `103` games** (`100%` prime time, `0` dead gaps, `0` switches in **`29.8s`**).
+- **Pre-tournament publish solve (`30–60s`, `15m` stride + fresh `assign_umpires()`):** Strongly recommended before publishing the final weekend schedule — cuts objective `30–68%` over `5s`, closes the `120s` optimality gap to `23.9%` (`0` dead gaps), and scales cleanly to **`64` teams / `16` fields / `103` games** (`100%` core hours, `0` dead gaps, `0` switches in **`29.8s`**).
 
 ### Hybrid ML Roadmap (Zero New ML Dependencies Today)
 
@@ -284,3 +284,14 @@ Just like airline, delivery, and pro-sports schedulers, ML delivers the biggest 
 2. **Game-Duration & Field-Drying Prediction:** Predict actual 15U game lengths (e.g., bracket pitching duels vs. pool run-rules) and grass drying times from rainfall + drainage data before feeding durations/reopen times to CP-SAT.
 3. **Time-of-Day Drive Time Prediction:** Replace static road speed with Friday rush-hour vs. Saturday 8:00 AM traffic profiles.
 4. **Inverse Optimization for `OptimizationWeights`:** Learn real director/coach preferences (e.g., exact tradeoff between an `8:00 AM` start and a `20m` cross-town drive) from historical manual overrides and post-tournament surveys.
+
+#### Data-Readiness Timeline
+
+Each upstream ML input depends on a different level of historical data or external feed availability:
+
+| Upstream Model | Data Needed | When Available | Cold-Start Fallback |
+| :--- | :--- | :--- | :--- |
+| **Time-of-Day Drive Time Prediction** | External traffic/routing APIs (Google Routes, Mapbox, or TomTom) | **Day 1** (zero tournament history needed) | Static Haversine × road circuity (`45 mph` + `5m` overhead) |
+| **Game-Duration & Field-Drying Prediction** | Complex-level rainfall + drying logs and division game-length logs | **After 2–3 events at the same complex** (works even for brand-new visiting teams) | Configured `105m` game length and director-entered reopen times |
+| **Anti-Sandbagging Team Ratings (Elo / Bradley-Terry)** | Current-season external game scores (e.g., GameChanger, USSSA, Perfect Game feeds) **or** multi-year repeat tournament participation | **Once external feeds are integrated or teams return across seasons** | Coach-reported division and pre-seed |
+| **Inverse Optimization for `OptimizationWeights`** | Logged director manual schedule overrides + post-tournament director/coach surveys | **Mature multi-tournament history** (several completed weekends) | Calibrated defaults (`Time > Travel > Turf`) |

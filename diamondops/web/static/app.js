@@ -31,7 +31,7 @@
     },
     protect_top_seeds: {
       title: "Protect Top Seeds",
-      tagline: "Rebalance remaining slots so top seeds keep prime time & turf fields.",
+      tagline: "Rebalance remaining slots so top seeds keep core hours & turf fields.",
     },
   };
 
@@ -977,7 +977,7 @@
         tone: "tone-info",
       },
       {
-        label: "Top-Seed Prime Time",
+        label: "Top-Seed Core Hours",
         value: o ? `${o.top_seed_prime_time_pct.toFixed(1)}%` : `${b.top_seed_prime_time_pct.toFixed(1)}%`,
         sub: o ? `was ${b.top_seed_prime_time_pct.toFixed(1)}% (${d.top_seed_prime_time_gain_pts >= 0 ? "+" : ""}${d.top_seed_prime_time_gain_pts} pts)` : "10 AM – 6 PM",
         tone: o && d.top_seed_prime_time_gain_pts >= 0 ? "tone-good" : "tone-info",
@@ -1049,7 +1049,7 @@
         <div class="tradeoffs-head">
           <div>
             <h3>Schedule Tradeoffs</h3>
-            <p class="muted">Real-world compromises when balancing prime time, drive distance (hotel or local area), and turf availability.</p>
+            <p class="muted">Real-world compromises when balancing core hours (10 AM–6 PM), drive distance (hotel or local area), and turf availability.</p>
           </div>
           <div class="tradeoff-pills">${pills}</div>
         </div>

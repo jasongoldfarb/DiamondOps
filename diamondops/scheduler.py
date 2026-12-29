@@ -296,6 +296,77 @@ def _collect_soft_warnings(
     return warnings
 
 
+def _check_coach_capacity(
+    schedule: List[Game],
+    movable_game_ids: Set[int],
+    valid_starts_map: Dict[int, List[int]],
+    team_by_id: Dict[int, Team],
+    weights: OptimizationWeights,
+) -> Optional[str]:
+    """Fast mathematical upper-bound check catching coaches with more games than available waves."""
+    step = weights.slot_step_minutes
+    rest_ticks = max(0, math.ceil(weights.min_rest_minutes / step))
+    coach_rest_ticks = max(rest_ticks, math.ceil(weights.coach_transit_buffer_minutes / step))
+
+    coach_all_games: Dict[str, List[Game]] = defaultdict(list)
+    coach_pool_games: Dict[str, List[Game]] = defaultdict(list)
+    coach_teams: Dict[str, Set[int]] = defaultdict(set)
+
+    for g in sorted(schedule, key=lambda x: x.id):
+        if g.id not in movable_game_ids or g.id not in valid_starts_map:
+            continue
+        seen_coaches: Set[str] = set()
+        for tid in (g.team1_id, g.team2_id):
+            if tid is None or tid not in team_by_id:
+                continue
+            coach = team_by_id[tid].head_coach
+            if not coach:
+                continue
+            coach_teams[coach].add(tid)
+            if coach not in seen_coaches:
+                seen_coaches.add(coach)
+                coach_all_games[coach].append(g)
+                if g.round.strip().lower() == "pool_play":
+                    coach_pool_games[coach].append(g)
+
+    def _max_non_overlapping_waves(games: List[Game]) -> int:
+        all_ticks = sorted({t for g in games for t in valid_starts_map[g.id]})
+        if not all_ticks:
+            return 0
+        min_block = min(
+            max(1, math.ceil(g.duration_minutes / step)) + coach_rest_ticks
+            for g in games
+        )
+        waves = 0
+        next_free = -10**9
+        for tick in all_ticks:
+            if tick >= next_free:
+                waves += 1
+                next_free = tick + min_block
+        return waves
+
+    for coach in sorted(coach_all_games):
+        pool_games = coach_pool_games.get(coach, [])
+        if len(pool_games) > 1:
+            max_waves = _max_non_overlapping_waves(pool_games)
+            if len(pool_games) > max_waves:
+                return (
+                    f"Coach '{coach}' has {len(pool_games)} pool_play game(s) across "
+                    f"{len(coach_teams[coach])} team(s), exceeding the maximum {max_waves} "
+                    "non-overlapping wave(s) available"
+                )
+        all_games = coach_all_games[coach]
+        if len(all_games) > 1:
+            max_waves = _max_non_overlapping_waves(all_games)
+            if len(all_games) > max_waves:
+                return (
+                    f"Coach '{coach}' has {len(all_games)} scheduled game(s) across "
+                    f"{len(coach_teams[coach])} team(s), exceeding the maximum {max_waves} "
+                    "non-overlapping wave(s) available"
+                )
+    return None
+
+
 def _prepare_game_domains(
     data: TournamentData,
     schedule: List[Game],
@@ -333,6 +404,11 @@ def _prepare_game_domains(
             return {}, {}, f"Game {g.id} ({g.round}) has no valid time slots before curfew"
         compatible_fields[g.id] = compat
         valid_starts_map[g.id] = candidates
+
+    team_by_id = {t.id: t for t in data.teams}
+    coach_err = _check_coach_capacity(schedule, movable_game_ids, valid_starts_map, team_by_id, weights)
+    if coach_err is not None:
+        return {}, {}, coach_err
 
     return compatible_fields, valid_starts_map, None
 
@@ -779,6 +855,7 @@ def _solve_schedule(
     time_limit_s: float,
     seed_override: Optional[Dict[int, int]] = None,
     respect_assigned_umpires: bool = False,
+    max_deterministic_time: Optional[float] = None,
 ) -> ScheduleOptimizationResult:
     from ortools.sat.python import cp_model
 
@@ -837,6 +914,8 @@ def _solve_schedule(
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = max(0.25, float(time_limit_s) - 0.35)
+    if max_deterministic_time is not None:
+        solver.parameters.max_deterministic_time = float(max_deterministic_time)
     solver.parameters.num_search_workers = 4
     solver.parameters.interleave_search = True
     solver.parameters.random_seed = 13
@@ -866,6 +945,44 @@ def _resolve_solve_profile(
     return weights or OptimizationWeights(), float(time_limit_s)
 
 
+def _finalize_stage_umpires(
+    data: TournamentData,
+    result: ScheduleOptimizationResult,
+    movable: Set[int],
+    w: OptimizationWeights,
+    respect_assigned_umpires: bool,
+    assign_umpire_triads: bool,
+) -> None:
+    """Reassign umpires when requested, or clear stale pre-assigned IDs on moved slots."""
+    if result.status not in ("OPTIMAL", "FEASIBLE"):
+        return
+    if assign_umpire_triads and data.umpires:
+        from diamondops.umpires import assign_umpires
+
+        ump_res = assign_umpires(data, schedule=result.schedule, transit_buffer_minutes=w.coach_transit_buffer_minutes)
+        result.diagnostics["umpire_assignment"] = {
+            "status": ump_res.status,
+            "assigned_slots": ump_res.assigned_slots,
+            "required_slots": ump_res.required_slots,
+            "unassigned_slots": ump_res.unassigned_slots,
+            "home_complex_rate": ump_res.home_complex_rate,
+            "max_daily_load": ump_res.max_daily_load,
+            "solve_seconds": ump_res.solve_seconds,
+        }
+        if ump_res.status in ("OPTIMAL", "FEASIBLE"):
+            result.schedule = ump_res.schedule
+            result.soft_warnings.extend(ump_res.warnings)
+        elif not respect_assigned_umpires:
+            for g in result.schedule:
+                if g.id in movable:
+                    g.umpire_ids = []
+            result.soft_warnings.append("Umpire assignment timed out; cleared stale umpire_ids on movable games")
+    elif not respect_assigned_umpires:
+        for g in result.schedule:
+            if g.id in movable:
+                g.umpire_ids = []
+
+
 def optimize_stage1(
     data: TournamentData,
     weights: Optional[OptimizationWeights] = None,
@@ -873,6 +990,7 @@ def optimize_stage1(
     respect_assigned_umpires: bool = False,
     assign_umpire_triads: bool = False,
     solve_mode: Optional[str] = None,
+    max_deterministic_time: Optional[float] = None,
 ) -> ScheduleOptimizationResult:
     """Stage 1 (pre-tournament): optimize pool play and pre-allocate bracket seed paths."""
     w, eff_limit = _resolve_solve_profile(solve_mode, weights, time_limit_s)
@@ -886,6 +1004,7 @@ def optimize_stage1(
         weights=w,
         time_limit_s=eff_limit,
         respect_assigned_umpires=respect_assigned_umpires,
+        max_deterministic_time=max_deterministic_time,
     )
     if result.status == "TIMEOUT" and w.start_stride_minutes < 30:
         coarse_w = copy.deepcopy(w)
@@ -898,24 +1017,11 @@ def optimize_stage1(
             weights=coarse_w,
             time_limit_s=max(5.0, eff_limit),
             respect_assigned_umpires=respect_assigned_umpires,
+            max_deterministic_time=max_deterministic_time,
         )
         retry.diagnostics["retried_coarse_stride"] = True
         result = retry
-    if assign_umpire_triads and result.status in ("OPTIMAL", "FEASIBLE") and data.umpires:
-        from diamondops.umpires import assign_umpires
-
-        ump_res = assign_umpires(data, schedule=result.schedule, transit_buffer_minutes=w.coach_transit_buffer_minutes)
-        result.schedule = ump_res.schedule
-        result.soft_warnings.extend(ump_res.warnings)
-        result.diagnostics["umpire_assignment"] = {
-            "status": ump_res.status,
-            "assigned_slots": ump_res.assigned_slots,
-            "required_slots": ump_res.required_slots,
-            "unassigned_slots": ump_res.unassigned_slots,
-            "home_complex_rate": ump_res.home_complex_rate,
-            "max_daily_load": ump_res.max_daily_load,
-            "solve_seconds": ump_res.solve_seconds,
-        }
+    _finalize_stage_umpires(data, result, movable, w, respect_assigned_umpires, assign_umpire_triads)
     return result
 
 
@@ -968,19 +1074,5 @@ def optimize_stage2_bracket(
         seed_override=seed_override,
         respect_assigned_umpires=respect_assigned_umpires,
     )
-    if assign_umpire_triads and result.status in ("OPTIMAL", "FEASIBLE") and data.umpires:
-        from diamondops.umpires import assign_umpires
-
-        ump_res = assign_umpires(data, schedule=result.schedule, transit_buffer_minutes=w.coach_transit_buffer_minutes)
-        result.schedule = ump_res.schedule
-        result.soft_warnings.extend(ump_res.warnings)
-        result.diagnostics["umpire_assignment"] = {
-            "status": ump_res.status,
-            "assigned_slots": ump_res.assigned_slots,
-            "required_slots": ump_res.required_slots,
-            "unassigned_slots": ump_res.unassigned_slots,
-            "home_complex_rate": ump_res.home_complex_rate,
-            "max_daily_load": ump_res.max_daily_load,
-            "solve_seconds": ump_res.solve_seconds,
-        }
+    _finalize_stage_umpires(data, result, movable, w, respect_assigned_umpires, assign_umpire_triads)
     return result

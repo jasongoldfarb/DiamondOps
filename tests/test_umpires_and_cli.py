@@ -10,7 +10,7 @@ from diamondops import cli
 from diamondops.loader import load_tournament
 from diamondops.models import Field, Game, Hotel, Team, TournamentConfig, TournamentData, Umpire
 from diamondops.scheduler import optimize_stage1
-from diamondops.umpires import assign_umpires
+from diamondops.umpires import assign_umpires, recommended_umpire_time_limit
 from diamondops.validator import validate_tournament
 
 
@@ -130,6 +130,21 @@ class TestUmpiresAndCLI(unittest.TestCase):
         self.assertIn("umpire_assignment", res.diagnostics)
         self.assertEqual(res.diagnostics["umpire_assignment"]["unassigned_slots"], 0)
         self.assertTrue(all(g.umpire_ids for g in res.schedule))
+
+    def test_recommended_umpire_time_limit_and_multidiv_assignment(self) -> None:
+        from diamondops.cpsat_stress import build_multidivision_44
+
+        self.assertEqual(recommended_umpire_time_limit(20), 2.0)
+        self.assertEqual(recommended_umpire_time_limit(45), 2.0)
+        self.assertEqual(recommended_umpire_time_limit(87), 10.44)
+        self.assertEqual(recommended_umpire_time_limit(200), 15.0)
+
+        md = build_multidivision_44(overload_coach=False)
+        res = optimize_stage1(md, time_limit_s=15.0, assign_umpire_triads=True)
+        self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"))
+        ua = res.diagnostics.get("umpire_assignment", {})
+        self.assertIn(ua.get("status"), ("OPTIMAL", "FEASIBLE"))
+        self.assertGreaterEqual(ua.get("assigned_slots", 0), 80)
 
     def test_cli_all_subcommands_console_and_json(self) -> None:
         def run_cli(argv: list) -> tuple:

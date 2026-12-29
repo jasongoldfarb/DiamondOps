@@ -294,6 +294,62 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
         self.assertEqual(res.postponed_games, [])
         self.assertTrue(any("No schedule changes" in s for s in res.plain_english_summary))
 
+    def test_auto_finalize_past_games_default_and_opt_out(self) -> None:
+        hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
+        fields = [
+            Field(id=1, name="F1", complex="A", address="", lat=41.2045, lng=-96.1568, surface="turf"),
+            Field(id=2, name="F2", complex="A", address="", lat=41.2048, lng=-96.1558, surface="grass"),
+        ]
+        teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 5)]
+        games = [
+            Game(id=1, round="pool_play", field_id=1, start_time="2026-07-17T08:00:00", duration_minutes=105, team1_id=1, team2_id=2),
+            Game(id=2, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=3, team2_id=4),
+        ]
+        data = TournamentData(
+            config=TournamentConfig(dates=["2026-07-17"], freeze_horizon_minutes=60),
+            hotels=hotels,
+            fields=fields,
+            teams=teams,
+            schedule=games,
+        )
+
+        res = resolve_disruption(
+            data,
+            now="2026-07-17T12:00:00",
+            closed_field_ids=[1],
+            preset="minimal_churn",
+        )
+        by_id = {g.id: g for g in res.updated_schedule}
+        self.assertEqual(by_id[1].status, "completed")
+        self.assertEqual(res.metrics["auto_finalized_count"], 1)
+        self.assertEqual(res.metrics["validator_error_count"], 0)
+        self.assertTrue(any("Auto-finalized" in w for w in res.soft_warnings))
+        self.assertNotIn(1, res.moved_games)
+        self.assertTrue(all(d.game_id != 1 for d in res.game_diffs))
+
+        # Withdrawing a team must NOT retroactively turn an already-completed past game into a forfeit
+        res_wd = resolve_disruption(
+            data,
+            now="2026-07-17T12:00:00",
+            withdrawn_team_ids=[1],
+            preset="minimal_churn",
+        )
+        by_id_wd = {g.id: g for g in res_wd.updated_schedule}
+        self.assertEqual(by_id_wd[1].status, "completed")
+        self.assertNotIn(1, res_wd.forfeited_games)
+
+        # Opt-out preserves stale "scheduled" status
+        res_off = resolve_disruption(
+            data,
+            now="2026-07-17T12:00:00",
+            closed_field_ids=[1],
+            preset="minimal_churn",
+            auto_finalize_past_games=False,
+        )
+        by_id_off = {g.id: g for g in res_off.updated_schedule}
+        self.assertEqual(by_id_off[1].status, "scheduled")
+        self.assertEqual(res_off.metrics["auto_finalized_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,7 @@
     },
     protect_top_seeds: {
       title: "Weighting Seeding",
-      desc: "Protects earned top seeds with prime time & turf fields.",
+      desc: "Protects earned top seeds with core hours (10 AM–6 PM) & turf fields.",
     },
     compress_and_extend: {
       title: "Compress & Extend",
@@ -202,7 +202,7 @@
         cls: "info",
       },
       {
-        label: "Top-Seed Prime Time",
+        label: "Top-Seed Core Hours",
         value: `${(o || b).top_seed_prime_time_pct.toFixed(1)}%`,
         sub: o ? `was ${b.top_seed_prime_time_pct.toFixed(1)}% (${d.top_seed_prime_time_gain_pts >= 0 ? "+" : ""}${d.top_seed_prime_time_gain_pts} pts)` : "10 AM – 6 PM slots",
         cls: "",
