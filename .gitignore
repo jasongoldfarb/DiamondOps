@@ -17,3 +17,7 @@ build/
 
 # OS / IDE artifacts
 .DS_Store
+
+# Local-only LinkedIn drafts & marketing exports (never push)
+linkedin/
+*linkedin*
