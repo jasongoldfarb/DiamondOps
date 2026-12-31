@@ -37,6 +37,16 @@ class TestModelBenchmark(unittest.TestCase):
         indep_obj = score_schedule_objective(data, res.schedule, weights=w)
         self.assertAlmostEqual(indep_obj, res.objective_value or 0.0, delta=1.0)
 
+        # Dropping a Stage 1 game must carry the 50,000+ unscheduled penalty (no free discount for PARTIAL schedules)
+        dropped = [g for g in res.schedule]
+        import copy as _copy
+        dropped = _copy.deepcopy(res.schedule)
+        dropped[0].status = "postponed - tbd"
+        dropped[0].start_time = None
+        dropped[0].field_id = None
+        dropped_obj = score_schedule_objective(data, dropped, weights=w)
+        self.assertGreaterEqual(dropped_obj, indep_obj + 40000)
+
     def test_greedy_and_sa_stage1_and_disruption(self) -> None:
         best_case = load_tournament("data/scenarios/best_case")
         g1 = solve_greedy(best_case, mode="stage1")
