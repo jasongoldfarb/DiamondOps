@@ -23,8 +23,8 @@ After years around competitive **15U** travel baseball weekends, the pattern is 
 | :--- | :--- |
 | **Live Storm Recovery (`bad_storms`, `minimal_churn`)** | CP-SAT proved global **`OPTIMAL` in `1.035s`** (`0` postponed, `5,363` cost) — **20× lower cost** than Greedy, SA `5s`, and SA `30s` (all postponed `2` games, `111,638` cost). |
 | **Tier Scaling Stress Test (`8 → 96` Teams)** | Solved **`64T / 16F / 103G`** in `29.8s` and **`96T / 24F / 151G`** in `40.4s` (`0` errors, `0` dead gaps). |
-| **Director 1 — Heartland Classic (`20T` KC, Patchwork Storm)** | Core Hours `70% → 100%`, Turf `40% → 100%`, Dead Gaps `5 → 0`, `54/54` 2-umpire crews; Saturday storm (`3` flooded grass fields, `+45m` hold, `2` departing umpires): Naive Shift `1` postponed vs. DiamondOps **`0` postponed in `1.52s`**. |
-| **Director 2 — River Valley Bash (`28T` IA, 3-Complex Cascade)** | Core Hours `38.1% → 90.5%`, Same-Complex DH `35.7% → 76.7%`, Dead Gaps `21 → 4`, `98/98` 2-umpire crews; Friday storm + Team `#27` withdrawal solved `OPTIMAL` (`0` postponed, `0` errors). |
+| **Director 1 — Heartland Classic (`20T` KC, 3-Way Ladder + Storm)** | Greedy (`0.04s`) already hits `100%` Core Hours & Turf; CP-SAT closes the coupled gap: Same-Complex DH `38% → 75% → 100%`, Dead Gaps `5 → 2 → 0`, `54/54` 2-umpire crews. Sat storm: Naive `1` postp vs. CP-SAT **`0` postp in `1.50s`**. |
+| **Director 2 — River Valley Bash (`28T` IA, 3-Way Ladder + Storm)** | Greedy (`0.06s`) drops 1 game (`48/49`, `53%` DH, `8` gaps); CP-SAT (`publish`, `25.6s`) schedules **`49/49`**, `100%` Core Hours, **`100%` Same-Complex DH**, `0` top-seed switches, `6` gaps, `98/98` 2-umpire crews. |
 | **Verification** | `83` unit tests (`90%–97%` threaded statement coverage across core modules), 2-umpire crews on every game, deterministic `random_seed = 13`, `< 5.0s` scenario benchmark pass. |
 
 ---

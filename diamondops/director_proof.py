@@ -898,9 +898,19 @@ def _evaluate_single_director(
         "tiebreaker_notes": list(standings.warnings[:4]),
     }
 
-    # Part 2: Stage 1 & Stage 2 Comparison
-    s1_limit = max(time_limit_s, 10.0) if len(baseline.teams) > 24 else time_limit_s
-    r1 = optimize_stage1(baseline, time_limit_s=s1_limit, assign_umpire_triads=True)
+    # Part 2: Stage 1 & Stage 2 Comparison (3-way ladder: Messy Fixture -> Rule-of-Thumb Greedy -> CP-SAT)
+    from diamondops.model_benchmark import solve_greedy
+
+    g1 = solve_greedy(baseline, mode="stage1")
+    g1_data = copy.deepcopy(baseline)
+    g1_data.schedule = g1["schedule"]
+    g1_metrics = evaluate_schedule_metrics(g1_data)
+    g1_postponed = sum(1 for g in g1["schedule"] if "postponed" in (g.status or "").strip().lower())
+    g1_scheduled = len(g1["schedule"]) - g1_postponed
+
+    s1_mode = "publish" if len(baseline.teams) > 24 else None
+    s1_limit = 30.0 if s1_mode == "publish" else time_limit_s
+    r1 = optimize_stage1(baseline, time_limit_s=s1_limit, solve_mode=s1_mode, assign_umpire_triads=True)
     opt1_data = copy.deepcopy(baseline)
     opt1_data.schedule = r1.schedule
     impact = build_impact_report(baseline, opt1_data, solve_seconds=r1.solve_seconds)
@@ -916,6 +926,14 @@ def _evaluate_single_director(
         "stage1_seconds": r1.solve_seconds,
         "stage1_errors": impact["optimized"]["validator_error_count"],
         "baseline": impact["baseline"],
+        "greedy_baseline": {
+            "status": g1["status"],
+            "solve_seconds": g1["solve_seconds"],
+            "scheduled_games": g1_scheduled,
+            "total_games": len(g1["schedule"]),
+            "postponed_games": g1_postponed,
+            "metrics": g1_metrics,
+        },
         "optimized": impact["optimized"],
         "deltas": impact["deltas"],
         "umpire_assignment": r1.diagnostics.get("umpire_assignment", {}),
@@ -1022,7 +1040,7 @@ def render_proof_markdown(payload: Dict[str, Any]) -> str:
         "",
         f"Generated: `{payload['generated_at']}` • Issue #9 • Engine: **Google OR-Tools CP-SAT** ([ADR-001](adr/001-optimization-engine.md))",
         "",
-        "> **Scope Note:** Both tournaments are native simulated local-director scenarios (zero scraping, zero Terms-of-Use risk). Tourney Machine CSV import/export is deferred until a real director shares an admin export.",
+        "> **Scope Note:** Both tournaments are native simulated local-director scenarios (zero scraping, zero Terms-of-Use risk). To avoid straw-man baseline inflation, Part 2 reports a **3-way ladder**: the intentionally messy manual spreadsheet fixture, a competent **Rule-of-Thumb (Greedy)** heuristic (`0.02s–0.06s`), and **OR-Tools CP-SAT**.",
         "",
         "## Explicitly Labeled Assumptions",
         "",
@@ -1037,6 +1055,11 @@ def render_proof_markdown(payload: Dict[str, Any]) -> str:
         p2 = t["part2_stage1_stage2"]
         p3 = t["part3_storm_recovery"]
         b, o = p2["baseline"], p2["optimized"]
+        gb = p2.get("greedy_baseline") or {}
+        gm = gb.get("metrics") or {}
+        g_sched = f"{gb.get('scheduled_games', t['games'])}/{gb.get('total_games', t['games'])}"
+        if gb.get("postponed_games", 0) > 0:
+            g_sched += f" ({gb['postponed_games']} dropped)"
         nb = p3["naive_batch_shift"]
         rec = p3["recommendation"] or {}
 
@@ -1048,7 +1071,7 @@ def render_proof_markdown(payload: Dict[str, Any]) -> str:
             "",
             f"**{t['location']}** • `{t['teams']}` teams • `{t['complexes']}` complexes / `{t['fields']}` fields • `{t['games']}` games",
             "",
-            "### Part 1 — Published Baseline Audit & Seeding Replay",
+            "### Part 1 — Messy Spreadsheet Fixture Audit & Seeding Replay",
             "",
             f"- **Validator:** `{p1['error_count']}` error(s), `{p1['warning_count']}` warning(s)"
             + (f" ({', '.join(p1['warning_codes'])})" if p1["warning_codes"] else ""),
@@ -1056,20 +1079,21 @@ def render_proof_markdown(payload: Dict[str, Any]) -> str:
             f"- **Logistics Flaws Found:** `{p1['dead_gaps']}` dead gaps (`> 3h`), `{p1['complex_switches']}` top-seed complex switches, `{p1['top_seed_core_hours_pct']}%` top-seed Core Hours",
             f"- **Seeding Replay #1 Seed:** `{p1['replayed_top_seed']}`",
             "",
-            "### Part 2 — Stage 1 & Stage 2 Comparison (Published Baseline vs. DiamondOps)",
+            "### Part 2 — Stage 1 & Stage 2 Comparison (3-Way Ladder)",
             "",
-            "| Metric | Published Baseline | DiamondOps Optimized |",
-            "| :--- | :---: | :---: |",
-            f"| Overall Avg Trip Drive (min) | {b['overall_avg_travel_min']:.2f} | {o['overall_avg_travel_min']:.2f} |",
-            f"| Top-Seed Avg Trip Drive (min) | {b['top_seed_avg_travel_min']:.2f} | {o['top_seed_avg_travel_min']:.2f} |",
-            f"| Top-Seed Core Hours (%) | {b['top_seed_prime_time_pct']:.1f}% | {o['top_seed_prime_time_pct']:.1f}% |",
-            f"| Top-Seed Turf Share (%) | {b['top_seed_turf_pct']:.1f}% | {o['top_seed_turf_pct']:.1f}% |",
-            f"| Dead Gaps (`> 3h`) | {b['dead_gap_count']} | {o['dead_gap_count']} |",
-            f"| Top-Seed Complex Switches | {b['top_seed_complex_switches']} | {o['top_seed_complex_switches']} |",
-            f"| Same-Complex DH Rate (%) | {b['same_complex_doubleheader_rate']:.1f}% | {o['same_complex_doubleheader_rate']:.1f}% |",
-            f"| Validator Errors | {b['validator_error_count']} | {o['validator_error_count']} |",
+            "| Metric | Messy Spreadsheet (Fixture) | Rule-of-Thumb (Greedy) | OR-Tools CP-SAT |",
+            "| :--- | :---: | :---: | :---: |",
+            f"| Games Scheduled | {t['games']}/{t['games']} | {g_sched} | {t['games']}/{t['games']} |",
+            f"| Overall Avg Trip Drive (min) | {b['overall_avg_travel_min']:.2f} | {gm.get('overall_avg_travel_min', 0.0):.2f} | {o['overall_avg_travel_min']:.2f} |",
+            f"| Top-Seed Avg Trip Drive (min) | {b['top_seed_avg_travel_min']:.2f} | {gm.get('top_seed_avg_travel_min', 0.0):.2f} | {o['top_seed_avg_travel_min']:.2f} |",
+            f"| Top-Seed Core Hours (%) | {b['top_seed_prime_time_pct']:.1f}% | {gm.get('top_seed_prime_time_pct', 0.0):.1f}% | {o['top_seed_prime_time_pct']:.1f}% |",
+            f"| Top-Seed Turf Share (%) | {b['top_seed_turf_pct']:.1f}% | {gm.get('top_seed_turf_pct', 0.0):.1f}% | {o['top_seed_turf_pct']:.1f}% |",
+            f"| Dead Gaps (`> 3h`) | {b['dead_gap_count']} | {gm.get('dead_gap_count', 0)} | {o['dead_gap_count']} |",
+            f"| Top-Seed Complex Switches | {b['top_seed_complex_switches']} | {gm.get('top_seed_complex_switches', 0)} | {o['top_seed_complex_switches']} |",
+            f"| Same-Complex DH Rate (%) | {b['same_complex_doubleheader_rate']:.1f}% | {gm.get('same_complex_doubleheader_rate', 0.0):.1f}% | {o['same_complex_doubleheader_rate']:.1f}% |",
+            f"| Validator Errors | {b['validator_error_count']} | {gm.get('validator_error_count', 0)} | {o['validator_error_count']} |",
             "",
-            f"- **Solve Times:** Stage 1 `{p2['stage1_status']}` in **`{p2['stage1_seconds']:.3f}s`** • Stage 2 Bracket `{p2['stage2_status']}` in **`{p2['stage2_seconds']:.3f}s`** (`{p2['stage2_errors']}` errors)",
+            f"- **Solve Times:** Rule-of-Thumb Greedy `{gb.get('status', 'N/A')}` in **`{gb.get('solve_seconds', 0.0):.3f}s`** • CP-SAT Stage 1 `{p2['stage1_status']}` in **`{p2['stage1_seconds']:.3f}s`** • Stage 2 Bracket `{p2['stage2_status']}` in **`{p2['stage2_seconds']:.3f}s`** (`{p2['stage2_errors']}` errors)",
             f"- **Umpires Assigned:** `{p2['umpire_assignment'].get('assigned_slots', 0)}/{p2['umpire_assignment'].get('required_slots', 0)}`",
             "",
             "### Part 3 — Live Crisis Proof (Naive Batch-Shift vs. DiamondOps Co-Pilot)",

@@ -58,6 +58,8 @@ class TestDirectorProof(unittest.TestCase):
         t = payload["tournaments"][0]
         self.assertEqual(t["part2_stage1_stage2"]["stage1_errors"], 0)
         self.assertEqual(t["part2_stage1_stage2"]["stage2_errors"], 0)
+        self.assertIn("greedy_baseline", t["part2_stage1_stage2"])
+        self.assertEqual(t["part2_stage1_stage2"]["greedy_baseline"]["scheduled_games"], 27)
         self.assertEqual(t["part3_storm_recovery"]["recommendation"]["preset"], "compress_and_extend")
         self.assertEqual(
             t["part3_storm_recovery"]["presets"]["compress_and_extend"]["metrics"]["postponed_count"],
@@ -66,6 +68,7 @@ class TestDirectorProof(unittest.TestCase):
 
         md = render_proof_markdown(payload)
         self.assertIn("Explicitly Labeled Assumptions", md)
+        self.assertIn("Rule-of-Thumb (Greedy)", md)
         self.assertIn("Heartland Turf & Park Classic", md)
         self.assertIn("Core Hours", md)
         self.assertNotIn("Prime Time", md)
