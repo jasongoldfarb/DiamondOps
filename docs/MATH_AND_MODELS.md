@@ -272,9 +272,9 @@ Source: [`diamondops/umpires.py`](../diamondops/umpires.py)
 
 See [docs/MODEL_BENCHMARK.md](MODEL_BENCHMARK.md) for the full 4-pillar empirical benchmark comparing **Greedy**, **Simulated Annealing** (`5s` & `30s`), and **OR-Tools CP-SAT** (`5s`–`120s`) across Omaha 15U, 2 unseen holdout scenarios (`KC 32T`, `Des Moines 24T`), and `24 → 64` team scaling:
 
-- **Storm Recovery (live):** **CP-SAT is non-negotiable** (`bad_storms` `minimal_churn`: global **`OPTIMAL` in `1.035s`, `0` postponed**, vs. Greedy/SA `5s`/SA `30s` all postponing `2` games).
+- **Storm Recovery (live):** **CP-SAT is non-negotiable** (`bad_storms` `minimal_churn`: global **`OPTIMAL` in `1.073s`, `0` postponed**, vs. Greedy/SA `5s`/SA `30s` all postponing `2` games).
 - **Interactive UI default:** `< 5.0s` for instant feedback while exploring.
-- **Pre-tournament publish solve (`30–60s`, `15m` stride + fresh `assign_umpires()`):** Strongly recommended before publishing the final weekend schedule — cuts objective `30–68%` over `5s`, closes the `120s` optimality gap to `23.9%` (`0` dead gaps), and scales cleanly to **`64` teams / `16` fields / `103` games** (`100%` core hours, `0` dead gaps, `0` switches in **`29.8s`**).
+- **Pre-tournament publish solve (`30–60s`, `15m` stride + fresh `assign_umpires()`):** Strongly recommended before publishing the final weekend schedule — cuts objective `14–67%` over `5s` (`66.8%` on unseen `KC 32T`), closes the `120s` optimality gap to `24.8%` (`0` dead gaps), and scales cleanly to **`64` teams / `16` fields / `103` games** (`100%` core hours, `0` dead gaps, `0` switches in **`29.8s`**).
 
 ### Hybrid ML Roadmap (Zero New ML Dependencies Today)
 

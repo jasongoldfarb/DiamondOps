@@ -57,9 +57,7 @@ class TestValidatorAndScenarios(unittest.TestCase):
         self.assertIn("STACKED_POOL_IMBALANCE", codes)
         self.assertIn("DIVISION_MISMATCH", codes)
 
-        team45_issues = [
-            i for i in issues if i.code == "TEAM_DOUBLE_BOOKED" and i.entity_ids.get("team_id") == 45
-        ]
+        team45_issues = [i for i in issues if i.code == "TEAM_DOUBLE_BOOKED" and i.entity_ids.get("team_id") == 45]
         self.assertTrue(team45_issues, "Expected validator to catch Team 45 double-booking")
 
     def test_legacy_flooding_marks_closed_fields(self) -> None:
@@ -68,9 +66,7 @@ class TestValidatorAndScenarios(unittest.TestCase):
         self.assertEqual(closed, [4, 6, 9])
         issues = validate_tournament(data)
         codes = {i.code for i in issues}
-        self.assertTrue(
-            "CLOSED_FIELD_SCHEDULED" in codes or len(closed) == 3
-        )
+        self.assertTrue("CLOSED_FIELD_SCHEDULED" in codes or len(closed) == 3)
 
     def test_legacy_dropouts_loads_withdrawn_and_flags_if_scheduled(self) -> None:
         data = load_tournament("baseball-tournment-data/scenario_3_team_dropouts")
@@ -92,27 +88,36 @@ class TestValidatorAndScenarios(unittest.TestCase):
         import json
         import tempfile
         from pathlib import Path
+
         from diamondops.models import Field, Game, Hotel, Team, TournamentConfig, TournamentData
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "tournament_info.json").write_text(json.dumps({
-                "name": "Custom",
-                "location": "Omaha",
-                "dates": ["2026-07-17"],
-                "divisions": ["15U"],
-                "buffer_minutes": 30,
-                "unlit_curfew_hour": 19.5,
-                "seeding_policy": {
-                    "ranking_metric": "points",
-                    "win_points": 3,
-                    "regulation_innings": 6.0,
-                    "run_diff_cap": 10,
-                },
-            }))
+            (root / "tournament_info.json").write_text(
+                json.dumps(
+                    {
+                        "name": "Custom",
+                        "location": "Omaha",
+                        "dates": ["2026-07-17"],
+                        "divisions": ["15U"],
+                        "buffer_minutes": 30,
+                        "unlit_curfew_hour": 19.5,
+                        "seeding_policy": {
+                            "ranking_metric": "points",
+                            "win_points": 3,
+                            "regulation_innings": 6.0,
+                            "run_diff_cap": 10,
+                        },
+                    }
+                )
+            )
             (root / "hotels.json").write_text(json.dumps([{"id": 1, "name": "H1", "address": ""}]))
-            (root / "fields.json").write_text(json.dumps([{"id": 1, "name": "F1", "address": "", "allowed_divisions": ["15U"]}]))
-            (root / "teams.json").write_text(json.dumps([{"id": 1, "name": "T1", "seed": 1, "hotel_id": 1, "division": "15U", "pool": "A"}]))
+            (root / "fields.json").write_text(
+                json.dumps([{"id": 1, "name": "F1", "address": "", "allowed_divisions": ["15U"]}])
+            )
+            (root / "teams.json").write_text(
+                json.dumps([{"id": 1, "name": "T1", "seed": 1, "hotel_id": 1, "division": "15U", "pool": "A"}])
+            )
             (root / "schedule.json").write_text(json.dumps([]))
             loaded = load_tournament(str(root))
             self.assertEqual(loaded.config.unlit_curfew_hour, 19.5)
@@ -127,8 +132,12 @@ class TestValidatorAndScenarios(unittest.TestCase):
                 Field(id=2, name="F2", address="", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
             ],
             teams=[
-                Team(id=1, name="T1", seed=1, hotel_id=99, pool="A", division="15U", organization="OrgX", head_coach="C1"),
-                Team(id=2, name="T2", seed=2, hotel_id=1, pool="A", division="15U", organization="OrgX", head_coach="C1"),
+                Team(
+                    id=1, name="T1", seed=1, hotel_id=99, pool="A", division="15U", organization="OrgX", head_coach="C1"
+                ),
+                Team(
+                    id=2, name="T2", seed=2, hotel_id=1, pool="A", division="15U", organization="OrgX", head_coach="C1"
+                ),
                 Team(id=3, name="T3", seed=3, hotel_id=1, pool="A", division="15U"),
                 Team(id=4, name="T4", seed=10, hotel_id=1, pool="B", division="15U"),
                 Team(id=5, name="T5", seed=11, hotel_id=1, pool="B", division="15U"),
@@ -137,9 +146,36 @@ class TestValidatorAndScenarios(unittest.TestCase):
             ],
             schedule=[
                 Game(id=1, round="pool_play", field_id=99, team1_id=98, team2_id=97, start_time="2026-07-17T10:00:00"),
-                Game(id=2, round="pool_play", field_id=1, team1_id=1, team2_id=2, division="15U", start_time="2026-07-17T19:00:00", duration_minutes=90),
-                Game(id=3, round="pool_play", field_id=2, team1_id=1, team2_id=2, division="15U", start_time="2026-07-17T10:00:00", duration_minutes=90),
-                Game(id=4, round="pool_play", field_id=2, team1_id=1, team2_id=4, division="15U", start_time="2026-07-17T10:00:00", duration_minutes=90),
+                Game(
+                    id=2,
+                    round="pool_play",
+                    field_id=1,
+                    team1_id=1,
+                    team2_id=2,
+                    division="15U",
+                    start_time="2026-07-17T19:00:00",
+                    duration_minutes=90,
+                ),
+                Game(
+                    id=3,
+                    round="pool_play",
+                    field_id=2,
+                    team1_id=1,
+                    team2_id=2,
+                    division="15U",
+                    start_time="2026-07-17T10:00:00",
+                    duration_minutes=90,
+                ),
+                Game(
+                    id=4,
+                    round="pool_play",
+                    field_id=2,
+                    team1_id=1,
+                    team2_id=4,
+                    division="15U",
+                    start_time="2026-07-17T10:00:00",
+                    duration_minutes=90,
+                ),
             ],
         )
         codes = {i.code for i in validate_tournament(bad_data)}

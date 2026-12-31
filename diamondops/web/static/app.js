@@ -57,10 +57,19 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
   }
 
+  function extractApiError(data, status) {
+    if (data && typeof data.error === "string") return data.error;
+    if (data && typeof data.detail === "string") return data.detail;
+    if (data && Array.isArray(data.detail) && data.detail.length) {
+      return data.detail.map((d) => d.msg || JSON.stringify(d)).join("; ");
+    }
+    return `HTTP ${status}`;
+  }
+
   async function apiGet(url) {
     const res = await fetch(url);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(extractApiError(data, res.status));
     return data;
   }
 
@@ -70,8 +79,8 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(extractApiError(data, res.status));
     return data;
   }
 
@@ -198,7 +207,7 @@
       badge: "Step 2 • Friday 1:00 PM",
       badgeCls: "badge-warning",
       summary: "A morning thunderstorm delay just hit and grass Fields 4 & 6 are flooded.",
-      tryThis: "Review lost capacity (108 → 60 slots) and click Re-route games → on a flooded field card, or compare all 3 recovery plans.",
+      tryThis: "Review lost capacity (90 → 60 slots) and click Re-route games → on a flooded field card, or compare all 3 recovery plans.",
       actionLabel: "Compare 3 Recovery Plans",
       nextLabel: "Next: Sunday Morning — Optimize Finals →",
       nextStep: "finals",
@@ -337,7 +346,6 @@
 
     // Context banner
     const banner = $("scenarioBanner");
-    const extra = ov.extra_reports || {};
     const inc = ov.incident_summary;
     if (ov.scenario.is_legacy) {
       banner.className = "context-banner danger";

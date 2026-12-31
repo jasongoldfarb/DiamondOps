@@ -5,7 +5,7 @@ import copy
 import json
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -15,7 +15,6 @@ from diamondops.models import (
     Game,
     GameResult,
     Hotel,
-    SeedingPolicy,
     Team,
     TournamentConfig,
     TournamentData,
@@ -195,18 +194,98 @@ def build_heartland_classic() -> Tuple[TournamentData, TournamentData, Dict[int,
     """
     dates = ["2026-06-19", "2026-06-20", "2026-06-21"]
     hotels = [
-        Hotel(id=1, name="Courtyard Overland Park", address="11301 Metcalf Ave, Overland Park, KS", lat=38.9235, lng=-94.6680),
-        Hotel(id=2, name="Hilton Garden Inn Olathe", address="12080 S Strang Line Rd, Olathe, KS", lat=38.9082, lng=-94.7560),
+        Hotel(
+            id=1,
+            name="Courtyard Overland Park",
+            address="11301 Metcalf Ave, Overland Park, KS",
+            lat=38.9235,
+            lng=-94.6680,
+        ),
+        Hotel(
+            id=2,
+            name="Hilton Garden Inn Olathe",
+            address="12080 S Strang Line Rd, Olathe, KS",
+            lat=38.9082,
+            lng=-94.7560,
+        ),
         Hotel(id=3, name="Holiday Inn Shawnee", address="7050 Midland Dr, Shawnee, KS", lat=39.0218, lng=-94.6960),
-        Hotel(id=4, name="Sheraton Crown Center KC", address="2345 McGee St, Kansas City, MO", lat=39.0835, lng=-94.5812),
+        Hotel(
+            id=4, name="Sheraton Crown Center KC", address="2345 McGee St, Kansas City, MO", lat=39.0835, lng=-94.5812
+        ),
     ]
     fields = [
-        Field(id=1, name="Overland Turf Park - Field 1", complex="Overland Turf Park", address="12400 Pflumm Rd, Overland Park, KS", lat=38.9035, lng=-94.7420, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=2, name="Overland Turf Park - Field 2", complex="Overland Turf Park", address="12400 Pflumm Rd, Overland Park, KS", lat=38.9038, lng=-94.7412, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=3, name="Overland Turf Park - Field 3", complex="Overland Turf Park", address="12400 Pflumm Rd, Overland Park, KS", lat=38.9041, lng=-94.7404, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=4, name="Shawnee Park Diamonds - Field 4", complex="Shawnee Park Diamonds", address="19200 W 63rd St, Shawnee, KS", lat=39.0195, lng=-94.8050, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"]),
-        Field(id=5, name="Shawnee Park Diamonds - Field 5", complex="Shawnee Park Diamonds", address="19200 W 63rd St, Shawnee, KS", lat=39.0198, lng=-94.8042, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"]),
-        Field(id=6, name="Shawnee Park Diamonds - Field 6", complex="Shawnee Park Diamonds", address="19200 W 63rd St, Shawnee, KS", lat=39.0201, lng=-94.8034, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"]),
+        Field(
+            id=1,
+            name="Overland Turf Park - Field 1",
+            complex="Overland Turf Park",
+            address="12400 Pflumm Rd, Overland Park, KS",
+            lat=38.9035,
+            lng=-94.7420,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=2,
+            name="Overland Turf Park - Field 2",
+            complex="Overland Turf Park",
+            address="12400 Pflumm Rd, Overland Park, KS",
+            lat=38.9038,
+            lng=-94.7412,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=3,
+            name="Overland Turf Park - Field 3",
+            complex="Overland Turf Park",
+            address="12400 Pflumm Rd, Overland Park, KS",
+            lat=38.9041,
+            lng=-94.7404,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=4,
+            name="Shawnee Park Diamonds - Field 4",
+            complex="Shawnee Park Diamonds",
+            address="19200 W 63rd St, Shawnee, KS",
+            lat=39.0195,
+            lng=-94.8050,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=5,
+            name="Shawnee Park Diamonds - Field 5",
+            complex="Shawnee Park Diamonds",
+            address="19200 W 63rd St, Shawnee, KS",
+            lat=39.0198,
+            lng=-94.8042,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=6,
+            name="Shawnee Park Diamonds - Field 6",
+            complex="Shawnee Park Diamonds",
+            address="19200 W 63rd St, Shawnee, KS",
+            lat=39.0201,
+            lng=-94.8034,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+        ),
     ]
 
     team_specs = [
@@ -224,7 +303,18 @@ def build_heartland_classic() -> Tuple[TournamentData, TournamentData, Dict[int,
         ("Manhattan Blazers", "Blazers", 13, "B", 3, "Coach Woods", False, None, None, None),
         ("Overland Mavericks Black", "Mavericks", 12, "C", None, "Coach Reynolds", True, "Lenexa, KS", 38.954, -94.734),
         ("Joplin Express 15U", "Express", 14, "E", 2, "Coach Silva", False, None, None, None),
-        ("Blue Valley Storm Gold", "Blue Valley", 15, "D", None, "Coach Morales", True, "Prairie Village, KS", 38.992, -94.633),
+        (
+            "Blue Valley Storm Gold",
+            "Blue Valley",
+            15,
+            "D",
+            None,
+            "Coach Morales",
+            True,
+            "Prairie Village, KS",
+            38.992,
+            -94.633,
+        ),
         ("St. Louis Prospects", "Prospects", 16, "E", 4, "Coach Novak", False, None, None, None),
         ("Emporia Athletics", "Athletics", 17, "D", 3, "Coach Brooks", False, None, None, None),
         ("Independence Cubs", "Cubs", 18, "C", 4, "Coach Diaz", False, None, None, None),
@@ -250,7 +340,12 @@ def build_heartland_classic() -> Tuple[TournamentData, TournamentData, Dict[int,
     ]
 
     umpires = [
-        Umpire(id=i + 1, name=f"KC Ump {i + 1}", home_complex="Overland Turf Park" if i < 7 else "Shawnee Park Diamonds", certified_divisions=["15U"])
+        Umpire(
+            id=i + 1,
+            name=f"KC Ump {i + 1}",
+            home_complex="Overland Turf Park" if i < 7 else "Shawnee Park Diamonds",
+            certified_divisions=["15U"],
+        )
         for i in range(14)
     ]
 
@@ -272,24 +367,24 @@ def build_heartland_classic() -> Tuple[TournamentData, TournamentData, Dict[int,
     #   base+0: (0,1), base+1: (2,3), base+2: (0,2), base+3: (1,3)
     slot_plan: List[Tuple[int, str, int]] = [
         # Fri 14:00 (4 games -> Pool A plays again Fri 19:15 = 210m dead gap!)
-        (0, f"{dates[0]}T14:00:00", 4),   # Pool A (0,1) on grass F4
-        (1, f"{dates[0]}T14:00:00", 5),   # Pool A (2,3) on grass F5
+        (0, f"{dates[0]}T14:00:00", 4),  # Pool A (0,1) on grass F4
+        (1, f"{dates[0]}T14:00:00", 5),  # Pool A (2,3) on grass F5
         (10, f"{dates[0]}T14:00:00", 3),  # Pool C (0,2) on turf F3 [Reynolds #12]
         (13, f"{dates[0]}T14:00:00", 6),  # Pool D (2,3) on grass F6 [Morales #15]
         # Fri 17:00 (5 games)
-        (4, f"{dates[0]}T17:00:00", 6),   # Pool B (0,1) on grass F6 [Reynolds #2]
-        (5, f"{dates[0]}T17:00:00", 1),   # Pool B (2,3) on turf F1
-        (8, f"{dates[0]}T17:00:00", 2),   # Pool C (0,1) on turf F2
+        (4, f"{dates[0]}T17:00:00", 6),  # Pool B (0,1) on grass F6 [Reynolds #2]
+        (5, f"{dates[0]}T17:00:00", 1),  # Pool B (2,3) on turf F1
+        (8, f"{dates[0]}T17:00:00", 2),  # Pool C (0,1) on turf F2
         (16, f"{dates[0]}T17:00:00", 3),  # Pool E (0,1) on turf F3 [Morales #5]
         (12, f"{dates[0]}T17:00:00", 4),  # Pool D (0,1) on grass F4
         # Fri 19:15-19:30 (Pool A switches Complex B -> A with 210m dead gap; 30m buffer after 18:45!)
-        (2, f"{dates[0]}T19:15:00", 2),   # Pool A (0,2) turf F2
-        (3, f"{dates[0]}T19:15:00", 3),   # Pool A (1,3) turf F3
-        (9, f"{dates[0]}T19:30:00", 1),   # Pool C (2,3) turf F1 [Reynolds #12]
+        (2, f"{dates[0]}T19:15:00", 2),  # Pool A (0,2) turf F2
+        (3, f"{dates[0]}T19:15:00", 3),  # Pool A (1,3) turf F3
+        (9, f"{dates[0]}T19:30:00", 1),  # Pool C (2,3) turf F1 [Reynolds #12]
         # Sat 08:00 (completed before 11:30; top seeds B #2 & Morales #15 stuck on grass!)
         (14, f"{dates[1]}T08:00:00", 5),  # Pool D (0,2) grass F5 [Morales #15]
-        (6, f"{dates[1]}T08:00:00", 6),   # Pool B (0,2) grass F6 [Reynolds #2]
-        (7, f"{dates[1]}T08:00:00", 1),   # Pool B (1,3) turf F1
+        (6, f"{dates[1]}T08:00:00", 6),  # Pool B (0,2) grass F6 [Reynolds #2]
+        (7, f"{dates[1]}T08:00:00", 1),  # Pool B (1,3) turf F1
         (17, f"{dates[1]}T08:00:00", 2),  # Pool E (2,3) turf F2
         # Sat 11:30 (4 games impacted by Sat 11:30 storm +45m hold -> earliest 12:15; 3 on flooded B + 1 on open A)
         # minimal_churn (105m) fits 3 on 3 open turf fields -> 1 postponed;
@@ -432,27 +527,145 @@ def build_river_valley_bash() -> Tuple[TournamentData, TournamentData, Dict[int,
     """
     dates = ["2026-07-24", "2026-07-25", "2026-07-26"]
     hotels = [
-        Hotel(id=1, name="Marriott West Des Moines", address="1250 Jordan Creek Pkwy, West Des Moines, IA", lat=41.5682, lng=-93.7975),
-        Hotel(id=2, name="Hilton Downtown Des Moines", address="435 Park St, Des Moines, IA", lat=41.5892, lng=-93.6238),
+        Hotel(
+            id=1,
+            name="Marriott West Des Moines",
+            address="1250 Jordan Creek Pkwy, West Des Moines, IA",
+            lat=41.5682,
+            lng=-93.7975,
+        ),
+        Hotel(
+            id=2, name="Hilton Downtown Des Moines", address="435 Park St, Des Moines, IA", lat=41.5892, lng=-93.6238
+        ),
         Hotel(id=3, name="Holiday Inn Ankeny", address="1309 E 1st St, Ankeny, IA", lat=41.7315, lng=-93.5820),
         Hotel(id=4, name="Courtyard Altoona", address="2720 Adventureland Dr, Altoona, IA", lat=41.6562, lng=-93.4890),
         Hotel(id=5, name="Hampton Inn Urbandale", address="8811 Plum Dr, Urbandale, IA", lat=41.6302, lng=-93.7395),
     ]
     fields = [
-        Field(id=1, name="West Des Moines Turf - Field 1", complex="West Des Moines Turf Complex", address="5500 Mills Civic Pkwy, West Des Moines, IA", lat=41.5635, lng=-93.7820, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=2, name="West Des Moines Turf - Field 2", complex="West Des Moines Turf Complex", address="5500 Mills Civic Pkwy, West Des Moines, IA", lat=41.5638, lng=-93.7812, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=3, name="West Des Moines Turf - Field 3", complex="West Des Moines Turf Complex", address="5500 Mills Civic Pkwy, West Des Moines, IA", lat=41.5641, lng=-93.7804, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=4, name="West Des Moines Turf - Field 4", complex="West Des Moines Turf Complex", address="5500 Mills Civic Pkwy, West Des Moines, IA", lat=41.5644, lng=-93.7796, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=5, name="Riverfront Park - Field 5", complex="Riverfront Park", address="900 E Market St, Des Moines, IA", lat=41.5845, lng=-93.6060, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"]),
-        Field(id=6, name="Riverfront Park - Field 6", complex="Riverfront Park", address="900 E Market St, Des Moines, IA", lat=41.5848, lng=-93.6052, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"]),
-        Field(id=7, name="Riverfront Park - Field 7", complex="Riverfront Park", address="900 E Market St, Des Moines, IA", lat=41.5851, lng=-93.6044, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"]),
-        Field(id=8, name="Northside Community - Field 8", complex="Northside Community Diamonds", address="3100 NW Oralabor Rd, Ankeny, IA", lat=41.7030, lng=-93.6080, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"]),
-        Field(id=9, name="Northside Community - Field 9", complex="Northside Community Diamonds", address="3100 NW Oralabor Rd, Ankeny, IA", lat=41.7033, lng=-93.6072, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"]),
+        Field(
+            id=1,
+            name="West Des Moines Turf - Field 1",
+            complex="West Des Moines Turf Complex",
+            address="5500 Mills Civic Pkwy, West Des Moines, IA",
+            lat=41.5635,
+            lng=-93.7820,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=2,
+            name="West Des Moines Turf - Field 2",
+            complex="West Des Moines Turf Complex",
+            address="5500 Mills Civic Pkwy, West Des Moines, IA",
+            lat=41.5638,
+            lng=-93.7812,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=3,
+            name="West Des Moines Turf - Field 3",
+            complex="West Des Moines Turf Complex",
+            address="5500 Mills Civic Pkwy, West Des Moines, IA",
+            lat=41.5641,
+            lng=-93.7804,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=4,
+            name="West Des Moines Turf - Field 4",
+            complex="West Des Moines Turf Complex",
+            address="5500 Mills Civic Pkwy, West Des Moines, IA",
+            lat=41.5644,
+            lng=-93.7796,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=5,
+            name="Riverfront Park - Field 5",
+            complex="Riverfront Park",
+            address="900 E Market St, Des Moines, IA",
+            lat=41.5845,
+            lng=-93.6060,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=6,
+            name="Riverfront Park - Field 6",
+            complex="Riverfront Park",
+            address="900 E Market St, Des Moines, IA",
+            lat=41.5848,
+            lng=-93.6052,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=7,
+            name="Riverfront Park - Field 7",
+            complex="Riverfront Park",
+            address="900 E Market St, Des Moines, IA",
+            lat=41.5851,
+            lng=-93.6044,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=8,
+            name="Northside Community - Field 8",
+            complex="Northside Community Diamonds",
+            address="3100 NW Oralabor Rd, Ankeny, IA",
+            lat=41.7030,
+            lng=-93.6080,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=9,
+            name="Northside Community - Field 9",
+            complex="Northside Community Diamonds",
+            address="3100 NW Oralabor Rd, Ankeny, IA",
+            lat=41.7033,
+            lng=-93.6072,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+        ),
     ]
 
     orgs_and_names = [
         ("Des Moines Rebels Black", "Des Moines Rebels", 1, "A", None, None, True, "Des Moines, IA", 41.591, -93.635),
-        ("Des Moines Rebels Red", "Des Moines Rebels", 2, "A", None, None, True, "West Des Moines, IA", 41.572, -93.745),  # Same-org collision in Pool A!
+        (
+            "Des Moines Rebels Red",
+            "Des Moines Rebels",
+            2,
+            "A",
+            None,
+            None,
+            True,
+            "West Des Moines, IA",
+            41.572,
+            -93.745,
+        ),  # Same-org collision in Pool A!
         ("Cedar Rapids Reds 15U", "CR Reds", 3, "B", 2, "Coach Lindholm", False, None, None, None),
         ("Quad Cities Arsenal", "QC Arsenal", 4, "C", 4, None, False, None, None, None),
         ("Iowa City Hawks", "IC Hawks", 5, "D", 2, None, False, None, None, None),
@@ -527,21 +740,11 @@ def build_river_valley_bash() -> Tuple[TournamentData, TournamentData, Dict[int,
     # Pair index 4=(a,d), 5=(b,c) -> W4/W5/W6
     # Spread 7 pools x 6 games = 42 games cleanly across 7 waves with 6 games per wave!
     # Wave occupancy check: each wave holds 6 games using distinct pools so ZERO team or shared-coach overlaps.
-    wave_assignments: List[Tuple[str, int, int, str, int]] = []
     # Distribute pairings round-robin: each pool plays round 1 across W0/W1, round 2 across W2/W3, round 3 across W4/W5
     # Exact schedule keeps all 3 shared-coach pairs disjoint:
     #   Lindholm: B(3) & B(17) — same pool! Never overlap in same pair
     #   Vasquez:  E(6) & E(20) — same pool! Never overlap in same pair
     #   Carter:   G(9) & G(23) — same pool! Never overlap in same pair
-    field_rotation = [
-        [1, 2, 3, 5, 6, 8],  # W0
-        [4, 5, 6, 7, 8, 9],  # W1
-        [8, 9, 1, 2, 5, 6],  # W2 (cross-complex switches from W0/W1!)
-        [8, 9, 3, 4, 7, 1],  # W3 (2 games stranded on flooded Complex C F8-F9!)
-        [1, 2, 3, 4, 5, 6],  # W4
-        [5, 6, 7, 8, 9, 1],  # W5 (2 games stranded on flooded Complex C F8-F9!)
-        [2, 3, 4, 5, 6, 7],  # W6
-    ]
     # Build 6 games per wave ensuring no team plays twice in the same wave
     ordered_games: List[Tuple[int, str, int, int]] = []
     for round_idx in (0, 1, 2):
@@ -691,7 +894,9 @@ def build_river_valley_bash() -> Tuple[TournamentData, TournamentData, Dict[int,
             "report_id": "DM-DO-01",
             "generated_at": "2026-07-24T14:00:00",
             "withdrawn_team_ids": [27],
-            "forfeit_game_ids": [g.id for g in storm.schedule if g.status == "scheduled" and 27 in (g.team1_id, g.team2_id)],
+            "forfeit_game_ids": [
+                g.id for g in storm.schedule if g.status == "scheduled" and 27 in (g.team1_id, g.team2_id)
+            ],
             "cancelled_game_ids": [],
         },
         "scenario_notes": copy.deepcopy(baseline.extra_reports["scenario_notes"]),
@@ -711,7 +916,9 @@ def write_scenario_dir(data: TournamentData, out_dir: Path) -> None:
     (out_dir / "umpires.json").write_text(json.dumps([asdict(u) for u in data.umpires], indent=2), encoding="utf-8")
     (out_dir / "schedule.json").write_text(json.dumps([asdict(g) for g in data.schedule], indent=2), encoding="utf-8")
     if data.travel_matrix is not None:
-        (out_dir / "travel_matrix.json").write_text(json.dumps(data.travel_matrix.to_dict(), indent=2), encoding="utf-8")
+        (out_dir / "travel_matrix.json").write_text(
+            json.dumps(data.travel_matrix.to_dict(), indent=2), encoding="utf-8"
+        )
     for key, payload in data.extra_reports.items():
         (out_dir / f"{key}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
@@ -807,7 +1014,11 @@ def simulate_naive_batch_shift(
         placed = False
         cutoff_dt = (
             datetime(st_orig.year, st_orig.month, st_orig.day, 14, 30)
-            if (g.round == "pool_play" and st_orig.date().isoformat() == work.config.dates[1])
+            if (
+                g.round == "pool_play"
+                and len(work.config.dates) >= 2
+                and st_orig.date().isoformat() == work.config.dates[1]
+            )
             else None
         )
         for f_obj in open_fields:
@@ -888,7 +1099,8 @@ def _evaluate_single_director(
         "warning_codes": sorted({i.code for i in base_issues if i.severity == "warning"}),
         "pool_balanced": bool(pool_audit.is_balanced),
         "pool_seed_spread": pool_audit.seed_spread,
-        "pool_collisions": sum(len(v) for v in pool_audit.org_collisions.values()) + sum(len(v) for v in pool_audit.coach_collisions.values()),
+        "pool_collisions": sum(len(v) for v in pool_audit.org_collisions.values())
+        + sum(len(v) for v in pool_audit.coach_collisions.values()),
         "dead_gaps": base_metrics["dead_gap_count"],
         "complex_switches": base_metrics["top_seed_complex_switches"],
         "top_seed_core_hours_pct": base_metrics["top_seed_prime_time_pct"],
@@ -1009,7 +1221,7 @@ def run_director_proof_test(
     root_path = Path(root)
     results = [_evaluate_single_director(k, root_path, float(time_limit_s)) for k in keys]
     return {
-        "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "time_limit_s": float(time_limit_s),
         "assumptions": [
             {
@@ -1063,49 +1275,51 @@ def render_proof_markdown(payload: Dict[str, Any]) -> str:
         nb = p3["naive_batch_shift"]
         rec = p3["recommendation"] or {}
 
-        lines.extend([
-            "",
-            "---",
-            "",
-            f"## {t['name']}",
-            "",
-            f"**{t['location']}** • `{t['teams']}` teams • `{t['complexes']}` complexes / `{t['fields']}` fields • `{t['games']}` games",
-            "",
-            "### Part 1 — Messy Spreadsheet Fixture Audit & Seeding Replay",
-            "",
-            f"- **Validator:** `{p1['error_count']}` error(s), `{p1['warning_count']}` warning(s)"
-            + (f" ({', '.join(p1['warning_codes'])})" if p1["warning_codes"] else ""),
-            f"- **Pool Balance:** balanced=`{p1['pool_balanced']}`, spread=`{p1['pool_seed_spread']}`, org/coach collisions=`{p1['pool_collisions']}`",
-            f"- **Logistics Flaws Found:** `{p1['dead_gaps']}` dead gaps (`> 3h`), `{p1['complex_switches']}` top-seed complex switches, `{p1['top_seed_core_hours_pct']}%` top-seed Core Hours",
-            f"- **Seeding Replay #1 Seed:** `{p1['replayed_top_seed']}`",
-            "",
-            "### Part 2 — Stage 1 & Stage 2 Comparison (3-Way Ladder)",
-            "",
-            "| Metric | Messy Spreadsheet (Fixture) | Rule-of-Thumb (Greedy) | OR-Tools CP-SAT |",
-            "| :--- | :---: | :---: | :---: |",
-            f"| Games Scheduled | {t['games']}/{t['games']} | {g_sched} | {t['games']}/{t['games']} |",
-            f"| Overall Avg Trip Drive (min) | {b['overall_avg_travel_min']:.2f} | {gm.get('overall_avg_travel_min', 0.0):.2f} | {o['overall_avg_travel_min']:.2f} |",
-            f"| Top-Seed Avg Trip Drive (min) | {b['top_seed_avg_travel_min']:.2f} | {gm.get('top_seed_avg_travel_min', 0.0):.2f} | {o['top_seed_avg_travel_min']:.2f} |",
-            f"| Top-Seed Core Hours (%) | {b['top_seed_prime_time_pct']:.1f}% | {gm.get('top_seed_prime_time_pct', 0.0):.1f}% | {o['top_seed_prime_time_pct']:.1f}% |",
-            f"| Top-Seed Turf Share (%) | {b['top_seed_turf_pct']:.1f}% | {gm.get('top_seed_turf_pct', 0.0):.1f}% | {o['top_seed_turf_pct']:.1f}% |",
-            f"| Dead Gaps (`> 3h`) | {b['dead_gap_count']} | {gm.get('dead_gap_count', 0)} | {o['dead_gap_count']} |",
-            f"| Top-Seed Complex Switches | {b['top_seed_complex_switches']} | {gm.get('top_seed_complex_switches', 0)} | {o['top_seed_complex_switches']} |",
-            f"| Same-Complex DH Rate (%) | {b['same_complex_doubleheader_rate']:.1f}% | {gm.get('same_complex_doubleheader_rate', 0.0):.1f}% | {o['same_complex_doubleheader_rate']:.1f}% |",
-            f"| Validator Errors | {b['validator_error_count']} | {gm.get('validator_error_count', 0)} | {o['validator_error_count']} |",
-            "",
-            f"- **Solve Times:** Rule-of-Thumb Greedy `{gb.get('status', 'N/A')}` in **`{gb.get('solve_seconds', 0.0):.3f}s`** • CP-SAT Stage 1 `{p2['stage1_status']}` in **`{p2['stage1_seconds']:.3f}s`** • Stage 2 Bracket `{p2['stage2_status']}` in **`{p2['stage2_seconds']:.3f}s`** (`{p2['stage2_errors']}` errors)",
-            f"- **Umpires Assigned:** `{p2['umpire_assignment'].get('assigned_slots', 0)}/{p2['umpire_assignment'].get('required_slots', 0)}`",
-            "",
-            "### Part 3 — Live Crisis Proof (Naive Batch-Shift vs. DiamondOps Co-Pilot)",
-            "",
-            f"Crisis at `{p3['now']}` (`+{p3['delay_minutes']}m` lightning hold"
-            + (f", withdrawn teams: `{p3['withdrawn_team_ids']}`" if p3["withdrawn_team_ids"] else "")
-            + ")",
-            "",
-            "| Approach | Status | Time (s) | Moved | Unaff. Moved | Postponed | Errors |",
-            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
-            f"| **Naive Manual Batch-Shift** | {nb['status']} | — | {nb['moved_count']} | {nb['unaffected_moved_count']} | {nb['postponed_count']} | {nb['validator_error_count']} |",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                f"## {t['name']}",
+                "",
+                f"**{t['location']}** • `{t['teams']}` teams • `{t['complexes']}` complexes / `{t['fields']}` fields • `{t['games']}` games",
+                "",
+                "### Part 1 — Messy Spreadsheet Fixture Audit & Seeding Replay",
+                "",
+                f"- **Validator:** `{p1['error_count']}` error(s), `{p1['warning_count']}` warning(s)"
+                + (f" ({', '.join(p1['warning_codes'])})" if p1["warning_codes"] else ""),
+                f"- **Pool Balance:** balanced=`{p1['pool_balanced']}`, spread=`{p1['pool_seed_spread']}`, org/coach collisions=`{p1['pool_collisions']}`",
+                f"- **Logistics Flaws Found:** `{p1['dead_gaps']}` dead gaps (`> 3h`), `{p1['complex_switches']}` top-seed complex switches, `{p1['top_seed_core_hours_pct']}%` top-seed Core Hours",
+                f"- **Seeding Replay #1 Seed:** `{p1['replayed_top_seed']}`",
+                "",
+                "### Part 2 — Stage 1 & Stage 2 Comparison (3-Way Ladder)",
+                "",
+                "| Metric | Messy Spreadsheet (Fixture) | Rule-of-Thumb (Greedy) | OR-Tools CP-SAT |",
+                "| :--- | :---: | :---: | :---: |",
+                f"| Games Scheduled | {t['games']}/{t['games']} | {g_sched} | {t['games']}/{t['games']} |",
+                f"| Overall Avg Trip Drive (min) | {b['overall_avg_travel_min']:.2f} | {gm.get('overall_avg_travel_min', 0.0):.2f} | {o['overall_avg_travel_min']:.2f} |",
+                f"| Top-Seed Avg Trip Drive (min) | {b['top_seed_avg_travel_min']:.2f} | {gm.get('top_seed_avg_travel_min', 0.0):.2f} | {o['top_seed_avg_travel_min']:.2f} |",
+                f"| Top-Seed Core Hours (%) | {b['top_seed_prime_time_pct']:.1f}% | {gm.get('top_seed_prime_time_pct', 0.0):.1f}% | {o['top_seed_prime_time_pct']:.1f}% |",
+                f"| Top-Seed Turf Share (%) | {b['top_seed_turf_pct']:.1f}% | {gm.get('top_seed_turf_pct', 0.0):.1f}% | {o['top_seed_turf_pct']:.1f}% |",
+                f"| Dead Gaps (`> 3h`) | {b['dead_gap_count']} | {gm.get('dead_gap_count', 0)} | {o['dead_gap_count']} |",
+                f"| Top-Seed Complex Switches | {b['top_seed_complex_switches']} | {gm.get('top_seed_complex_switches', 0)} | {o['top_seed_complex_switches']} |",
+                f"| Same-Complex DH Rate (%) | {b['same_complex_doubleheader_rate']:.1f}% | {gm.get('same_complex_doubleheader_rate', 0.0):.1f}% | {o['same_complex_doubleheader_rate']:.1f}% |",
+                f"| Validator Errors | {b['validator_error_count']} | {gm.get('validator_error_count', 0)} | {o['validator_error_count']} |",
+                "",
+                f"- **Solve Times:** Rule-of-Thumb Greedy `{gb.get('status', 'N/A')}` in **`{gb.get('solve_seconds', 0.0):.3f}s`** • CP-SAT Stage 1 `{p2['stage1_status']}` in **`{p2['stage1_seconds']:.3f}s`** • Stage 2 Bracket `{p2['stage2_status']}` in **`{p2['stage2_seconds']:.3f}s`** (`{p2['stage2_errors']}` errors)",
+                f"- **Umpires Assigned:** `{p2['umpire_assignment'].get('assigned_slots', 0)}/{p2['umpire_assignment'].get('required_slots', 0)}`",
+                "",
+                "### Part 3 — Live Crisis Proof (Naive Batch-Shift vs. DiamondOps Co-Pilot)",
+                "",
+                f"Crisis at `{p3['now']}` (`+{p3['delay_minutes']}m` lightning hold"
+                + (f", withdrawn teams: `{p3['withdrawn_team_ids']}`" if p3["withdrawn_team_ids"] else "")
+                + ")",
+                "",
+                "| Approach | Status | Time (s) | Moved | Unaff. Moved | Postponed | Errors |",
+                "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+                f"| **Naive Manual Batch-Shift** | {nb['status']} | — | {nb['moved_count']} | {nb['unaffected_moved_count']} | {nb['postponed_count']} | {nb['validator_error_count']} |",
+            ]
+        )
         for pname in ("minimal_churn", "protect_top_seeds", "compress_and_extend"):
             p = p3["presets"][pname]
             m = p["metrics"]

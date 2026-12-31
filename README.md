@@ -21,11 +21,11 @@ After years around competitive **15U** travel baseball weekends, the pattern is 
 
 | Benchmark / Proof Test | Result |
 | :--- | :--- |
-| **Live Storm Recovery (`bad_storms`, `minimal_churn`)** | CP-SAT proved global **`OPTIMAL` in `1.035s`** (`0` postponed, `5,363` cost) — **20× lower cost** than Greedy, SA `5s`, and SA `30s` (all postponed `2` games, `111,638` cost). |
-| **Tier Scaling Stress Test (`8 → 96` Teams)** | Solved **`64T / 16F / 103G`** in `29.8s` and **`96T / 24F / 151G`** in `40.4s` (`0` errors, `0` dead gaps). |
+| **Live Storm Recovery (`bad_storms`, `minimal_churn`)** | CP-SAT proved global **`OPTIMAL` in `1.073s`** (`0` postponed, `5,363` cost) — **20× lower cost** than Greedy, SA `5s`, and SA `30s` (all postponed `2` games, `111,638` cost). |
+| **Tier Scaling Stress Test (`8 → 96` Teams)** | Solved **`64T / 16F / 103G`** in `29.8s` (`0` errors; `0` dead gaps in `MODEL_BENCHMARK.md`, `25` gaps in `CPSAT_STRESS_TEST.md`) and **`96T / 24F / 151G`** in `40.4s` (`0` errors, `0` dead gaps). |
 | **Director 1 — Heartland Classic (`20T` KC, 3-Way Ladder + Storm)** | Greedy (`0.04s`) already hits `100%` Core Hours & Turf; CP-SAT closes the coupled gap: Same-Complex DH `38% → 75% → 100%`, Dead Gaps `5 → 2 → 0`, `54/54` 2-umpire crews. Sat storm: Naive `1` postp vs. CP-SAT **`0` postp in `1.50s`**. |
 | **Director 2 — River Valley Bash (`28T` IA, 3-Way Ladder + Storm)** | Greedy (`0.06s`) drops 1 game (`48/49`, `53%` DH, `8` gaps); CP-SAT (`publish`, `25.6s`) schedules **`49/49`**, `100%` Core Hours, **`100%` Same-Complex DH**, `0` top-seed switches, `6` gaps, `98/98` 2-umpire crews. |
-| **Verification** | `83` unit tests (`90%–97%` threaded statement coverage across core modules), 2-umpire crews on every game, deterministic `random_seed = 13`, `< 5.0s` scenario benchmark pass. |
+| **Verification** | `96` automated tests (`pytest` / `unittest`), 2-umpire crews on every game, deterministic `random_seed = 13`, `< 5.0s` scenario benchmark pass, and clean `ruff` lint/format gates. |
 
 ---
 
@@ -112,34 +112,39 @@ The legacy `baseball-tournment-data/` folder is intentionally kept untouched as 
 
 ## Quick Start
 
-Install dependencies (Python 3.9+):
+Create a virtual environment and install dependencies (Python 3.9+):
 
 ```bash
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+# or runtime-only: pip install -r requirements.txt
 ```
 
-Run the automated test suite:
+Run the automated test suite and linters:
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v
+pytest -v
+ruff check .
+ruff format --check .
 ```
 
 Regenerate the 4 deterministic 15U benchmark scenarios:
 
 ```bash
-.venv/bin/python -m diamondops.scenarios
+python -m diamondops.scenarios
 ```
 
-Run the unified CLI:
+Run the unified CLI (`diamondops` or `python -m diamondops`):
 
 ```bash
-.venv/bin/python -m diamondops validate --data data/scenarios/best_case
-.venv/bin/python -m diamondops plan --data data/scenarios/best_case
-.venv/bin/python -m diamondops seed --data data/scenarios/confusing_play
-.venv/bin/python -m diamondops optimize --data data/scenarios/best_case --stage 1 --assign-umpires
-.venv/bin/python -m diamondops resolve --data data/scenarios/bad_storms --preset all
-python -m diamondops benchmark --all
-python -m diamondops proof-test --tournament all
+diamondops validate --data data/scenarios/best_case
+diamondops plan --data data/scenarios/best_case
+diamondops seed --data data/scenarios/confusing_play
+diamondops optimize --data data/scenarios/best_case --stage 1 --assign-umpires
+diamondops resolve --data data/scenarios/bad_storms --preset all
+diamondops benchmark --all
+diamondops proof-test --tournament all
 ```
 
 ### Interactive Director Dashboard (FastAPI + Zero-Build UI)
@@ -147,7 +152,7 @@ python -m diamondops proof-test --tournament all
 Launch the offline web showcase and interactive OpenAPI documentation:
 
 ```bash
-python -m diamondops serve --host 127.0.0.1 --port 8080 --open
+diamondops serve --host 127.0.0.1 --port 8080 --open
 ```
 
 - **Simple 3-Step Director Wizard**: `http://127.0.0.1:8080/` — switch between **Omaha 15U Summer Classic**, **Director 1: Heartland Classic (20T)**, and **Director 2: River Valley Bash (28T)** across *1. Schedule Games → 2. Storm Recovery with 3 options → 3. Final Changes, Coach/Umpire Updates & Sunday Finals*, plus `Grid | List` phone view and **My Team** filter.

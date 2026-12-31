@@ -156,7 +156,9 @@ def evaluate_schedule_metrics(
 
     return {
         "overall_avg_travel_min": round(sum(all_travel) / len(all_travel), 2) if all_travel else 0.0,
-        "per_game_avg_travel_min": round(sum(all_per_game_travel) / len(all_per_game_travel), 2) if all_per_game_travel else 0.0,
+        "per_game_avg_travel_min": round(sum(all_per_game_travel) / len(all_per_game_travel), 2)
+        if all_per_game_travel
+        else 0.0,
         "top_seed_avg_travel_min": round(sum(top_travel) / len(top_travel), 2) if top_travel else 0.0,
         "p90_travel_min": _percentile(all_travel, 90.0),
         "overall_prime_time_pct": round((all_prime / all_slots) * 100.0, 1) if all_slots else 0.0,
@@ -191,14 +193,10 @@ def build_impact_report(
         "top_seed_travel_savings_pct": pct_reduction(
             base_m["top_seed_avg_travel_min"], opt_m["top_seed_avg_travel_min"]
         ),
-        "top_seed_prime_time_gain_pts": round(
-            opt_m["top_seed_prime_time_pct"] - base_m["top_seed_prime_time_pct"], 1
-        ),
+        "top_seed_prime_time_gain_pts": round(opt_m["top_seed_prime_time_pct"] - base_m["top_seed_prime_time_pct"], 1),
         "top_seed_turf_gain_pts": round(opt_m["top_seed_turf_pct"] - base_m["top_seed_turf_pct"], 1),
         "dead_gap_delta": opt_m["dead_gap_count"] - base_m["dead_gap_count"],
-        "top_seed_complex_switches_delta": (
-            opt_m["top_seed_complex_switches"] - base_m["top_seed_complex_switches"]
-        ),
+        "top_seed_complex_switches_delta": (opt_m["top_seed_complex_switches"] - base_m["top_seed_complex_switches"]),
     }
 
     report: Dict[str, Any] = {
@@ -220,12 +218,22 @@ def print_impact_report(report: Dict[str, Any]) -> None:
     print(f"{'Metric':<32} {'Baseline':>10} {'Optimized':>10}")
     print("-" * 56)
     print(f"{'Overall Avg Travel (min)':<32} {b['overall_avg_travel_min']:>10.2f} {o['overall_avg_travel_min']:>10.2f}")
-    print(f"{'Top-Seed Avg Travel (min)':<32} {b['top_seed_avg_travel_min']:>10.2f} {o['top_seed_avg_travel_min']:>10.2f}")
-    print(f"{'Top-Seed Core Hours (%)':<32} {b['top_seed_prime_time_pct']:>10.1f} {o['top_seed_prime_time_pct']:>10.1f}")
-    print(f"{'Top-Seed Early/Late Games':<32} {b['top_seed_early_or_late_games']:>10d} {o['top_seed_early_or_late_games']:>10d}")
+    print(
+        f"{'Top-Seed Avg Travel (min)':<32} {b['top_seed_avg_travel_min']:>10.2f} {o['top_seed_avg_travel_min']:>10.2f}"
+    )
+    print(
+        f"{'Top-Seed Core Hours (%)':<32} {b['top_seed_prime_time_pct']:>10.1f} {o['top_seed_prime_time_pct']:>10.1f}"
+    )
+    print(
+        f"{'Top-Seed Early/Late Games':<32} {b['top_seed_early_or_late_games']:>10d} {o['top_seed_early_or_late_games']:>10d}"
+    )
     print(f"{'Top-Seed Turf Share (%)':<32} {b['top_seed_turf_pct']:>10.1f} {o['top_seed_turf_pct']:>10.1f}")
-    print(f"{'Top-Seed Complex Switches':<32} {b['top_seed_complex_switches']:>10d} {o['top_seed_complex_switches']:>10d}")
-    print(f"{'Same-Complex DH Rate (%)':<32} {b['same_complex_doubleheader_rate']:>10.1f} {o['same_complex_doubleheader_rate']:>10.1f}")
+    print(
+        f"{'Top-Seed Complex Switches':<32} {b['top_seed_complex_switches']:>10d} {o['top_seed_complex_switches']:>10d}"
+    )
+    print(
+        f"{'Same-Complex DH Rate (%)':<32} {b['same_complex_doubleheader_rate']:>10.1f} {o['same_complex_doubleheader_rate']:>10.1f}"
+    )
     print(f"{'Dead Gaps (> 3h)':<32} {b['dead_gap_count']:>10d} {o['dead_gap_count']:>10d}")
     print("-" * 56)
     print(

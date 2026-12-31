@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from diamondops.web.api import (
     SCENARIO_REGISTRY,
+    ScenarioNotFoundError,
     get_overview,
     list_scenarios,
     list_wizard_tournaments,
@@ -71,8 +72,8 @@ def create_app() -> FastAPI:
     if STATIC_DIR.exists():
         application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-    @application.exception_handler(KeyError)
-    async def _handle_not_found(_request: Request, exc: KeyError) -> JSONResponse:
+    @application.exception_handler(ScenarioNotFoundError)
+    async def _handle_not_found(_request: Request, exc: ScenarioNotFoundError) -> JSONResponse:
         return JSONResponse(status_code=404, content={"error": str(exc.args[0] if exc.args else exc)})
 
     @application.exception_handler(FileNotFoundError)

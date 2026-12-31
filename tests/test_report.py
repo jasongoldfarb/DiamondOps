@@ -57,7 +57,9 @@ class TestReport(unittest.TestCase):
             hotels=[Hotel(id=1, name="H1", address="")],
             fields=[Field(id=1, name="F1", address="")],
             teams=[Team(id=1, name="T1", seed=1, hotel_id=1), Team(id=2, name="T2", seed=2, hotel_id=1)],
-            schedule=[Game(id=1, round="pool_play", team1_id=1, team2_id=2, field_id=1, start_time="2026-07-17T10:00:00")],
+            schedule=[
+                Game(id=1, round="pool_play", team1_id=1, team2_id=2, field_id=1, start_time="2026-07-17T10:00:00")
+            ],
         )
         m_no_coords = evaluate_schedule_metrics(no_coord_data)
         self.assertEqual(m_no_coords["overall_avg_travel_min"], 0.0)

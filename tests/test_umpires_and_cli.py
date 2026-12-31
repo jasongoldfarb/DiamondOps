@@ -42,8 +42,24 @@ class TestUmpiresAndCLI(unittest.TestCase):
             fields=[Field(id=1, name="F1", complex="A", address="", lat=41.2, lng=-96.1)],
             teams=[Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 5)],
             schedule=[
-                Game(id=1, round="pool_play", field_id=1, start_time="2026-07-17T08:00:00", duration_minutes=105, team1_id=1, team2_id=2),
-                Game(id=2, round="pool_play", field_id=1, start_time="2026-07-17T10:00:00", duration_minutes=105, team1_id=3, team2_id=4),
+                Game(
+                    id=1,
+                    round="pool_play",
+                    field_id=1,
+                    start_time="2026-07-17T08:00:00",
+                    duration_minutes=105,
+                    team1_id=1,
+                    team2_id=2,
+                ),
+                Game(
+                    id=2,
+                    round="pool_play",
+                    field_id=1,
+                    start_time="2026-07-17T10:00:00",
+                    duration_minutes=105,
+                    team1_id=3,
+                    team2_id=4,
+                ),
             ],
         )
         issues = validate_tournament(data)
@@ -96,10 +112,37 @@ class TestUmpiresAndCLI(unittest.TestCase):
                 Umpire(id=2, name="U2", home_complex="West"),
             ],
             schedule=[
-                Game(id=1, round="pool_play", field_id=1, start_time="2026-07-17T08:00:00", duration_minutes=105, team1_id=1, team2_id=2, umpire_ids=[1, 2]),
+                Game(
+                    id=1,
+                    round="pool_play",
+                    field_id=1,
+                    start_time="2026-07-17T08:00:00",
+                    duration_minutes=105,
+                    team1_id=1,
+                    team2_id=2,
+                    umpire_ids=[1, 2],
+                ),
                 # Umpire 2 overlaps Game 1; Umpire 1 & Coach X have only 15m cross-complex transit (< 30m)
-                Game(id=2, round="pool_play", field_id=2, start_time="2026-07-17T10:00:00", duration_minutes=90, team1_id=3, team2_id=4, umpire_ids=[1]),
-                Game(id=3, round="pool_play", field_id=2, start_time="2026-07-17T08:30:00", duration_minutes=90, team1_id=None, team2_id=None, umpire_ids=[2]),
+                Game(
+                    id=2,
+                    round="pool_play",
+                    field_id=2,
+                    start_time="2026-07-17T10:00:00",
+                    duration_minutes=90,
+                    team1_id=3,
+                    team2_id=4,
+                    umpire_ids=[1],
+                ),
+                Game(
+                    id=3,
+                    round="pool_play",
+                    field_id=2,
+                    start_time="2026-07-17T08:30:00",
+                    duration_minutes=90,
+                    team1_id=None,
+                    team2_id=None,
+                    umpire_ids=[2],
+                ),
             ],
         )
         codes = {i.code for i in validate_tournament(data, transit_buffer_minutes=30)}
@@ -176,7 +219,9 @@ class TestUmpiresAndCLI(unittest.TestCase):
         code, out = run_cli(["seed", "--data", "data/scenarios/confusing_play"])
         self.assertEqual(code, 0)
         self.assertIn("Bracket (8 teams", out)
-        code, out = run_cli(["seed", "--data", "data/scenarios/confusing_play", "--forfeit-policy", "void_withdrawn", "--json"])
+        code, out = run_cli(
+            ["seed", "--data", "data/scenarios/confusing_play", "--forfeit-policy", "void_withdrawn", "--json"]
+        )
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["policy"]["forfeit_policy"], "void_withdrawn")
 
@@ -197,7 +242,9 @@ class TestUmpiresAndCLI(unittest.TestCase):
         self.assertEqual(json.loads(out)["metrics"]["validator_error_count"], 0)
         code, out = run_cli(["resolve", "--data", "data/scenarios/team_dropouts", "--preset", "all", "--json"])
         self.assertEqual(code, 0)
-        self.assertEqual(set(json.loads(out)["presets"].keys()), {"minimal_churn", "compress_and_extend", "protect_top_seeds"})
+        self.assertEqual(
+            set(json.loads(out)["presets"].keys()), {"minimal_churn", "compress_and_extend", "protect_top_seeds"}
+        )
 
         # benchmark --all
         code, out = run_cli(["benchmark", "--all"])

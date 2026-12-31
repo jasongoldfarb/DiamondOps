@@ -23,7 +23,7 @@ SCENARIO_REGISTRY: Dict[str, Dict[str, Any]] = {
     "best_case": {
         "id": "best_case",
         "label": "Best Case (15U)",
-        "description": "Balanced 24-team 15U Omaha tournament with 6 fields, 8 umpires, and a clean 43-game schedule.",
+        "description": "Balanced 24-team 15U Omaha tournament with 6 fields, 14 umpires (2-umpire crews), and a clean 43-game schedule.",
         "path": REPO_ROOT / "data" / "scenarios" / "best_case",
         "is_legacy": False,
         "badge": "Clean Baseline",
@@ -31,7 +31,7 @@ SCENARIO_REGISTRY: Dict[str, Dict[str, Any]] = {
     "bad_storms": {
         "id": "bad_storms",
         "label": "Bad Storms (15U)",
-        "description": "Friday lightning delay (+2h) with flooded grass Fields 4 & 6 and frozen in-progress games.",
+        "description": "Morning thunderstorm delay (+1h, 30m lightning hold) with flooded grass Fields 4 & 6 and frozen in-progress games.",
         "path": REPO_ROOT / "data" / "scenarios" / "bad_storms",
         "is_legacy": False,
         "badge": "Weather Crisis",
@@ -131,8 +131,12 @@ WIZARD_TOURNAMENTS: List[Dict[str, Any]] = [
 ]
 
 
+class ScenarioNotFoundError(KeyError):
+    """Raised when an unknown scenario_id is requested."""
+
+
 def list_wizard_tournaments() -> List[Dict[str, Any]]:
-    return [dict(item) for item in WIZARD_TOURNAMENTS]
+    return [copy.deepcopy(item) for item in WIZARD_TOURNAMENTS]
 
 
 VALID_FORFEIT_POLICIES = ("forfeit_wl_only", "void_withdrawn", "forfeit_full")
@@ -143,7 +147,7 @@ def resolve_scenario_path(scenario_id: str) -> Path:
     entry = SCENARIO_REGISTRY.get(scenario_id)
     if entry is None:
         valid = ", ".join(SCENARIO_REGISTRY.keys())
-        raise KeyError(f"Unknown scenario_id '{scenario_id}'. Valid options: {valid}")
+        raise ScenarioNotFoundError(f"Unknown scenario_id '{scenario_id}'. Valid options: {valid}")
     path = Path(entry["path"])
     if not path.exists():
         raise FileNotFoundError(f"Scenario directory not found for '{scenario_id}': {path}")
@@ -357,7 +361,9 @@ def _build_incident_summary(data: TournamentData) -> Optional[Dict[str, Any]]:
         impacted_games: List[Game] = []
         seen_gids: Set[int] = set()
         for g in data.schedule:
-            on_closed = g.field_id is not None and g.field_id in closed_field_ids and g.status.strip().lower() == "scheduled"
+            on_closed = (
+                g.field_id is not None and g.field_id in closed_field_ids and g.status.strip().lower() == "scheduled"
+            )
             if g.id in reported_ids or on_closed:
                 if g.id not in seen_gids:
                     seen_gids.add(g.id)
@@ -407,8 +413,8 @@ def _build_incident_summary(data: TournamentData) -> Optional[Dict[str, Any]]:
 
     if isinstance(dropout, dict):
         wd_ids = {int(tid) for tid in dropout.get("withdrawn_team_ids") or []}
-        forfeit_ids = set(int(gid) for gid in dropout.get("forfeit_game_ids") or [])
-        cancelled_ids = set(int(gid) for gid in dropout.get("cancelled_game_ids") or [])
+        forfeit_ids = {int(gid) for gid in dropout.get("forfeit_game_ids") or []}
+        cancelled_ids = {int(gid) for gid in dropout.get("cancelled_game_ids") or []}
         opp_teams: Set[int] = set()
         for g in data.schedule:
             if g.id in forfeit_ids or g.id in cancelled_ids:
@@ -541,9 +547,7 @@ def _group_schedule_warnings(warnings: Sequence[str]) -> List[Dict[str, Any]]:
             cleaned = _format_human_date_in_text(raw.replace("Daily load:", "", 1).strip())
             buckets["daily_load"]["items"].append(cleaned)
         elif raw.startswith("Complex switch:"):
-            cleaned = _format_human_date_in_text(
-                raw.replace("Complex switch:", "", 1).strip().replace("->", "→")
-            )
+            cleaned = _format_human_date_in_text(raw.replace("Complex switch:", "", 1).strip().replace("->", "→"))
             buckets["complex_switch"]["items"].append(cleaned)
         elif raw.startswith("Dead gap:"):
             cleaned = _format_human_date_in_text(raw.replace("Dead gap:", "", 1).strip())
@@ -623,8 +627,7 @@ def _serialize_schedule(data: TournamentData, schedule: Sequence[Game]) -> List[
                 "status": g.status,
                 "umpire_ids": list(g.umpire_ids),
                 "umpire_names": [
-                    umpire_by_id[uid].name if uid in umpire_by_id else f"Ump #{uid}"
-                    for uid in g.umpire_ids
+                    umpire_by_id[uid].name if uid in umpire_by_id else f"Ump #{uid}" for uid in g.umpire_ids
                 ],
                 "score": (
                     f"{g.result.team1_score}-{g.result.team2_score}"
@@ -663,9 +666,7 @@ def get_overview(
 
     eff_guarantee = guarantee if guarantee is not None else data.config.pool_games_guarantee
     eff_format = (
-        bracket_format
-        if bracket_format is not None
-        else ("top_n" if bracket_size is not None else "all_teams")
+        bracket_format if bracket_format is not None else ("top_n" if bracket_size is not None else "all_teams")
     )
     all_teams_bracket = eff_format == "all_teams"
 
@@ -691,9 +692,7 @@ def get_overview(
     hotel_by_id = {h.id: h for h in data.hotels}
 
     eff_bracket = (
-        active_teams
-        if all_teams_bracket
-        else (bracket_size if bracket_size is not None else data.config.bracket_size)
+        active_teams if all_teams_bracket else (bracket_size if bracket_size is not None else data.config.bracket_size)
     )
 
     open_field_objs = [f for f in data.fields if f.is_available]
@@ -737,18 +736,12 @@ def get_overview(
     storm_impact: Optional[Dict[str, Any]] = None
     if storm_active and dates:
         advisory = data.extra_reports.get("weather_advisory")
-        delay_minutes = (
-            int(advisory.get("lightning_hold_minutes") or 0)
-            if isinstance(advisory, dict)
-            else 0
-        )
-        completed_games = sum(
-            1 for g in data.schedule if g.status.strip().lower() == "completed"
-        )
+        delay_minutes = int(advisory.get("lightning_hold_minutes") or 0) if isinstance(advisory, dict) else 0
+        completed_games = sum(1 for g in data.schedule if g.status.strip().lower() == "completed")
         storm_impact = compute_storm_capacity_impact(
             teams=active_teams,
             guarantee=eff_guarantee,
-            total_fields=len(data.fields),
+            total_fields=max(len(data.fields), eff_fields) if fields_override is not None else len(data.fields),
             open_fields=eff_fields,
             dates=dates,
             start_hour=data.config.start_hour,
@@ -761,8 +754,8 @@ def get_overview(
             delay_minutes=delay_minutes,
             bracket_size=eff_bracket,
             all_teams_bracket=all_teams_bracket,
-            all_fields=data.fields,
-            open_field_objs=open_field_objs,
+            all_fields=None if fields_override is not None else data.fields,
+            open_field_objs=None if fields_override is not None else open_field_objs,
             unlit_curfew_hour=data.config.unlit_curfew_hour,
         )
 
@@ -817,9 +810,15 @@ def get_overview(
             "is_balanced": audit.is_balanced,
             "utilization": display_util,
             "risk": display_risk,
-            "original_utilization": storm_impact["before"]["utilization"] if storm_impact else health_report["utilization"],
-            "original_slots": storm_impact["before"]["original_slots"] if storm_impact else health_report["available_slots"],
-            "remaining_slots": storm_impact["after"]["remaining_slots"] if storm_impact else health_report["remaining_slots"],
+            "original_utilization": storm_impact["before"]["utilization"]
+            if storm_impact
+            else health_report["utilization"],
+            "original_slots": storm_impact["before"]["original_slots"]
+            if storm_impact
+            else health_report["available_slots"],
+            "remaining_slots": storm_impact["after"]["remaining_slots"]
+            if storm_impact
+            else health_report["remaining_slots"],
             "overall_avg_travel_min": metrics["overall_avg_travel_min"],
             "top_seed_avg_travel_min": metrics["top_seed_avg_travel_min"],
             "has_travel_matrix": data.travel_matrix is not None,
@@ -903,10 +902,7 @@ def run_seeding(
     return {
         "scenario_id": scenario_id,
         "policy": asdict(policy),
-        "pool_standings": {
-            pool: [asdict(s) for s in rows]
-            for pool, rows in standings.pool_standings.items()
-        },
+        "pool_standings": {pool: [asdict(s) for s in rows] for pool, rows in standings.pool_standings.items()},
         "overall_standings": [asdict(s) for s in standings.overall_standings],
         "warnings": list(standings.warnings),
         "bracket": {

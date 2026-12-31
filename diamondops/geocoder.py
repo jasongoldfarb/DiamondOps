@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 from geopy.geocoders import Nominatim
 
-geolocator = Nominatim(user_agent="diamondops")
+
+@lru_cache(maxsize=1)
+def _get_geolocator() -> Nominatim:
+    return Nominatim(user_agent="diamondops")
 
 
 def _load_cache(cache_path: Optional[str]) -> Dict[str, Tuple[float, float]]:
@@ -37,7 +41,7 @@ def geocode_address(address: str, cache_path: Optional[str] = None) -> Tuple[flo
     if key in cache:
         return cache[key]
 
-    location = geolocator.geocode(key)
+    location = _get_geolocator().geocode(key)
     if not location:
         raise ValueError(f"Unable to geocode: {address}")
     coords = (float(location.latitude), float(location.longitude))

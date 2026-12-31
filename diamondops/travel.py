@@ -172,12 +172,7 @@ def get_team_drive_minutes(
                 return matrix.get_minutes(-int(team.id), field_id)
             except KeyError:
                 pass
-        if (
-            team.home_lat is not None
-            and team.home_lng is not None
-            and field_by_id
-            and field_id in field_by_id
-        ):
+        if team.home_lat is not None and team.home_lng is not None and field_by_id and field_id in field_by_id:
             field = field_by_id[field_id]
             if field.lat is not None and field.lng is not None:
                 dist_miles = _road_miles_between(
@@ -204,11 +199,7 @@ def ensure_travel_matrix(data: TournamentData) -> Optional[TravelMatrix]:
     """Return `data.travel_matrix` or build it offline when all coordinates exist."""
     if data.travel_matrix is not None:
         if data.teams and data.fields:
-            missing_local = [
-                t
-                for t in data.teams
-                if t.is_local and t.home_lat is not None and t.home_lng is not None
-            ]
+            missing_local = [t for t in data.teams if t.is_local and t.home_lat is not None and t.home_lng is not None]
             if missing_local and all(f.lat is not None and f.lng is not None for f in data.fields):
                 _populate_local_team_entries(data.travel_matrix, missing_local, data.fields)
         return data.travel_matrix

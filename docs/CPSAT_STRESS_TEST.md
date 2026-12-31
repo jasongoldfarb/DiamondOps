@@ -2,6 +2,12 @@
 
 Generated: `2026-12-28T15:40:46Z` • Issue #20 • Standardized Engine: **Google OR-Tools CP-SAT** ([ADR-001](adr/001-optimization-engine.md))
 
+> **Post-Hardening Verification Addendum (PR #25 & 2-Umpire Crews):** The frozen 5-pillar stress tables below reflect the original Dec 28 snapshot (preserving the `96T / 24F / 151G` in `40.4s` baseline). All four follow-up guardrails identified below have since been **shipped and verified**:
+> - `< 1ms` impossible-coach pre-check (`_check_coach_capacity()`) replaces the `7.738s` `INFEASIBLE` wait.
+> - `auto_finalize_past_games=True` eliminates Wave 4 phantom errors across cascading storms.
+> - `_finalize_stage_umpires()` clears stale pre-assigned `umpire_ids` on moved slots.
+> - `recommended_umpire_time_limit()` + 2-umpire crews on every game (`pool_umpires=2, bracket_umpires=2`) solved `Multi-Div 44T / 12F` to **`174/174` slots (`OPTIMAL` in `7.91s`, `100%` home complex)** and passed the 4-umpire shortage test (`34/86` assigned, `26` graceful warnings, `0` hard errors).
+
 ---
 
 ## Hardening Changes Shipped
@@ -74,12 +80,12 @@ Generated: `2026-12-28T15:40:46Z` • Issue #20 • Standardized Engine: **Googl
 
 ## Observed Edge Cases & Follow-Up Considerations
 
-### Recommended Next Fixes (~50 lines total, queued for follow-up PR)
+### Hardening Fixes Shipped (PR #25 + 2-Umpire Crews)
 
-1. **Stale past-game statuses during multi-wave closures** *(High priority)* — In our first cascading run, Wave 4 reported `4` false `CLOSED_FIELD_SCHEDULED` errors on already-completed games whose status was still `"scheduled"`. **Agreed fix:** auto-mark past `scheduled` games (`end_time <= now`) as `"completed"` inside `resolve_disruption()` by default, with an explicit warning note and opt-out flag (`auto_finalize_past_games: bool = True`).
-2. **Pre-solve coach-capacity check (`1 coach > 2 teams`)** *(High priority)* — When one coach managed 4 teams (`12` pool games across `8` available waves), no feasible schedule can exist mathematically. **Agreed fix:** add a fast `< 1ms` pre-check in `_prepare_game_domains()` catching `coach_pool_games > max_available_waves` with an instant plain-English explanation instead of burning `8s` to return `INFEASIBLE`.
-3. **Clear stale pre-assigned `umpire_ids`** *(High priority)* — Anytime Stage 1 is re-optimized with `respect_assigned_umpires=False` and `assign_umpire_triads=False`, old baseline `umpire_ids` stay attached and collide on moved slots. **Agreed fix:** clear stale `umpire_ids` on movable games unless `respect_assigned_umpires=True` or fresh assignment runs.
-4. **Scale `assign_umpires()` time budget with game count** *(High priority)* — On `44T / 12F` multi-division (`108` required umpire slots across `12U/14U/15U`), `assign_umpires()` hit its hardcoded `2.0s` budget (`umpires=0/108`). **Agreed fix:** auto-scale default `time_limit_s` proportionally with game count (e.g., `max(2.0, min(15.0, len(target_games) * 0.12))`).
+1. **Stale past-game statuses during multi-wave closures** *(Shipped)* — `resolve_disruption()` now auto-marks past `scheduled` games (`end_time <= now`) as `"completed"` by default (`auto_finalize_past_games: bool = True`) with an explicit warning note.
+2. **Pre-solve coach-capacity check (`1 coach > 2 teams`)** *(Shipped)* — Fast `< 1ms` greedy interval packing pre-check in `_check_coach_capacity()` flags mathematically impossible coach loads immediately instead of burning `8s`.
+3. **Clear stale pre-assigned `umpire_ids`** *(Shipped)* — `_finalize_stage_umpires()` clears stale `umpire_ids` on movable games unless `respect_assigned_umpires=True` or fresh assignment runs.
+4. **Scale `assign_umpires()` time budget with game count** *(Shipped)* — `recommended_umpire_time_limit()` scales default `time_limit_s` proportionally (`max(2.0, min(15.0, len(target_games) * 0.12))`), solving `44T / 12F` with full 2-umpire crews (`174/174` slots, `OPTIMAL` in `7.91s`).
 
 ### Deferred
 

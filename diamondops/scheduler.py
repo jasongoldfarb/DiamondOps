@@ -13,17 +13,13 @@ from diamondops.seeding import BracketSeedingResult
 from diamondops.travel import ensure_travel_matrix, get_team_drive_minutes
 
 TICKS_PER_DAY = 96  # 15-minute increments
-UNLIT_CURFEW_MINUTES = 20 * 60 + 30  # 20:30
 
 
 def assign_fields(teams: List[Team], fields: List[Field]) -> List[Dict[str, Any]]:
     """Legacy demo helper preserved for backwards compatibility."""
     ranked = sorted(teams, key=lambda t: t.seed)
     active = sorted([f for f in fields if f.active], key=lambda f: f.name)
-    return [
-        {"team": team.name, "seed": team.seed, "field": f.name}
-        for team, f in zip(ranked, active)
-    ]
+    return [{"team": team.name, "seed": team.seed, "field": f.name} for team, f in zip(ranked, active)]
 
 
 @dataclass
@@ -52,7 +48,7 @@ class OptimizationWeights:
 @dataclass
 class ScheduleOptimizationResult:
     stage: str
-    status: str  # "OPTIMAL", "FEASIBLE", "INFEASIBLE", "MODEL_INVALID"
+    status: str  # "OPTIMAL", "FEASIBLE", "INFEASIBLE", "TIMEOUT", "MODEL_INVALID"
     solve_seconds: float
     objective_value: Optional[float]
     schedule: List[Game]
@@ -85,13 +81,7 @@ class _ModelVars:
 def _resolve_dates(data: TournamentData) -> List[str]:
     if data.config.dates:
         return list(data.config.dates)
-    dates = sorted(
-        {
-            datetime.fromisoformat(g.start_time).date().isoformat()
-            for g in data.schedule
-            if g.start_time
-        }
-    )
+    dates = sorted({datetime.fromisoformat(g.start_time).date().isoformat() for g in data.schedule if g.start_time})
     return dates if dates else ["2026-07-17", "2026-07-18", "2026-07-19"]
 
 
@@ -148,9 +138,15 @@ def _candidate_starts_for_game(
     rname = game.round.strip().lower()
     is_final = rname in ("semifinal", "championship")
     if is_final:
-        lighted = [f for f in data.fields if f.is_available and f.has_lights and (not game.division or game.division in f.allowed_divisions)]
+        lighted = [
+            f
+            for f in data.fields
+            if f.is_available and f.has_lights and (not game.division or game.division in f.allowed_divisions)
+        ]
         if lighted:
-            end_tick_day = max(end_tick_day, max(_field_curfew_tick(f, step, data.config.unlit_curfew_hour) for f in lighted))
+            end_tick_day = max(
+                end_tick_day, max(_field_curfew_tick(f, step, data.config.unlit_curfew_hour) for f in lighted)
+            )
     windows: List[Tuple[int, int, int]] = []
     if num_days >= 3:
         if rname == "pool_play":
@@ -247,7 +243,9 @@ def _collect_soft_warnings(
         st = datetime.fromisoformat(g.start_time)
         en = st + timedelta(minutes=g.duration_minutes)
         day_str = st.date().isoformat()
-        compat = [f for f in field_by_id.values() if f.is_available and (not g.division or g.division in f.allowed_divisions)]
+        compat = [
+            f for f in field_by_id.values() if f.is_available and (not g.division or g.division in f.allowed_divisions)
+        ]
         for tid in (g.team1_id, g.team2_id):
             if tid is None or tid not in team_by_id:
                 continue
@@ -289,9 +287,7 @@ def _collect_soft_warnings(
             f1 = field_by_id.get(g1.field_id or -1)
             f2 = field_by_id.get(g2.field_id or -1)
             if f1 and f2 and f1.complex and f2.complex and f1.complex != f2.complex:
-                warnings.append(
-                    f"Complex switch: Team '{t_name}' moves {f1.complex} -> {f2.complex} on {day_str}"
-                )
+                warnings.append(f"Complex switch: Team '{t_name}' moves {f1.complex} -> {f2.complex} on {day_str}")
 
     return warnings
 
@@ -333,12 +329,9 @@ def _check_coach_capacity(
         all_ticks = sorted({t for g in games for t in valid_starts_map[g.id]})
         if not all_ticks:
             return 0
-        min_block = min(
-            max(1, math.ceil(g.duration_minutes / step)) + coach_rest_ticks
-            for g in games
-        )
+        min_block = min(max(1, math.ceil(g.duration_minutes / step)) + coach_rest_ticks for g in games)
         waves = 0
-        next_free = -10**9
+        next_free = -(10**9)
         for tick in all_ticks:
             if tick >= next_free:
                 waves += 1
@@ -383,11 +376,7 @@ def _prepare_game_domains(
         if g.id not in movable_game_ids:
             continue
         compat = sorted(
-            [
-                f
-                for f in data.fields
-                if f.is_available and (not g.division or g.division in f.allowed_divisions)
-            ],
+            [f for f in data.fields if f.is_available and (not g.division or g.division in f.allowed_divisions)],
             key=lambda f: f.id,
         )
         if g.round.strip().lower() in ("semifinal", "championship"):
@@ -575,9 +564,7 @@ def _add_game_vars_and_hard_constraints(
                 mv.team_intervals[tid].append(
                     model.NewIntervalVar(s_tick, dur + rest_ticks, end_rest, f"iv_t_{g.id}_{tid}")
                 )
-                _add_disjunctive_fixed(
-                    model, s_tick, dur, rest_ticks, fixed.teams.get(tid, []), f"at_{g.id}_{tid}"
-                )
+                _add_disjunctive_fixed(model, s_tick, dur, rest_ticks, fixed.teams.get(tid, []), f"at_{g.id}_{tid}")
                 coach = team_by_id[tid].head_coach
                 if coach and coach not in seen_coaches:
                     seen_coaches.add(coach)
@@ -596,9 +583,7 @@ def _add_game_vars_and_hard_constraints(
                 mv.umpire_intervals[uid].append(
                     model.NewIntervalVar(s_tick, dur + buf_ticks, end_urest, f"iv_u_{g.id}_{uid}")
                 )
-                _add_disjunctive_fixed(
-                    model, s_tick, dur, buf_ticks, fixed.umpires.get(uid, []), f"au_{g.id}_{uid}"
-                )
+                _add_disjunctive_fixed(model, s_tick, dur, buf_ticks, fixed.umpires.get(uid, []), f"au_{g.id}_{uid}")
 
         # --- Per-game objective terms: Time > Travel > Other ---
         t_weights = _game_team_weights(g, team_by_id, top_seed_cutoff, seed_override, stage)
@@ -609,8 +594,7 @@ def _add_game_vars_and_hard_constraints(
         )
 
         tier_costs = [
-            _time_tier_cost((t % TICKS_PER_DAY) * step // 60, data, weights) * game_weight
-            for t in candidates
+            _time_tier_cost((t % TICKS_PER_DAY) * step // 60, data, weights) * game_weight for t in candidates
         ]
         tc_var = model.NewIntVar(0, max(tier_costs) if tier_costs else 0, f"tc_{g.id}")
         model.AddElement(s_idx, tier_costs, tc_var)
@@ -621,8 +605,7 @@ def _add_game_vars_and_hard_constraints(
             for tid, tw in t_weights.items():
                 t_obj = team_by_id[tid]
                 field_mins = {
-                    f.id: get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=compat_by_id)
-                    for f in compat
+                    f.id: get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=compat_by_id) for f in compat
                 }
                 valid_mins = [m for m in field_mins.values() if m is not None]
                 if not valid_mins:
@@ -823,11 +806,7 @@ def _extract_solution(
     )
     obj_val = float(solver.ObjectiveValue())
     best_bound = float(solver.BestObjectiveBound())
-    gap_pct = (
-        0.0
-        if obj_val <= 0.0
-        else round(max(0.0, (obj_val - best_bound) / max(abs(obj_val), 1e-9)) * 100.0, 2)
-    )
+    gap_pct = 0.0 if obj_val <= 0.0 else round(max(0.0, (obj_val - best_bound) / max(abs(obj_val), 1e-9)) * 100.0, 2)
     return ScheduleOptimizationResult(
         stage=stage,
         status=status_str,
@@ -858,6 +837,13 @@ def _solve_schedule(
     max_deterministic_time: Optional[float] = None,
 ) -> ScheduleOptimizationResult:
     from ortools.sat.python import cp_model
+
+    if weights.slot_step_minutes <= 0:
+        raise ValueError(f"slot_step_minutes must be > 0, got {weights.slot_step_minutes}")
+    if float(time_limit_s) <= 0:
+        raise ValueError(f"time_limit_s must be > 0, got {time_limit_s}")
+    if max_deterministic_time is not None and float(max_deterministic_time) <= 0:
+        raise ValueError(f"max_deterministic_time must be > 0, got {max_deterministic_time}")
 
     t0 = time.perf_counter()
     dates = _resolve_dates(data)
@@ -907,7 +893,9 @@ def _solve_schedule(
         max_horizon_tick=(len(dates) + 1) * TICKS_PER_DAY,
     )
     _add_bracket_precedence(model, schedule, movable_game_ids, mv, date_to_idx, weights, stage)
-    _add_team_pairwise_penalties(model, schedule, movable_game_ids, team_by_id, top_seed_team_ids, len(dates), mv, weights)
+    _add_team_pairwise_penalties(
+        model, schedule, movable_game_ids, team_by_id, top_seed_team_ids, len(dates), mv, weights
+    )
 
     if mv.objective_terms:
         model.Minimize(sum(mv.objective_terms))
@@ -923,8 +911,19 @@ def _solve_schedule(
     status_code = solver.Solve(model)
     elapsed = round(time.perf_counter() - t0, 4)
     return _extract_solution(
-        solver, cp_model, status_code, elapsed, stage, schedule, movable_game_ids,
-        compatible_fields, mv, dates, data, travel_matrix, weights,
+        solver,
+        cp_model,
+        status_code,
+        elapsed,
+        stage,
+        schedule,
+        movable_game_ids,
+        compatible_fields,
+        mv,
+        dates,
+        data,
+        travel_matrix,
+        weights,
     )
 
 
@@ -976,7 +975,9 @@ def _finalize_stage_umpires(
             for g in result.schedule:
                 if g.id in movable:
                     g.umpire_ids = []
-            result.soft_warnings.append("Umpire assignment timed out; cleared stale umpire_ids on movable games")
+            result.soft_warnings.append(
+                f"Umpire assignment did not converge ({ump_res.status}); cleared stale umpire_ids on movable games"
+            )
     elif not respect_assigned_umpires:
         for g in result.schedule:
             if g.id in movable:

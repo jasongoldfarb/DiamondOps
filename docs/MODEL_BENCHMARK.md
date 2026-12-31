@@ -51,11 +51,11 @@ All solvers are scored by the **exact same independent objective function** (`Op
 ### Holdout B: `holdout_des_moines_storm_24` (3 complexes, 2 cross-complex flooded fields, +45m delay, 2 withdrawals)
 | Solver | Status | Time (s) | Objective | Moved | Unaff. | Postponed | Errors | Top Turf % |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Greedy | PARTIAL | 0.016 | 108,268 | 21 | 0 | 2 | 8 | 50.0% |
-| SA 5s | PARTIAL | 5.000 | 106,957 | 21 | 0 | 2 | 8 | 55.6% |
-| SA 30s | PARTIAL | 30.000 | 106,957 | 21 | 0 | 2 | 8 | 55.6% |
-| CP-SAT 5s | FEASIBLE | 4.507 | 106,757 | 21 | 0 | 2 | 8 | 55.6% |
-| CP-SAT 60s | OPTIMAL | 16.136 | 106,757 | 21 | 0 | 2 | 8 | 55.6% |
+| Greedy | PARTIAL | 0.016 | 109,262 | 21 | 0 | 2 | 0 | 50.0% |
+| SA 5s | PARTIAL | 5.000 | 108,242 | 21 | 0 | 2 | 0 | 50.0% |
+| SA 30s | PARTIAL | 30.000 | 108,242 | 21 | 0 | 2 | 0 | 50.0% |
+| CP-SAT 5s | FEASIBLE | 4.634 | 108,042 | 21 | 0 | 2 | 0 | 50.0% |
+| CP-SAT 60s | OPTIMAL | 13.331 | 108,042 | 21 | 0 | 2 | 0 | 50.0% |
 
 ---
 

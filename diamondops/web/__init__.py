@@ -12,10 +12,10 @@ from diamondops.web.server import app, create_app, serve_dashboard
 __all__ = [
     "app",
     "create_app",
-    "serve_dashboard",
-    "list_scenarios",
     "get_overview",
-    "run_seeding",
+    "list_scenarios",
     "run_optimize",
     "run_resolve",
+    "run_seeding",
+    "serve_dashboard",
 ]

@@ -279,9 +279,7 @@ def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
     for t in teams:
         if t.head_coach:
             coach_pools.setdefault(t.head_coach, []).append(t.pool or "A")
-    shared_pool_pairs = {
-        tuple(sorted(set(ps))) for ps in coach_pools.values() if len(set(ps)) > 1
-    }
+    shared_pool_pairs = {tuple(sorted(set(ps))) for ps in coach_pools.values() if len(set(ps)) > 1}
 
     # Choose wave pairing that avoids pairing pools with a shared coach in the same wave
     candidate_pairings = [
@@ -306,9 +304,7 @@ def _build_base_schedule(teams: List[Team]) -> List[Dict[str, Any]]:
     ]
 
     team_coach = {t.id: t.head_coach for t in teams}
-    shared_coaches = {
-        c for c, ps in coach_pools.items() if len(set(ps)) > 1
-    }
+    shared_coaches = {c for c, ps in coach_pools.items() if len(set(ps)) > 1}
 
     schedule: List[Dict[str, Any]] = []
     gid = 1
@@ -473,11 +469,16 @@ def _tournament_info(name: str, description: str) -> Dict[str, Any]:
     }
 
 
-def _generate_best_case(root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]) -> None:
+def _generate_best_case(
+    root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]
+) -> None:
     out = root / "best_case"
     matrix = build_travel_matrix(hotels, fields, teams=teams)
     schedule = _build_base_schedule(teams)
-    _write_json(out / "tournament_info.json", _tournament_info("Omaha 15U Classic — Best Case", "Clean balanced baseline scenario with zero conflicts."))
+    _write_json(
+        out / "tournament_info.json",
+        _tournament_info("Omaha 15U Classic — Best Case", "Clean balanced baseline scenario with zero conflicts."),
+    )
     _write_json(out / "hotels.json", [asdict(h) for h in hotels])
     _write_json(out / "fields.json", [asdict(f) for f in fields])
     _write_json(out / "teams.json", [asdict(t) for t in teams])
@@ -486,7 +487,9 @@ def _generate_best_case(root: Path, hotels: List[Hotel], fields: List[Field], te
     save_travel_matrix(matrix, str(out / "travel_matrix.json"))
 
 
-def _generate_bad_storms(root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]) -> None:
+def _generate_bad_storms(
+    root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]
+) -> None:
     out = root / "bad_storms"
     matrix = build_travel_matrix(hotels, fields, teams=teams)
     storm_fields = [asdict(f) for f in fields]
@@ -526,7 +529,13 @@ def _generate_bad_storms(root: Path, hotels: List[Hotel], fields: List[Field], t
         elif g["field_id"] in closed_ids and g["status"] == "scheduled":
             impacted_ids.append(g["id"])
 
-    _write_json(out / "tournament_info.json", _tournament_info("Omaha 15U Classic — Bad Storms", "Lightning delay +1h and flooded grass Fields 4 & 6 with completed and freeze-horizon games."))
+    _write_json(
+        out / "tournament_info.json",
+        _tournament_info(
+            "Omaha 15U Classic — Bad Storms",
+            "Lightning delay +1h and flooded grass Fields 4 & 6 with completed and freeze-horizon games.",
+        ),
+    )
     _write_json(out / "hotels.json", [asdict(h) for h in hotels])
     _write_json(out / "fields.json", storm_fields)
     _write_json(out / "teams.json", [asdict(t) for t in teams])
@@ -556,7 +565,9 @@ def _generate_bad_storms(root: Path, hotels: List[Hotel], fields: List[Field], t
     )
 
 
-def _generate_team_dropouts(root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]) -> None:
+def _generate_team_dropouts(
+    root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]
+) -> None:
     out = root / "team_dropouts"
     matrix = build_travel_matrix(hotels, fields, teams=teams)
     by_pool: Dict[str, List[Team]] = {"A": [], "B": [], "C": [], "D": []}
@@ -610,7 +621,13 @@ def _generate_team_dropouts(root: Path, hotels: List[Hotel], fields: List[Field]
             }
             forfeit_ids.append(g["id"])
 
-    _write_json(out / "tournament_info.json", _tournament_info("Omaha 15U Classic — Team Dropouts", "Four withdrawals including two from Pool B leaving asymmetric standings."))
+    _write_json(
+        out / "tournament_info.json",
+        _tournament_info(
+            "Omaha 15U Classic — Team Dropouts",
+            "Four withdrawals including two from Pool B leaving asymmetric standings.",
+        ),
+    )
     _write_json(out / "hotels.json", [asdict(h) for h in hotels])
     _write_json(out / "fields.json", [asdict(f) for f in fields])
     _write_json(out / "teams.json", teams_out)
@@ -623,7 +640,11 @@ def _generate_team_dropouts(root: Path, hotels: List[Hotel], fields: List[Field]
             "report_id": "WD-15U-01",
             "generated_at": "2026-07-17T19:00:00",
             "withdrawn_team_ids": sorted(withdrawn_set),
-            "depleted_pools": {"B": {"active": 4, "withdrawn": 2}, "C": {"active": 5, "withdrawn": 1}, "D": {"active": 5, "withdrawn": 1}},
+            "depleted_pools": {
+                "B": {"active": 4, "withdrawn": 2},
+                "C": {"active": 5, "withdrawn": 1},
+                "D": {"active": 5, "withdrawn": 1},
+            },
             "forfeit_game_ids": forfeit_ids,
             "cancelled_game_ids": cancelled_ids,
         },
@@ -671,7 +692,9 @@ def _set_result(
     }
 
 
-def _generate_confusing_play(root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]) -> None:
+def _generate_confusing_play(
+    root: Path, hotels: List[Hotel], fields: List[Field], teams: List[Team], umpires: List[Umpire]
+) -> None:
     """
     Construct realistic tiebreaker & seeding puzzles across all 4 pools:
     - Pool A: 3-way circular H2H tie (T1 > T2 > T3 > T1), blowout 17-1 win (capped +-8),
@@ -727,12 +750,16 @@ def _generate_confusing_play(root: Path, hotels: List[Hotel], fields: List[Field
     # So:
     # - With revert_to_head_to_head=True: a2 #1 (RA/IP 0.500), then a1 vs a3 revert to H2H -> a3 #2, a1 #3!
     # - With revert_to_head_to_head=False: a2 #1 (RA/IP 0.500), then a1 vs a3 continue to Capped RD -> a1 #2 (+5), a3 #3 (+3)!
-    _set_result(find_game("A", a1, a2), a1, 5, 4, innings=6.0)                     # a1 W (+1 cap), a2 L (-1 cap); a1 RA=4, a2 RA=5
-    _set_result(find_game("A", a2, a3), a2, 4, 3, innings=6.0)                     # a2 W (+1 cap), a3 L (-1 cap); a2 RA=3, a3 RA=4
-    _set_result(find_game("A", a3, a1), a3, 7, 3, innings=6.0)                     # a3 W (+4 cap), a1 L (-4 cap); a3 RA=3, a1 RA=7
-    _set_result(find_game("A", a1, t2), a1, 17, 1, innings=6.0)                    # a1 blowout! (+8 cap, RA=1 -> total RA=12, IP=18, CapRD=+5)
-    _set_result(find_game("A", a2, t5), a2, 6, 0, innings=4.0, rain_shortened=True)  # a2 rain-shortened! (total RA=8, IP=16 -> 0.500 RA/IP!)
-    _set_result(find_game("A", a3, t6), a3, 6, 5, innings=6.0)                     # a3 W (+1 cap -> total RA=12, IP=18, CapRD=+4)
+    _set_result(find_game("A", a1, a2), a1, 5, 4, innings=6.0)  # a1 W (+1 cap), a2 L (-1 cap); a1 RA=4, a2 RA=5
+    _set_result(find_game("A", a2, a3), a2, 4, 3, innings=6.0)  # a2 W (+1 cap), a3 L (-1 cap); a2 RA=3, a3 RA=4
+    _set_result(find_game("A", a3, a1), a3, 7, 3, innings=6.0)  # a3 W (+4 cap), a1 L (-4 cap); a3 RA=3, a1 RA=7
+    _set_result(
+        find_game("A", a1, t2), a1, 17, 1, innings=6.0
+    )  # a1 blowout! (+8 cap, RA=1 -> total RA=12, IP=18, CapRD=+5)
+    _set_result(
+        find_game("A", a2, t5), a2, 6, 0, innings=4.0, rain_shortened=True
+    )  # a2 rain-shortened! (total RA=8, IP=16 -> 0.500 RA/IP!)
+    _set_result(find_game("A", a3, t6), a3, 6, 5, innings=6.0)  # a3 W (+1 cap -> total RA=12, IP=18, CapRD=+4)
     # Remaining Pool A games (t2, t5, t6) -> keep below 2-1
     _set_result(find_game("A", t5, t6), t5, 4, 3, innings=6.0)
     _set_result(find_game("A", t2, t5), t2, 3, 2, innings=6.0)
@@ -757,18 +784,22 @@ def _generate_confusing_play(root: Path, hotels: List[Hotel], fields: List[Field
     # b4 (X): forfeit W vs b1, real W vs b2 (7-4), real L vs b0 (3-5) -> real 1-1, 9 RA in 12 IP (0.750 RA/IP); full forfeit: 9 RA in 18 IP (0.500)!
     # b3 (Y): real W vs b2 (6-3), real W vs b5 (5-3), real L vs b0 (2-4) -> 2-1, 10 RA in 18 IP (0.556 RA/IP)
     # b0: real W vs b3 (4-2), real L vs b2 (1-6), forfeit W vs b1 -> keep b0 out of tie? Make b0 play forfeit W, wait b0 beats b3 and b4 -> b0 is 2-1 too, make b0 lose to b2 (1-6) so b0 RA=10? Make b0 lose 1-9 to b2 so b0 RA=14 (clear #3)
-    #Wait: b0 plays (b0,b1), (b0,b2), (b0,b3)! It does NOT play b4! So use b4's real opponent b2!
+    # Wait: b0 plays (b0,b1), (b0,b2), (b0,b3)! It does NOT play b4! So use b4's real opponent b2!
     # Check b4 edges: (b1,b4), (b2,b4), (b0,b4)? No, b4 plays: b1, b2, and (not b0) -> in _pool_matchups:
     # (0,1), (2,3), (4,5), (0,2), (1,4), (3,5), (0,3), (1,5), (2,4)
     # b4 plays: b5, b1, b2!
     _set_result(find_game("B", b1, b4), b4, 7, 0, innings=0.0, is_forfeit=True)
     _set_result(find_game("B", b4, b5), b4, 6, 4, innings=6.0)
-    _set_result(find_game("B", b2, b4), b2, 5, 4, innings=6.0)   # b4 real: 1-1, 9 RA / 12 IP = 0.750 (forfeit_full: 0.500!)
+    _set_result(
+        find_game("B", b2, b4), b2, 5, 4, innings=6.0
+    )  # b4 real: 1-1, 9 RA / 12 IP = 0.750 (forfeit_full: 0.500!)
     _set_result(find_game("B", b2, b3), b3, 6, 3, innings=6.0)
     _set_result(find_game("B", b3, b5), b3, 5, 3, innings=6.0)
-    _set_result(find_game("B", b0, b3), b0, 4, 2, innings=6.0)   # b3 real: 2-1, 10 RA / 18 IP = 0.556
+    _set_result(find_game("B", b0, b3), b0, 4, 2, innings=6.0)  # b3 real: 2-1, 10 RA / 18 IP = 0.556
     _set_result(find_game("B", b0, b1), b0, 7, 0, innings=0.0, is_forfeit=True)
-    _set_result(find_game("B", b0, b2), b2, 10, 1, innings=6.0)  # b0 RA=12 in 12 IP (1.000) -> clearly behind b3 and b4 under wl_only
+    _set_result(
+        find_game("B", b0, b2), b2, 10, 1, innings=6.0
+    )  # b0 RA=12 in 12 IP (1.000) -> clearly behind b3 and b4 under wl_only
     _set_result(find_game("B", b1, b5), b5, 7, 0, innings=0.0, is_forfeit=True)
 
     # --- POOL C (Ties: Points vs Win%) ---
@@ -799,7 +830,13 @@ def _generate_confusing_play(root: Path, hotels: List[Hotel], fields: List[Field
     _set_result(find_game("D", d3, d5), d3, 5, 3, innings=6.0)  # d3: 1-2
     _set_result(find_game("D", d4, d5), d4, 4, 2, innings=6.0)  # d4: 1-2, d5: 0-3
 
-    _write_json(out / "tournament_info.json", _tournament_info("Omaha 15U Classic — Confusing Play", "Engineered tiebreakers: 3-way circular H2H, rain-shortened innings, blowout cap, forfeit fork, ties, and wildcards."))
+    _write_json(
+        out / "tournament_info.json",
+        _tournament_info(
+            "Omaha 15U Classic — Confusing Play",
+            "Engineered tiebreakers: 3-way circular H2H, rain-shortened innings, blowout cap, forfeit fork, ties, and wildcards.",
+        ),
+    )
     _write_json(out / "hotels.json", [asdict(h) for h in hotels])
     _write_json(out / "fields.json", [asdict(f) for f in fields])
     _write_json(out / "teams.json", teams_out)
@@ -810,7 +847,12 @@ def _generate_confusing_play(root: Path, hotels: List[Hotel], fields: List[Field
         out / "scenario_notes.json",
         {
             "pool_a": {
-                "puzzles": ["3-way circular H2H", "rain-shortened innings (4 IP)", "17-1 blowout capped at +-8", "revert_to_head_to_head toggle"],
+                "puzzles": [
+                    "3-way circular H2H",
+                    "rain-shortened innings (4 IP)",
+                    "17-1 blowout capped at +-8",
+                    "revert_to_head_to_head toggle",
+                ],
                 "triangle_team_ids": [a1, a2, a3],
                 "expected_winner_ra_ip": a2,
                 "expected_second_with_revert": a3,

@@ -19,7 +19,6 @@ from diamondops.planner import stress_test, suggest_game_duration
 from diamondops.report import build_impact_report, print_impact_report
 from diamondops.scheduler import optimize_stage1, optimize_stage2_bracket
 from diamondops.seeding import compute_standings, seed_bracket
-from diamondops.umpires import assign_umpires
 from diamondops.validator import validate_tournament
 
 
@@ -135,10 +134,7 @@ def _cmd_seed(args: argparse.Namespace) -> int:
         _emit_json(
             {
                 "policy": asdict(policy),
-                "pool_standings": {
-                    pool: [asdict(s) for s in rows]
-                    for pool, rows in standings.pool_standings.items()
-                },
+                "pool_standings": {pool: [asdict(s) for s in rows] for pool, rows in standings.pool_standings.items()},
                 "bracket": {
                     "bracket_size": bracket.bracket_size,
                     "byes": bracket.byes,
@@ -168,7 +164,9 @@ def _cmd_optimize(args: argparse.Namespace) -> int:
     data = load_tournament(args.data)
     if args.stage == 2:
         standings = compute_standings(data.teams, data.schedule, policy=data.config.seeding_policy)
-        bracket = seed_bracket(standings, data.schedule, bracket_size=data.config.bracket_size, policy=data.config.seeding_policy)
+        bracket = seed_bracket(
+            standings, data.schedule, bracket_size=data.config.bracket_size, policy=data.config.seeding_policy
+        )
         res = optimize_stage2_bracket(
             data,
             bracket,
@@ -348,9 +346,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     )
 
     passed = all(
-        row["status"] in ("OPTIMAL", "FEASIBLE")
-        and row["errors"] == 0
-        and row["solve_seconds"] < time_budget
+        row["status"] in ("OPTIMAL", "FEASIBLE") and row["errors"] == 0 and row["solve_seconds"] < time_budget
         for row in rows
     )
 
@@ -403,10 +399,18 @@ def _cmd_proof_test(args: argparse.Namespace) -> int:
             rec = p3["recommendation"] or {}
             rec_name = rec.get("preset", "minimal_churn")
             rec_m = p3["presets"].get(rec_name, {}).get("metrics", {})
-            print(f"\n[{t['name']}] ({t['teams']}T, {t['complexes']} complexes / {t['fields']} fields, {t['games']} games)")
-            print(f"  Part 1 Audit:  {p1['error_count']} err, {p1['warning_count']} warn | {p1['dead_gaps']} dead gaps | {p1['complex_switches']} switches | pool collisions={p1['pool_collisions']}")
-            print(f"  Part 2 Opt:    S1={p2['stage1_status']} ({p2['stage1_seconds']:.2f}s, {p2['stage1_errors']} err) | S2={p2['stage2_status']} ({p2['stage2_seconds']:.2f}s, {p2['stage2_errors']} err)")
-            print(f"  Part 3 Storm:  Naive={nb['postponed_count']} postp / {nb['validator_error_count']} err  vs  Rec '{rec_name}'={rec_m.get('postponed_count', 0)} postp / {rec_m.get('validator_error_count', 0)} err")
+            print(
+                f"\n[{t['name']}] ({t['teams']}T, {t['complexes']} complexes / {t['fields']} fields, {t['games']} games)"
+            )
+            print(
+                f"  Part 1 Audit:  {p1['error_count']} err, {p1['warning_count']} warn | {p1['dead_gaps']} dead gaps | {p1['complex_switches']} switches | pool collisions={p1['pool_collisions']}"
+            )
+            print(
+                f"  Part 2 Opt:    S1={p2['stage1_status']} ({p2['stage1_seconds']:.2f}s, {p2['stage1_errors']} err) | S2={p2['stage2_status']} ({p2['stage2_seconds']:.2f}s, {p2['stage2_errors']} err)"
+            )
+            print(
+                f"  Part 3 Storm:  Naive={nb['postponed_count']} postp / {nb['validator_error_count']} err  vs  Rec '{rec_name}'={rec_m.get('postponed_count', 0)} postp / {rec_m.get('validator_error_count', 0)} err"
+            )
         if args.output_md:
             print(f"\nWrote Markdown report: {args.output_md}")
         if args.output_json:
@@ -441,7 +445,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_seed = sub.add_parser("seed", help="Compute pool standings and bracket seeding")
     p_seed.add_argument("--data", required=True)
-    p_seed.add_argument("--forfeit-policy", choices=("forfeit_wl_only", "void_withdrawn", "forfeit_full"), default="forfeit_wl_only")
+    p_seed.add_argument(
+        "--forfeit-policy", choices=("forfeit_wl_only", "void_withdrawn", "forfeit_full"), default="forfeit_wl_only"
+    )
     p_seed.add_argument("--ranking-metric", choices=("win_pct", "points"), default="win_pct")
     p_seed.add_argument("--no-revert-h2h", action="store_true")
     p_seed.add_argument("--bracket-size", type=int, default=None)
@@ -474,7 +480,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--json", action="store_true")
     p_bench.set_defaults(func=_cmd_benchmark)
 
-    p_proof = sub.add_parser("proof-test", help="Run 3-part Co-Pilot proof test on simulated local-director tournaments")
+    p_proof = sub.add_parser(
+        "proof-test", help="Run 3-part Co-Pilot proof test on simulated local-director tournaments"
+    )
     p_proof.add_argument("--tournament", choices=("all", "heartland_classic", "river_valley_bash"), default="all")
     p_proof.add_argument("--root", default="data/scenarios")
     p_proof.add_argument("--time-limit", type=float, default=5.0)

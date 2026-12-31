@@ -35,7 +35,9 @@ class TestScheduler(unittest.TestCase):
 
     def test_stage1_best_case_valid_fast_and_improves_logistics(self) -> None:
         result = self.stage1_result
-        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"), f"Unexpected status: {result.status} ({result.diagnostics})")
+        self.assertIn(
+            result.status, ("OPTIMAL", "FEASIBLE"), f"Unexpected status: {result.status} ({result.diagnostics})"
+        )
         self.assertLess(result.solve_seconds, 5.0)
 
         issues = validate_tournament(self.stage1_optimized)
@@ -93,7 +95,9 @@ class TestScheduler(unittest.TestCase):
 
         result = optimize_stage2_bracket(data, bracket, time_limit_s=5.0)
         result_repeat = optimize_stage2_bracket(data, bracket, time_limit_s=5.0)
-        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"), f"Unexpected status: {result.status} ({result.diagnostics})")
+        self.assertIn(
+            result.status, ("OPTIMAL", "FEASIBLE"), f"Unexpected status: {result.status} ({result.diagnostics})"
+        )
         self.assertLess(result.solve_seconds, 2.0)
 
         # Determinism check
@@ -144,9 +148,29 @@ class TestScheduler(unittest.TestCase):
         top6 = full_bracket.seeded_teams[:6]
         bye_matchups = [
             BracketMatchup(1, "quarterfinal", 1, None, top6[0].team_id, top6[0].team_name, None, None, is_bye=True),
-            BracketMatchup(2, "quarterfinal", 4, 5, top6[3].team_id, top6[3].team_name, top6[4].team_id, top6[4].team_name, is_bye=False),
+            BracketMatchup(
+                2,
+                "quarterfinal",
+                4,
+                5,
+                top6[3].team_id,
+                top6[3].team_name,
+                top6[4].team_id,
+                top6[4].team_name,
+                is_bye=False,
+            ),
             BracketMatchup(3, "quarterfinal", 2, None, top6[1].team_id, top6[1].team_name, None, None, is_bye=True),
-            BracketMatchup(4, "quarterfinal", 3, 6, top6[2].team_id, top6[2].team_name, top6[5].team_id, top6[5].team_name, is_bye=False),
+            BracketMatchup(
+                4,
+                "quarterfinal",
+                3,
+                6,
+                top6[2].team_id,
+                top6[2].team_name,
+                top6[5].team_id,
+                top6[5].team_name,
+                is_bye=False,
+            ),
         ]
         bye_bracket = BracketSeedingResult(
             bracket_size=8,
@@ -168,8 +192,26 @@ class TestScheduler(unittest.TestCase):
             Hotel(id=2, name="H2", address="", lat=41.2682, lng=-95.9245),
         ]
         fields = [
-            Field(id=1, name="12U Turf", complex="A", address="", lat=41.2045, lng=-96.1568, surface="turf", allowed_divisions=["12U"]),
-            Field(id=2, name="15U Grass", complex="B", address="", lat=41.2682, lng=-95.9245, surface="grass", allowed_divisions=["15U"]),
+            Field(
+                id=1,
+                name="12U Turf",
+                complex="A",
+                address="",
+                lat=41.2045,
+                lng=-96.1568,
+                surface="turf",
+                allowed_divisions=["12U"],
+            ),
+            Field(
+                id=2,
+                name="15U Grass",
+                complex="B",
+                address="",
+                lat=41.2682,
+                lng=-95.9245,
+                surface="grass",
+                allowed_divisions=["15U"],
+            ),
         ]
         teams = [
             Team(id=1, name="T1", seed=1, hotel_id=1, division="15U"),
@@ -197,7 +239,17 @@ class TestScheduler(unittest.TestCase):
         games = [
             Game(id=1, round="pool_play", team1_id=1, team2_id=2, umpire_ids=[99], duration_minutes=90),
             Game(id=2, round="pool_play", team1_id=3, team2_id=4, umpire_ids=[99], duration_minutes=90),
-            Game(id=3, round="pool_play", team1_id=1, team2_id=3, umpire_ids=[100], duration_minutes=90, status="completed", start_time="2026-07-17T08:00:00", field_id=1),
+            Game(
+                id=3,
+                round="pool_play",
+                team1_id=1,
+                team2_id=3,
+                umpire_ids=[100],
+                duration_minutes=90,
+                status="completed",
+                start_time="2026-07-17T08:00:00",
+                field_id=1,
+            ),
             Game(id=4, round="pool_play", team1_id=2, team2_id=4, umpire_ids=[100], duration_minutes=90),
         ]
         data = TournamentData(
@@ -250,7 +302,9 @@ class TestScheduler(unittest.TestCase):
             time_limit_s=3.0,
         )
         self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
-        self.assertTrue(any("Travel regret" in w for w in result.soft_warnings), f"Got warnings: {result.soft_warnings}")
+        self.assertTrue(
+            any("Travel regret" in w for w in result.soft_warnings), f"Got warnings: {result.soft_warnings}"
+        )
 
     def test_short_tournament_windows_and_legacy_assign(self) -> None:
         hotels = [Hotel(id=1, name="H", address="")]
@@ -271,7 +325,9 @@ class TestScheduler(unittest.TestCase):
         w = OptimizationWeights()
         self.assertTrue(_candidate_starts_for_game(g_pool, ["2026-07-17"], data_2d, w, "stage1"))
         self.assertTrue(_candidate_starts_for_game(g_pool, ["2026-07-17", "2026-07-18"], data_2d, w, "stage1"))
-        self.assertTrue(_candidate_starts_for_game(g_other, ["2026-07-17", "2026-07-18", "2026-07-19"], data_2d, w, "stage1"))
+        self.assertTrue(
+            _candidate_starts_for_game(g_other, ["2026-07-17", "2026-07-18", "2026-07-19"], data_2d, w, "stage1")
+        )
 
         data_no_dates = TournamentData(
             config=TournamentConfig(dates=[]),
@@ -299,7 +355,9 @@ class TestScheduler(unittest.TestCase):
                 self.assertTrue(field_by_id[g.field_id].has_lights)
 
         champ = next(g for g in self.baseline.schedule if g.round == "championship")
-        cands = _candidate_starts_for_game(champ, _resolve_dates(self.baseline), self.baseline, OptimizationWeights(), "stage1")
+        cands = _candidate_starts_for_game(
+            champ, _resolve_dates(self.baseline), self.baseline, OptimizationWeights(), "stage1"
+        )
         # Lighted turf fields allow curfew 22:00 -> 2h championship can start at 20:00 (tick 80 on day 2)
         self.assertTrue(any((t % 96) >= 76 for t in cands))
 
@@ -317,14 +375,17 @@ class TestScheduler(unittest.TestCase):
         # Synthetic non-pool single-day overall coach overload covers the all-games check branch
         hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
         fields = [
-            Field(id=1, name="F1", complex="A", address="", lat=41.2045, lng=-96.1568, has_lights=False, curfew_hour=12),
-            Field(id=2, name="F2", complex="A", address="", lat=41.2048, lng=-96.1558, has_lights=False, curfew_hour=12),
-            Field(id=3, name="F3", complex="A", address="", lat=41.2050, lng=-96.1550, has_lights=False, curfew_hour=12),
+            Field(
+                id=1, name="F1", complex="A", address="", lat=41.2045, lng=-96.1568, has_lights=False, curfew_hour=12
+            ),
+            Field(
+                id=2, name="F2", complex="A", address="", lat=41.2048, lng=-96.1558, has_lights=False, curfew_hour=12
+            ),
+            Field(
+                id=3, name="F3", complex="A", address="", lat=41.2050, lng=-96.1550, has_lights=False, curfew_hour=12
+            ),
         ]
-        teams = [
-            Team(id=i, name=f"T{i}", seed=i, hotel_id=1, head_coach="Overloaded")
-            for i in range(1, 7)
-        ]
+        teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1, head_coach="Overloaded") for i in range(1, 7)]
         games = [
             Game(id=1, round="consolation", team1_id=1, team2_id=2, duration_minutes=105),
             Game(id=2, round="consolation", team1_id=3, team2_id=4, duration_minutes=105),
@@ -374,7 +435,9 @@ class TestScheduler(unittest.TestCase):
             g.umpire_ids = [77]
         standings = compute_standings(cp.teams, cp.schedule, policy=SeedingPolicy())
         bracket = seed_bracket(standings, cp.schedule, bracket_size=8)
-        res2 = optimize_stage2_bracket(cp, bracket, time_limit_s=5.0, respect_assigned_umpires=False, assign_umpire_triads=False)
+        res2 = optimize_stage2_bracket(
+            cp, bracket, time_limit_s=5.0, respect_assigned_umpires=False, assign_umpire_triads=False
+        )
         self.assertIn(res2.status, ("OPTIMAL", "FEASIBLE"))
         for g in res2.schedule:
             if g.round == "pool_play":

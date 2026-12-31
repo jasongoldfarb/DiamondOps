@@ -10,11 +10,11 @@ from pathlib import Path
 from diamondops import cli
 from diamondops.director_proof import (
     generate_local_director_scenarios,
-    main as proof_main,
     render_proof_markdown,
     run_director_proof_test,
     simulate_naive_batch_shift,
 )
+from diamondops.director_proof import main as proof_main
 from diamondops.loader import load_tournament
 from diamondops.validator import validate_tournament
 

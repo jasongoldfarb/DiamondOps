@@ -38,8 +38,8 @@ class TestModelBenchmark(unittest.TestCase):
         self.assertAlmostEqual(indep_obj, res.objective_value or 0.0, delta=1.0)
 
         # Dropping a Stage 1 game must carry the 50,000+ unscheduled penalty (no free discount for PARTIAL schedules)
-        dropped = [g for g in res.schedule]
         import copy as _copy
+
         dropped = _copy.deepcopy(res.schedule)
         dropped[0].status = "postponed - tbd"
         dropped[0].start_time = None
@@ -51,7 +51,9 @@ class TestModelBenchmark(unittest.TestCase):
         best_case = load_tournament("data/scenarios/best_case")
         g1 = solve_greedy(best_case, mode="stage1")
         s1 = solve_simulated_annealing(best_case, mode="stage1", time_limit_s=0.4)
-        ev_g1 = evaluate_candidate("Greedy", best_case, g1["schedule"], g1["status"], g1["solve_seconds"], mode="stage1")
+        ev_g1 = evaluate_candidate(
+            "Greedy", best_case, g1["schedule"], g1["status"], g1["solve_seconds"], mode="stage1"
+        )
         ev_s1 = evaluate_candidate("SA", best_case, s1["schedule"], s1["status"], s1["solve_seconds"], mode="stage1")
         self.assertEqual(ev_g1["errors"], 0)
         self.assertEqual(ev_s1["errors"], 0)
@@ -59,16 +61,42 @@ class TestModelBenchmark(unittest.TestCase):
 
         bad_storms = load_tournament("data/scenarios/bad_storms")
         g_storm = solve_greedy(bad_storms, mode="disruption", now="2026-07-17T13:00:00", preset="minimal_churn")
-        s_storm = solve_simulated_annealing(bad_storms, mode="disruption", now="2026-07-17T13:00:00", preset="minimal_churn", time_limit_s=0.4)
-        ev_gs = evaluate_candidate("Greedy", bad_storms, g_storm["schedule"], g_storm["status"], g_storm["solve_seconds"], mode="disruption", now="2026-07-17T13:00:00", preset="minimal_churn", movable_ids=g_storm["movable_ids"], impacted_ids=g_storm["impacted_ids"])
-        ev_ss = evaluate_candidate("SA", bad_storms, s_storm["schedule"], s_storm["status"], s_storm["solve_seconds"], mode="disruption", now="2026-07-17T13:00:00", preset="minimal_churn", movable_ids=s_storm["movable_ids"], impacted_ids=s_storm["impacted_ids"])
+        s_storm = solve_simulated_annealing(
+            bad_storms, mode="disruption", now="2026-07-17T13:00:00", preset="minimal_churn", time_limit_s=0.4
+        )
+        ev_gs = evaluate_candidate(
+            "Greedy",
+            bad_storms,
+            g_storm["schedule"],
+            g_storm["status"],
+            g_storm["solve_seconds"],
+            mode="disruption",
+            now="2026-07-17T13:00:00",
+            preset="minimal_churn",
+            movable_ids=g_storm["movable_ids"],
+            impacted_ids=g_storm["impacted_ids"],
+        )
+        ev_ss = evaluate_candidate(
+            "SA",
+            bad_storms,
+            s_storm["schedule"],
+            s_storm["status"],
+            s_storm["solve_seconds"],
+            mode="disruption",
+            now="2026-07-17T13:00:00",
+            preset="minimal_churn",
+            movable_ids=s_storm["movable_ids"],
+            impacted_ids=s_storm["impacted_ids"],
+        )
         self.assertEqual(ev_gs["errors"], 0)
         self.assertEqual(ev_ss["errors"], 0)
         self.assertLessEqual(ev_ss["objective"], ev_gs["objective"])
 
         # Sanity-check protect_top_seeds disruption scorer executes cleanly
         cp_res = resolve_disruption(bad_storms, now="2026-07-17T13:00:00", preset="protect_top_seeds", time_limit_s=2.0)
-        obj_p = score_disruption_objective(bad_storms, cp_res.updated_schedule, "2026-07-17T13:00:00", preset="protect_top_seeds")
+        obj_p = score_disruption_objective(
+            bad_storms, cp_res.updated_schedule, "2026-07-17T13:00:00", preset="protect_top_seeds"
+        )
         self.assertGreater(obj_p, 0)
 
     def test_holdout_and_scaling_builders(self) -> None:

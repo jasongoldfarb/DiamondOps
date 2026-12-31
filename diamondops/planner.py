@@ -41,9 +41,9 @@ def total_games(
 def risk_level(utilization: float) -> str:
     if utilization >= 95:
         return "CRITICAL"
-    elif utilization >= 85:
+    if utilization >= 85:
         return "HIGH"
-    elif utilization >= 70:
+    if utilization >= 70:
         return "MEDIUM"
     return "LOW"
 
@@ -71,8 +71,7 @@ def _field_end_hours(
     if not field_configs:
         return [float(end_hour)] * count
     hours = [
-        _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour)
-        for f in list(field_configs)[:count]
+        _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour) for f in list(field_configs)[:count]
     ]
     if len(hours) < count:
         hours.extend([float(end_hour)] * (count - len(hours)))
@@ -96,13 +95,10 @@ def _slots_for_length(
         field_configs=field_configs,
         unlit_curfew_hour=unlit_curfew_hour,
     )
-    per_field_counts = [
-        int(floor(max(0.0, (eh - start_hour) * 60.0) / slot_size))
-        for eh in end_hours
-    ]
+    per_field_counts = [int(floor(max(0.0, (eh - start_hour) * 60.0) / slot_size)) for eh in end_hours]
     total_per_day = sum(per_field_counts)
-    avg_per_field = per_field_counts[0] if len(set(per_field_counts)) == 1 else (
-        max(per_field_counts) if per_field_counts else 0
+    avg_per_field = (
+        per_field_counts[0] if len(set(per_field_counts)) == 1 else (max(per_field_counts) if per_field_counts else 0)
     )
     return avg_per_field, total_per_day * max(0, days)
 
@@ -254,9 +250,7 @@ def suggest_game_duration(
             extra_fields += 1
         recommendations.append(f"Add {extra_fields} field(s) to bring utilization below {target_utilization:.0f}%")
         if recommended_team_cap < teams:
-            recommendations.append(
-                f"Cap team count at {recommended_team_cap} (currently {teams}) for healthy buffer"
-            )
+            recommendations.append(f"Cap team count at {recommended_team_cap} (currently {teams}) for healthy buffer")
         recommendations.append("Extend daily operating window by 1-2 hours on lighted fields")
 
     return {
@@ -332,42 +326,6 @@ def _partition_field_slots(
     return remaining_slots, elapsed_slots, delay_slots_lost
 
 
-def _compute_remaining_slots_for_length(
-    dates: List[str],
-    open_fields: int,
-    start_hour: float,
-    end_hour: float,
-    game_length: int,
-    buffer: int,
-    now_iso: Optional[str],
-    delay_minutes: int,
-    field_configs: Optional[Sequence[Any]] = None,
-    unlit_curfew_hour: float = 20.5,
-) -> Tuple[int, int, int, int]:
-    """Return (remaining_slots, elapsed_slots, delay_slots_lost, max_per_field_per_day)."""
-    end_hours = _field_end_hours(
-        fields=open_fields,
-        end_hour=end_hour,
-        field_configs=field_configs,
-        unlit_curfew_hour=unlit_curfew_hour,
-    )
-    slot_size = max(1, game_length + buffer)
-    per_field_per_day = max(
-        (int(floor(max(0.0, (eh - start_hour) * 60.0) / slot_size)) for eh in end_hours),
-        default=int(floor(max(0.0, (end_hour - start_hour) * 60.0) / slot_size)),
-    )
-    rem, elap, dly = _partition_field_slots(
-        dates=dates,
-        field_end_hours=end_hours,
-        start_hour=start_hour,
-        game_length=game_length,
-        buffer=buffer,
-        now_iso=now_iso,
-        delay_minutes=delay_minutes,
-    )
-    return rem, elap, dly, per_field_per_day
-
-
 def compute_storm_capacity_impact(
     teams: int,
     guarantee: int,
@@ -415,17 +373,10 @@ def compute_storm_capacity_impact(
 
     # Disjoint baseline-length partition across ALL fields (open + closed):
     # original_slots == elapsed_all + delay_all + flooded_remaining + base_open_remaining
-    all_end_hours = _field_end_hours(
-        fields=total_fields,
-        end_hour=end_hour,
-        field_configs=all_fields,
-        unlit_curfew_hour=unlit_curfew_hour,
-    )
-    if open_field_objs is not None and all_fields is not None:
+    if open_field_objs is not None and all_fields is not None and int(open_fields) == len(open_field_objs):
         open_id_set = {getattr(f, "id", idx) for idx, f in enumerate(open_field_objs)}
         open_end_hours = [
-            _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour)
-            for f in open_field_objs
+            _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour) for f in open_field_objs
         ]
         closed_end_hours = [
             _effective_field_end_hour(f, end_hour, unlit_curfew_hour=unlit_curfew_hour)

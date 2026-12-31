@@ -28,7 +28,9 @@ if __name__ == "__main__":
     print(f"DIAMONDOPS TOURNAMENT HEALTH REPORT — {data.config.name}")
     print("=" * 60)
     print(f"Teams:                 {report['teams']}")
-    print(f"Games Required:        {report['games_required']} (pool={report['pool_games']}, bracket={report['bracket_games']})")
+    print(
+        f"Games Required:        {report['games_required']} (pool={report['pool_games']}, bracket={report['bracket_games']})"
+    )
     print(f"Bracket Byes:          {report['byes']}")
     print(f"Game Length:           {report['game_length']} min (+{report['buffer']}m buffer)")
     print(f"Available Slots:       {report['available_slots']} ({report['slots_per_field_per_day']}/field/day)")
@@ -50,4 +52,6 @@ if __name__ == "__main__":
         buffer=data.config.buffer_minutes,
         bracket_size=data.config.bracket_size,
     ):
-        print(f"  {row['teams']:>2d} teams -> {row['games_required']:>2d} games | {row['game_length']}m | {row['utilization']:>5.1f}% | {row['risk']}")
+        print(
+            f"  {row['teams']:>2d} teams -> {row['games_required']:>2d} games | {row['game_length']}m | {row['utilization']:>5.1f}% | {row['risk']}"
+        )
