@@ -51,7 +51,9 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
             self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"), f"{preset} failed: {res.status}")
             self.assertLess(res.solve_seconds, 5.0)
             self.assertEqual(res.metrics["validator_error_count"], 0, f"{preset} had validator errors")
-            self.assertEqual(res.metrics["postponed_count"], 0, f"{preset} unnecessarily postponed games: {res.postponed_games}")
+            self.assertEqual(
+                res.metrics["postponed_count"], 0, f"{preset} unnecessarily postponed games: {res.postponed_games}"
+            )
             self.assertTrue(json.dumps(res.metrics, allow_nan=False))
             self.assertTrue(res.plain_english_summary)
 
@@ -170,19 +172,69 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
     def test_overflow_postpones_gracefully_and_compress_respects_unlit_curfew(self) -> None:
         hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
         fields = [
-            Field(id=1, name="Flooded", complex="A", address="", lat=41.2045, lng=-96.1568, active=False, status="closed - flooding"),
-            Field(id=2, name="Unlit", complex="A", address="", lat=41.2048, lng=-96.1558, has_lights=False, curfew_hour=20),
+            Field(
+                id=1,
+                name="Flooded",
+                complex="A",
+                address="",
+                lat=41.2045,
+                lng=-96.1568,
+                active=False,
+                status="closed - flooding",
+            ),
+            Field(
+                id=2, name="Unlit", complex="A", address="", lat=41.2048, lng=-96.1558, has_lights=False, curfew_hour=20
+            ),
         ]
         teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 9)]
         # 4 games at 14:00 across a flooded field: 105m+15m fits 3 in 14:00..20:00, 75m+15m fits all 4!
         games = [
-            Game(id=1, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=1, team2_id=2),
-            Game(id=2, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=3, team2_id=4),
-            Game(id=3, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=5, team2_id=6),
-            Game(id=4, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=7, team2_id=8),
+            Game(
+                id=1,
+                round="pool_play",
+                field_id=1,
+                start_time="2026-07-17T14:00:00",
+                duration_minutes=105,
+                team1_id=1,
+                team2_id=2,
+            ),
+            Game(
+                id=2,
+                round="pool_play",
+                field_id=1,
+                start_time="2026-07-17T14:00:00",
+                duration_minutes=105,
+                team1_id=3,
+                team2_id=4,
+            ),
+            Game(
+                id=3,
+                round="pool_play",
+                field_id=1,
+                start_time="2026-07-17T14:00:00",
+                duration_minutes=105,
+                team1_id=5,
+                team2_id=6,
+            ),
+            Game(
+                id=4,
+                round="pool_play",
+                field_id=1,
+                start_time="2026-07-17T14:00:00",
+                duration_minutes=105,
+                team1_id=7,
+                team2_id=8,
+            ),
         ]
         data = TournamentData(
-            config=TournamentConfig(dates=["2026-07-17"], start_hour=14, end_hour=20, min_game_length=75, max_game_length=105, buffer_minutes=15),
+            config=TournamentConfig(
+                dates=["2026-07-17"],
+                start_hour=14,
+                end_hour=20,
+                min_game_length=75,
+                max_game_length=105,
+                buffer_minutes=15,
+            ),
             hotels=hotels,
             fields=fields,
             teams=teams,
@@ -246,8 +298,27 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
     def test_compress_steps_down_to_tier3_drop_dead_pool_only(self) -> None:
         hotels = [Hotel(id=1, name="H1", address="", lat=41.2045, lng=-96.1568)]
         fields = [
-            Field(id=1, name="Flooded", complex="A", address="", lat=41.2045, lng=-96.1568, active=False, status="closed - flooding"),
-            Field(id=2, name="Turf", complex="A", address="", lat=41.2048, lng=-96.1558, surface="turf", has_lights=True, curfew_hour=21),
+            Field(
+                id=1,
+                name="Flooded",
+                complex="A",
+                address="",
+                lat=41.2045,
+                lng=-96.1568,
+                active=False,
+                status="closed - flooding",
+            ),
+            Field(
+                id=2,
+                name="Turf",
+                complex="A",
+                address="",
+                lat=41.2048,
+                lng=-96.1558,
+                surface="turf",
+                has_lights=True,
+                curfew_hour=21,
+            ),
         ]
         teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 13)]
         # 5 pool games in Fri 14:00..20:00 (360m window, 10m buffer, unlit curfew=20):
@@ -256,11 +327,27 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
         fields[1].has_lights = False
         fields[1].curfew_hour = 20
         games = [
-            Game(id=i, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=2 * i - 1, team2_id=2 * i)
+            Game(
+                id=i,
+                round="pool_play",
+                field_id=1,
+                start_time="2026-07-17T14:00:00",
+                duration_minutes=105,
+                team1_id=2 * i - 1,
+                team2_id=2 * i,
+            )
             for i in range(1, 6)
         ]
         games.append(
-            Game(id=6, round="championship", field_id=2, start_time="2026-07-19T14:00:00", duration_minutes=105, team1_id=1, team2_id=2)
+            Game(
+                id=6,
+                round="championship",
+                field_id=2,
+                start_time="2026-07-19T14:00:00",
+                duration_minutes=105,
+                team1_id=1,
+                team2_id=2,
+            )
         )
         data = TournamentData(
             config=TournamentConfig(
@@ -302,8 +389,24 @@ class TestOfflineDisruptionResolver(unittest.TestCase):
         ]
         teams = [Team(id=i, name=f"T{i}", seed=i, hotel_id=1) for i in range(1, 5)]
         games = [
-            Game(id=1, round="pool_play", field_id=1, start_time="2026-07-17T08:00:00", duration_minutes=105, team1_id=1, team2_id=2),
-            Game(id=2, round="pool_play", field_id=1, start_time="2026-07-17T14:00:00", duration_minutes=105, team1_id=3, team2_id=4),
+            Game(
+                id=1,
+                round="pool_play",
+                field_id=1,
+                start_time="2026-07-17T08:00:00",
+                duration_minutes=105,
+                team1_id=1,
+                team2_id=2,
+            ),
+            Game(
+                id=2,
+                round="pool_play",
+                field_id=1,
+                start_time="2026-07-17T14:00:00",
+                duration_minutes=105,
+                team1_id=3,
+                team2_id=4,
+            ),
         ]
         data = TournamentData(
             config=TournamentConfig(dates=["2026-07-17"], freeze_horizon_minutes=60),

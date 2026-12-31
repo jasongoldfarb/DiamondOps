@@ -122,13 +122,23 @@ class TestSeeding(unittest.TestCase):
         games = [
             # Completed game vs withdrawn team (must be voided in BOTH standings & seed_bracket H2H!)
             Game(
-                id=1, round="pool_play", team1_id=1, team2_id=3, status="completed",
+                id=1,
+                round="pool_play",
+                team1_id=1,
+                team2_id=3,
+                status="completed",
                 result=GameResult(team1_score=8, team2_score=0, innings_played=None, winner_id=1, loser_id=3),
             ),
             # Forfeit win vs withdrawn team
             Game(
-                id=2, round="pool_play", team1_id=2, team2_id=3, status="forfeit",
-                result=GameResult(team1_score=7, team2_score=0, innings_played=0.0, winner_id=2, loser_id=3, is_forfeit=True),
+                id=2,
+                round="pool_play",
+                team1_id=2,
+                team2_id=3,
+                status="forfeit",
+                result=GameResult(
+                    team1_score=7, team2_score=0, innings_played=0.0, winner_id=2, loser_id=3, is_forfeit=True
+                ),
             ),
         ]
         # Under forfeit_full, default regulation_innings = 7.0 -> 7 IP recorded
@@ -163,8 +173,14 @@ class TestSeeding(unittest.TestCase):
         self.assertTrue(any("collision" in w.lower() for w in warnings))
 
         # runs_allowed_per_game tiebreaker + invalid bracket_size guard
-        g1 = Game(id=1, round="pool_play", team1_id=1, team2_id=2, status="completed",
-                  result=GameResult(team1_score=5, team2_score=2, innings_played=7.0, winner_id=1, loser_id=2))
+        g1 = Game(
+            id=1,
+            round="pool_play",
+            team1_id=1,
+            team2_id=2,
+            status="completed",
+            result=GameResult(team1_score=5, team2_score=2, innings_played=7.0, winner_id=1, loser_id=2),
+        )
         st = compute_standings(
             [Team(id=1, name="A", seed=1, pool="A"), Team(id=2, name="B", seed=2, pool="A")],
             [g1],

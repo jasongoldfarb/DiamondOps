@@ -16,7 +16,6 @@ from diamondops.cpsat_stress import (
 )
 from diamondops.loader import load_tournament
 from diamondops.scheduler import _resolve_solve_profile, optimize_stage1
-from diamondops.validator import validate_tournament
 
 
 class TestCPSATStressAndHardening(unittest.TestCase):

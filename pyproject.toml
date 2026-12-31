@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diamondops"
+version = "0.1.0"
+description = "Youth baseball tournament scheduler and live storm-recovery Co-Pilot powered by Google OR-Tools CP-SAT."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [{ name = "Jason Goldfarb" }]
+keywords = [
+    "operations-research",
+    "constraint-programming",
+    "or-tools",
+    "cp-sat",
+    "scheduling",
+    "sports-analytics",
+    "fastapi",
+]
+dependencies = [
+    "fastapi>=0.115.6",
+    "geopy>=2.4.1",
+    "haversine>=2.9.0",
+    "ortools>=9.15.0",
+    "pydantic>=2.0.0",
+    "uvicorn>=0.30.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "coverage>=7.6.0",
+    "httpx>=0.27.0",
+    "pytest>=8.0.0",
+    "ruff>=0.8.0",
+]
+
+[project.scripts]
+diamondops = "diamondops.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["diamondops*"]
+
+[tool.setuptools.package-data]
+"diamondops.web" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
+
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+extend-exclude = ["linkedin", "baseball-tournment-data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["PT", "ARG"]

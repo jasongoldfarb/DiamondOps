@@ -7,7 +7,7 @@ import math
 import random
 import time
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -47,16 +47,12 @@ from diamondops.validator import validate_tournament
 
 DEFAULT_NOW_BY_SCENARIO = {
     "bad_storms": "2026-07-17T13:00:00",
-    "holdout_des_moines_storm_24": "2026-07-17T13:30:00",
+    "holdout_des_moines_storm_24": "2026-07-31T13:30:00",
 }
 
 
 def _game_compat_fields(data: TournamentData, game: Game) -> List[Field]:
-    compat = [
-        f
-        for f in data.fields
-        if f.is_available and (not game.division or game.division in f.allowed_divisions)
-    ]
+    compat = [f for f in data.fields if f.is_available and (not game.division or game.division in f.allowed_divisions)]
     if game.round.strip().lower() in ("semifinal", "championship"):
         lighted = [f for f in compat if f.has_lights]
         if lighted:
@@ -95,8 +91,7 @@ def score_schedule_objective(
             continue
         if g.status.strip().lower() == "postponed - tbd" or not g.start_time or g.field_id is None:
             has_top_seed = any(
-                tid in team_by_id and team_by_id[tid].seed <= top_cutoff
-                for tid in (g.team1_id, g.team2_id)
+                tid in team_by_id and team_by_id[tid].seed <= top_cutoff for tid in (g.team1_id, g.team2_id)
             )
             total += 50000 + (8000 if has_top_seed else 0) + (5000 if g.round != "pool_play" else 0)
             continue
@@ -107,7 +102,6 @@ def score_schedule_objective(
         tick = _iso_to_tick(g.start_time, date_to_idx, step)
         day_idx = tick // TICKS_PER_DAY
         hour = ((tick % TICKS_PER_DAY) * step) // 60
-        dur_ticks = max(1, math.ceil(g.duration_minutes / step))
         cmp_name = f_obj.complex or f_obj.name
 
         t_weights = _game_team_weights(g, team_by_id, top_cutoff, None, "stage1")
@@ -130,8 +124,7 @@ def score_schedule_objective(
                 cand_mins = [
                     m
                     for m in (
-                        get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=compat_by_id)
-                        for f in compat
+                        get_team_drive_minutes(t_obj, f.id, travel_matrix, field_by_id=compat_by_id) for f in compat
                     )
                     if m is not None
                 ]
@@ -217,7 +210,9 @@ def score_disruption_objective(
     orig_by_id = {g.id: g for g in orig_data.schedule}
 
     if movable_game_ids is None:
-        mov, _, _, _ = _classify_games(copy.deepcopy(orig_data), datetime.fromisoformat(now), int(delay_minutes), preset)
+        mov, _, _, _ = _classify_games(
+            copy.deepcopy(orig_data), datetime.fromisoformat(now), int(delay_minutes), preset
+        )
     else:
         mov = movable_game_ids
 
@@ -225,16 +220,15 @@ def score_disruption_objective(
     for g in updated_schedule:
         if g.id not in mov:
             continue
-        has_top_seed = any(
-            tid in team_by_id and team_by_id[tid].seed <= top_cutoff
-            for tid in (g.team1_id, g.team2_id)
-        )
+        has_top_seed = any(tid in team_by_id and team_by_id[tid].seed <= top_cutoff for tid in (g.team1_id, g.team2_id))
         if g.status.strip().lower() == "postponed - tbd" or not g.start_time or g.field_id is None:
             total += 50000 + (8000 if has_top_seed else 0) + (5000 if g.round != "pool_play" else 0)
             continue
 
         og = orig_by_id[g.id]
-        orig_tick = _iso_to_tick(og.start_time, date_to_idx, step) if og.start_time else _iso_to_tick(now, date_to_idx, step)
+        orig_tick = (
+            _iso_to_tick(og.start_time, date_to_idx, step) if og.start_time else _iso_to_tick(now, date_to_idx, step)
+        )
         t = _iso_to_tick(g.start_time, date_to_idx, step)
         tier = _time_tier_cost((t % TICKS_PER_DAY) * step // 60, orig_data, w)
         day_shift = max(0, (t // TICKS_PER_DAY) - (orig_tick // TICKS_PER_DAY))
@@ -424,7 +418,11 @@ def _prepare_heuristic_context(
     for g in work.schedule:
         if g.id in movable:
             continue
-        if g.status.strip().lower() in ("scheduled", "in_progress", "completed", "delayed") and g.start_time and g.field_id is not None:
+        if (
+            g.status.strip().lower() in ("scheduled", "in_progress", "completed", "delayed")
+            and g.start_time
+            and g.field_id is not None
+        ):
             st = _iso_to_tick(g.start_time, date_to_idx, step)
             dur = max(1, math.ceil(g.duration_minutes / step))
             state.add(g, st, dur, g.field_id)
@@ -478,13 +476,21 @@ def _local_slot_cost(
 
     if mode == "disruption":
         orig_g = next(x for x in orig_data.schedule if x.id == g.id)
-        orig_tick = _iso_to_tick(orig_g.start_time, date_to_idx, step) if orig_g.start_time else _iso_to_tick(now_str, date_to_idx, step)
+        orig_tick = (
+            _iso_to_tick(orig_g.start_time, date_to_idx, step)
+            if orig_g.start_time
+            else _iso_to_tick(now_str, date_to_idx, step)
+        )
         delay_ticks = max(0, math.ceil(int(delay_minutes) / step))
         has_top = any(tid in team_by_id and team_by_id[tid].seed <= top_cutoff for tid in (g.team1_id, g.team2_id))
         tier = _time_tier_cost(hour, data, weights)
         day_shift = max(0, (start_tick // TICKS_PER_DAY) - (orig_tick // TICKS_PER_DAY))
         tick_shift = abs(start_tick - (orig_tick + delay_ticks))
-        cost = (tier * 6 + day_shift * 900 + tick_shift * 15) if (preset == "protect_top_seeds" and has_top) else (tier + day_shift * 1200 + tick_shift * 20)
+        cost = (
+            (tier * 6 + day_shift * 900 + tick_shift * 15)
+            if (preset == "protect_top_seeds" and has_top)
+            else (tier + day_shift * 1200 + tick_shift * 20)
+        )
         if travel_matrix is not None:
             for tid in (g.team1_id, g.team2_id):
                 if tid in team_by_id:
@@ -497,11 +503,17 @@ def _local_slot_cost(
         if orig_g.field_id is not None and f_obj.id != orig_g.field_id:
             orig_f = next((x for x in orig_data.fields if x.id == orig_g.field_id), None)
             same_cmp = bool(orig_f and orig_f.complex and f_obj.complex == orig_f.complex)
-            cost += (200 if same_cmp else 600) if preset == "minimal_churn" else (500 if same_cmp else 1800 if has_top else 40)
+            cost += (
+                (200 if same_cmp else 600)
+                if preset == "minimal_churn"
+                else (500 if same_cmp else 1800 if has_top else 40)
+            )
         return cost
 
     t_weights = _game_team_weights(g, team_by_id, top_cutoff, None, "stage1")
-    game_weight = sum(t_weights.values()) if t_weights else (3 if g.round in ("quarterfinal", "semifinal", "championship") else 1)
+    game_weight = (
+        sum(t_weights.values()) if t_weights else (3 if g.round in ("quarterfinal", "semifinal", "championship") else 1)
+    )
     cost = _time_tier_cost(hour, data, weights) * game_weight
     if travel_matrix is not None and t_weights:
         for tid, tw in t_weights.items():
@@ -527,14 +539,21 @@ def solve_greedy(
     t0 = time.perf_counter()
     w = weights or OptimizationWeights()
     step = w.slot_step_minutes
-    work, dates, compat_map, cand_map, movable, impacted, state, game_by_id, child_by_feeder = _prepare_heuristic_context(
-        data, mode, now, preset, delay_minutes, closed_field_ids, withdrawn_team_ids, w
+    work, dates, compat_map, cand_map, movable, impacted, state, game_by_id, child_by_feeder = (
+        _prepare_heuristic_context(data, mode, now, preset, delay_minutes, closed_field_ids, withdrawn_team_ids, w)
     )
     date_to_idx = {d: i for i, d in enumerate(dates)}
     travel_matrix = ensure_travel_matrix(work)
     top_cutoff = max(1, math.ceil(len(work.teams) * w.top_seed_fraction))
     now_str = now or DEFAULT_NOW_BY_SCENARIO.get("bad_storms", f"{dates[0]}T13:00:00")
-    round_order = {"pool_play": 0, "round_of_32": 1, "round_of_16": 2, "quarterfinal": 3, "semifinal": 4, "championship": 5}
+    round_order = {
+        "pool_play": 0,
+        "round_of_32": 1,
+        "round_of_16": 2,
+        "quarterfinal": 3,
+        "semifinal": 4,
+        "championship": 5,
+    }
 
     team_by_id = {t.id: t for t in work.teams}
 
@@ -566,8 +585,20 @@ def solve_greedy(
                 if not state.can_place(g, st, dur, f.id, game_by_id, child_by_feeder):
                     continue
                 slot_cost = _local_slot_cost(
-                    work, data, g, st, f, mode, preset, now_str, delay_minutes, w,
-                    date_to_idx, travel_matrix, compat_by_id, top_cutoff,
+                    work,
+                    data,
+                    g,
+                    st,
+                    f,
+                    mode,
+                    preset,
+                    now_str,
+                    delay_minutes,
+                    w,
+                    date_to_idx,
+                    travel_matrix,
+                    compat_by_id,
+                    top_cutoff,
                 )
                 if best_choice is None or slot_cost < best_choice[0]:
                     best_choice = (slot_cost, st, f)
@@ -618,8 +649,14 @@ def solve_simulated_annealing(
     now_str = now or DEFAULT_NOW_BY_SCENARIO.get("bad_storms", "2026-07-17T13:00:00")
 
     greedy = solve_greedy(
-        data, mode=mode, now=now, preset=preset, delay_minutes=delay_minutes,
-        closed_field_ids=closed_field_ids, withdrawn_team_ids=withdrawn_team_ids, weights=w,
+        data,
+        mode=mode,
+        now=now,
+        preset=preset,
+        delay_minutes=delay_minutes,
+        closed_field_ids=closed_field_ids,
+        withdrawn_team_ids=withdrawn_team_ids,
+        weights=w,
     )
     work: TournamentData = greedy["data"]
     movable: Set[int] = greedy["movable_ids"]
@@ -635,14 +672,20 @@ def solve_simulated_annealing(
     rest_ticks = max(0, math.ceil(w.min_rest_minutes / step))
     state = _ResourceState(team_by_id, buf_ticks, rest_ticks)
     for g in work.schedule:
-        if g.start_time and g.field_id is not None and g.status.strip().lower() in ("scheduled", "in_progress", "completed", "delayed"):
+        if (
+            g.start_time
+            and g.field_id is not None
+            and g.status.strip().lower() in ("scheduled", "in_progress", "completed", "delayed")
+        ):
             st = _iso_to_tick(g.start_time, date_to_idx, step)
             dur = max(1, math.ceil(g.duration_minutes / step))
             state.add(g, st, dur, g.field_id)
 
     def _score(sched: List[Game]) -> int:
         return (
-            score_disruption_objective(data, sched, now_str, preset=preset, delay_minutes=delay_minutes, movable_game_ids=movable)
+            score_disruption_objective(
+                data, sched, now_str, preset=preset, delay_minutes=delay_minutes, movable_game_ids=movable
+            )
             if mode == "disruption"
             else score_schedule_objective(work, sched, weights=w, movable_game_ids=movable)
         )
@@ -674,8 +717,16 @@ def solve_simulated_annealing(
                 continue
             f1_obj = next(f for f in compat_map[g2.id] if f.id == f1_id)
             f2_obj = next(f for f in compat_map[g1.id] if f.id == f2_id)
-            c1 = _effective_curfew_tick(f1_obj, step, preset, work.config.unlit_curfew_hour) if mode == "disruption" else _field_curfew_tick(f1_obj, step, work.config.unlit_curfew_hour)
-            c2 = _effective_curfew_tick(f2_obj, step, preset, work.config.unlit_curfew_hour) if mode == "disruption" else _field_curfew_tick(f2_obj, step, work.config.unlit_curfew_hour)
+            c1 = (
+                _effective_curfew_tick(f1_obj, step, preset, work.config.unlit_curfew_hour)
+                if mode == "disruption"
+                else _field_curfew_tick(f1_obj, step, work.config.unlit_curfew_hour)
+            )
+            c2 = (
+                _effective_curfew_tick(f2_obj, step, preset, work.config.unlit_curfew_hour)
+                if mode == "disruption"
+                else _field_curfew_tick(f2_obj, step, work.config.unlit_curfew_hour)
+            )
             if (st2 % TICKS_PER_DAY) + d1 > c2 or (st1 % TICKS_PER_DAY) + d2 > c1:
                 continue
             skip = {g1.id, g2.id}
@@ -709,7 +760,11 @@ def solve_simulated_annealing(
             new_st = rng.choice(cands)
             new_f = rng.choice(compat)
             dur = max(1, math.ceil(g.duration_minutes / step))
-            curfew = _effective_curfew_tick(new_f, step, preset, work.config.unlit_curfew_hour) if mode == "disruption" else _field_curfew_tick(new_f, step, work.config.unlit_curfew_hour)
+            curfew = (
+                _effective_curfew_tick(new_f, step, preset, work.config.unlit_curfew_hour)
+                if mode == "disruption"
+                else _field_curfew_tick(new_f, step, work.config.unlit_curfew_hour)
+            )
             if (new_st % TICKS_PER_DAY) + dur > curfew:
                 continue
             if not state.can_place(g, new_st, dur, new_f.id, game_by_id, child_by_feeder):
@@ -777,7 +832,9 @@ def evaluate_candidate(
 
     if mode == "disruption":
         now_str = now or DEFAULT_NOW_BY_SCENARIO.get("bad_storms", "2026-07-17T13:00:00")
-        obj = score_disruption_objective(orig_data, schedule, now_str, preset=preset, delay_minutes=delay_minutes, movable_game_ids=movable_ids)
+        obj = score_disruption_objective(
+            orig_data, schedule, now_str, preset=preset, delay_minutes=delay_minutes, movable_game_ids=movable_ids
+        )
     else:
         obj = score_schedule_objective(orig_data, schedule, weights=w, movable_game_ids=movable_ids)
 
@@ -824,9 +881,18 @@ def _pool_matchups_for_size(team_ids: List[int]) -> List[Tuple[int, int]]:
     else:
         # 8-team pool: 3 disjoint rounds of 4 games (12 games total = 3 per team)
         idx_pairs = [
-            (0, 1), (2, 3), (4, 5), (6, 7),
-            (0, 2), (1, 3), (4, 6), (5, 7),
-            (0, 3), (1, 2), (4, 7), (5, 6),
+            (0, 1),
+            (2, 3),
+            (4, 5),
+            (6, 7),
+            (0, 2),
+            (1, 3),
+            (4, 6),
+            (5, 7),
+            (0, 3),
+            (1, 2),
+            (4, 7),
+            (5, 6),
         ]
     return [(team_ids[a], team_ids[b]) for a, b in idx_pairs]
 
@@ -837,32 +903,67 @@ def _build_bracket_games(start_gid: int, field_ids: List[int], dates: List[str])
     qf_ids: List[int] = []
     qf_slots = [("Seed #1", "Seed #8"), ("Seed #4", "Seed #5"), ("Seed #2", "Seed #7"), ("Seed #3", "Seed #6")]
     for idx, (ph1, ph2) in enumerate(qf_slots):
-        games.append(Game(
-            id=gid, round="quarterfinal", division="15U", field_id=field_ids[idx % len(field_ids)],
-            start_time=f"{dates[1]}T15:00:00", duration_minutes=105,
-            team1_placeholder=ph1, team2_placeholder=ph2, status="scheduled",
-        ))
+        games.append(
+            Game(
+                id=gid,
+                round="quarterfinal",
+                division="15U",
+                field_id=field_ids[idx % len(field_ids)],
+                start_time=f"{dates[1]}T15:00:00",
+                duration_minutes=105,
+                team1_placeholder=ph1,
+                team2_placeholder=ph2,
+                status="scheduled",
+            )
+        )
         qf_ids.append(gid)
         gid += 1
     sf1, sf2 = gid, gid + 1
-    games.append(Game(
-        id=sf1, round="semifinal", division="15U", field_id=field_ids[0],
-        start_time=f"{dates[2]}T10:00:00", duration_minutes=105,
-        team1_placeholder=f"Winner Game {qf_ids[0]}", team2_placeholder=f"Winner Game {qf_ids[1]}",
-        feeder_game1_id=qf_ids[0], feeder_game2_id=qf_ids[1], status="scheduled",
-    ))
-    games.append(Game(
-        id=sf2, round="semifinal", division="15U", field_id=field_ids[min(1, len(field_ids) - 1)],
-        start_time=f"{dates[2]}T10:00:00", duration_minutes=105,
-        team1_placeholder=f"Winner Game {qf_ids[2]}", team2_placeholder=f"Winner Game {qf_ids[3]}",
-        feeder_game1_id=qf_ids[2], feeder_game2_id=qf_ids[3], status="scheduled",
-    ))
-    games.append(Game(
-        id=sf2 + 1, round="championship", division="15U", field_id=field_ids[0],
-        start_time=f"{dates[2]}T13:30:00", duration_minutes=120,
-        team1_placeholder=f"Winner Game {sf1}", team2_placeholder=f"Winner Game {sf2}",
-        feeder_game1_id=sf1, feeder_game2_id=sf2, status="scheduled",
-    ))
+    games.append(
+        Game(
+            id=sf1,
+            round="semifinal",
+            division="15U",
+            field_id=field_ids[0],
+            start_time=f"{dates[2]}T10:00:00",
+            duration_minutes=105,
+            team1_placeholder=f"Winner Game {qf_ids[0]}",
+            team2_placeholder=f"Winner Game {qf_ids[1]}",
+            feeder_game1_id=qf_ids[0],
+            feeder_game2_id=qf_ids[1],
+            status="scheduled",
+        )
+    )
+    games.append(
+        Game(
+            id=sf2,
+            round="semifinal",
+            division="15U",
+            field_id=field_ids[min(1, len(field_ids) - 1)],
+            start_time=f"{dates[2]}T10:00:00",
+            duration_minutes=105,
+            team1_placeholder=f"Winner Game {qf_ids[2]}",
+            team2_placeholder=f"Winner Game {qf_ids[3]}",
+            feeder_game1_id=qf_ids[2],
+            feeder_game2_id=qf_ids[3],
+            status="scheduled",
+        )
+    )
+    games.append(
+        Game(
+            id=sf2 + 1,
+            round="championship",
+            division="15U",
+            field_id=field_ids[0],
+            start_time=f"{dates[2]}T13:30:00",
+            duration_minutes=120,
+            team1_placeholder=f"Winner Game {sf1}",
+            team2_placeholder=f"Winner Game {sf2}",
+            feeder_game1_id=sf1,
+            feeder_game2_id=sf2,
+            status="scheduled",
+        )
+    )
     return games
 
 
@@ -878,20 +979,111 @@ def build_holdout_kc_uneven_32() -> TournamentData:
         Hotel(id=6, name="Olathe Residence Inn", address="Olathe, KS", lat=38.8814, lng=-94.8191),
     ]
     fields = [
-        Field(id=1, name="Metro Hub - F1", complex="Metro Hub", address="", lat=38.9600, lng=-94.7100, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=2, name="Metro Hub - F2", complex="Metro Hub", address="", lat=38.9605, lng=-94.7090, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=3, name="Metro Hub - F3", complex="Metro Hub", address="", lat=38.9610, lng=-94.7080, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=4, name="Metro Hub - F4", complex="Metro Hub", address="", lat=38.9615, lng=-94.7070, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=5, name="East Creek - F5", complex="East Creek", address="", lat=38.9400, lng=-94.4200, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"]),
-        Field(id=6, name="East Creek - F6", complex="East Creek", address="", lat=38.9406, lng=-94.4190, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"]),
-        Field(id=7, name="North Meadow - F7", complex="North Meadow", address="", lat=39.1700, lng=-94.5700, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"]),
-        Field(id=8, name="North Meadow - F8", complex="North Meadow", address="", lat=39.1706, lng=-94.5690, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"]),
+        Field(
+            id=1,
+            name="Metro Hub - F1",
+            complex="Metro Hub",
+            address="",
+            lat=38.9600,
+            lng=-94.7100,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=2,
+            name="Metro Hub - F2",
+            complex="Metro Hub",
+            address="",
+            lat=38.9605,
+            lng=-94.7090,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=3,
+            name="Metro Hub - F3",
+            complex="Metro Hub",
+            address="",
+            lat=38.9610,
+            lng=-94.7080,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=4,
+            name="Metro Hub - F4",
+            complex="Metro Hub",
+            address="",
+            lat=38.9615,
+            lng=-94.7070,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=5,
+            name="East Creek - F5",
+            complex="East Creek",
+            address="",
+            lat=38.9400,
+            lng=-94.4200,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=6,
+            name="East Creek - F6",
+            complex="East Creek",
+            address="",
+            lat=38.9406,
+            lng=-94.4190,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=7,
+            name="North Meadow - F7",
+            complex="North Meadow",
+            address="",
+            lat=39.1700,
+            lng=-94.5700,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=8,
+            name="North Meadow - F8",
+            complex="North Meadow",
+            address="",
+            lat=39.1706,
+            lng=-94.5690,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+        ),
     ]
     # Place shared coaches across non-simultaneous wave groups: (A, C) and (B, D)
     shared_coach_map = {
-        1: "Coach Shared 1", 11: "Coach Shared 1",
-        2: "Coach Shared 2", 12: "Coach Shared 2",
-        3: "Coach Shared 3", 9: "Coach Shared 3",
+        1: "Coach Shared 1",
+        11: "Coach Shared 1",
+        2: "Coach Shared 2",
+        12: "Coach Shared 2",
+        3: "Coach Shared 3",
+        9: "Coach Shared 3",
     }
     pool_labels = ["A", "B", "C", "D"]
     teams: List[Team] = []
@@ -901,16 +1093,27 @@ def build_holdout_kc_uneven_32() -> TournamentData:
         pool = pool_labels[pos if band % 2 == 0 else 3 - pos]
         is_local = seed in (1, 10, 19, 28)
         coach = shared_coach_map.get(seed, f"Coach KC {seed}")
-        teams.append(Team(
-            id=seed, name=f"KC Holdout #{seed}", seed=seed, pool=pool, division="15U",
-            hotel_id=None if is_local else ((seed - 1) % 6) + 1,
-            is_local=is_local,
-            home_lat=38.91 + (seed * 0.005) if is_local else None,
-            home_lng=-94.64 + (seed * 0.004) if is_local else None,
-            home_address="KC Metro" if is_local else None,
-            head_coach=coach,
-        ))
-    umpires = [Umpire(id=i, name=f"KC Ump {i}", home_complex="Metro Hub" if i <= 9 else "East Creek", certified_divisions=["15U"]) for i in range(1, 19)]
+        teams.append(
+            Team(
+                id=seed,
+                name=f"KC Holdout #{seed}",
+                seed=seed,
+                pool=pool,
+                division="15U",
+                hotel_id=None if is_local else ((seed - 1) % 6) + 1,
+                is_local=is_local,
+                home_lat=38.91 + (seed * 0.005) if is_local else None,
+                home_lng=-94.64 + (seed * 0.004) if is_local else None,
+                home_address="KC Metro" if is_local else None,
+                head_coach=coach,
+            )
+        )
+    umpires = [
+        Umpire(
+            id=i, name=f"KC Ump {i}", home_complex="Metro Hub" if i <= 9 else "East Creek", certified_divisions=["15U"]
+        )
+        for i in range(1, 19)
+    ]
 
     by_pool: Dict[str, List[int]] = defaultdict(list)
     for t in teams:
@@ -927,15 +1130,41 @@ def build_holdout_kc_uneven_32() -> TournamentData:
     ]
     matchups = {p: _pool_matchups_for_size(by_pool[p]) for p in pool_labels}
     for start_iso, (p1, p2), r_idx in waves:
-        wave_m = [(p1, matchups[p1][r_idx * 4 + k]) for k in range(4)] + [(p2, matchups[p2][r_idx * 4 + k]) for k in range(4)]
+        wave_m = [(p1, matchups[p1][r_idx * 4 + k]) for k in range(4)] + [
+            (p2, matchups[p2][r_idx * 4 + k]) for k in range(4)
+        ]
         for f_idx, (pname, (t1, t2)) in enumerate(wave_m, start=1):
-            schedule.append(Game(id=gid, round="pool_play", division="15U", pool=pname, field_id=f_idx, start_time=start_iso, duration_minutes=105, team1_id=t1, team2_id=t2, status="scheduled"))
+            schedule.append(
+                Game(
+                    id=gid,
+                    round="pool_play",
+                    division="15U",
+                    pool=pname,
+                    field_id=f_idx,
+                    start_time=start_iso,
+                    duration_minutes=105,
+                    team1_id=t1,
+                    team2_id=t2,
+                    status="scheduled",
+                )
+            )
             gid += 1
     schedule.extend(_build_bracket_games(gid, [1, 2, 3, 4], dates))
 
     matrix = build_travel_matrix(hotels, fields, teams=teams)
-    cfg = TournamentConfig(name="KC Uneven 32 Holdout", location="Kansas City, MO", dates=dates, divisions=["15U"], buffer_minutes=30, start_hour=8.0, end_hour=21.0, unlit_curfew_hour=20.0)
-    return TournamentData(config=cfg, hotels=hotels, fields=fields, teams=teams, umpires=umpires, schedule=schedule, travel_matrix=matrix)
+    cfg = TournamentConfig(
+        name="KC Uneven 32 Holdout",
+        location="Kansas City, MO",
+        dates=dates,
+        divisions=["15U"],
+        buffer_minutes=30,
+        start_hour=8.0,
+        end_hour=21.0,
+        unlit_curfew_hour=20.0,
+    )
+    return TournamentData(
+        config=cfg, hotels=hotels, fields=fields, teams=teams, umpires=umpires, schedule=schedule, travel_matrix=matrix
+    )
 
 
 def build_holdout_des_moines_storm_24() -> TournamentData:
@@ -948,12 +1177,82 @@ def build_holdout_des_moines_storm_24() -> TournamentData:
         Hotel(id=4, name="Urbandale Hampton", address="Urbandale, IA", lat=41.6267, lng=-93.7122),
     ]
     fields = [
-        Field(id=1, name="Central Turf - F1", complex="Central Turf", address="", lat=41.6000, lng=-93.6500, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=2, name="Central Turf - F2", complex="Central Turf", address="", lat=41.6005, lng=-93.6490, surface="turf", has_lights=True, curfew_hour=22, allowed_divisions=["15U"]),
-        Field(id=3, name="North Grass - F3", complex="North Grass", address="", lat=41.7200, lng=-93.6100, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"]),
-        Field(id=4, name="North Grass - F4", complex="North Grass", address="", lat=41.7205, lng=-93.6090, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"], active=False, status="closed - flooding"),
-        Field(id=5, name="South Grass - F5", complex="South Grass", address="", lat=41.5200, lng=-93.6400, surface="grass", has_lights=True, curfew_hour=21, allowed_divisions=["15U"]),
-        Field(id=6, name="South Grass - F6", complex="South Grass", address="", lat=41.5205, lng=-93.6390, surface="grass", has_lights=False, curfew_hour=20, allowed_divisions=["15U"], active=False, status="closed - flooding"),
+        Field(
+            id=1,
+            name="Central Turf - F1",
+            complex="Central Turf",
+            address="",
+            lat=41.6000,
+            lng=-93.6500,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=2,
+            name="Central Turf - F2",
+            complex="Central Turf",
+            address="",
+            lat=41.6005,
+            lng=-93.6490,
+            surface="turf",
+            has_lights=True,
+            curfew_hour=22,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=3,
+            name="North Grass - F3",
+            complex="North Grass",
+            address="",
+            lat=41.7200,
+            lng=-93.6100,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=4,
+            name="North Grass - F4",
+            complex="North Grass",
+            address="",
+            lat=41.7205,
+            lng=-93.6090,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+            active=False,
+            status="closed - flooding",
+        ),
+        Field(
+            id=5,
+            name="South Grass - F5",
+            complex="South Grass",
+            address="",
+            lat=41.5200,
+            lng=-93.6400,
+            surface="grass",
+            has_lights=True,
+            curfew_hour=21,
+            allowed_divisions=["15U"],
+        ),
+        Field(
+            id=6,
+            name="South Grass - F6",
+            complex="South Grass",
+            address="",
+            lat=41.5205,
+            lng=-93.6390,
+            surface="grass",
+            has_lights=False,
+            curfew_hour=20,
+            allowed_divisions=["15U"],
+            active=False,
+            status="closed - flooding",
+        ),
     ]
     data = build_scalable_tournament(24)
     data.config.name = "Des Moines Storm 24 Holdout"
@@ -961,6 +1260,9 @@ def build_holdout_des_moines_storm_24() -> TournamentData:
     data.config.dates = dates
     data.hotels = hotels
     data.fields = fields
+    for t in data.teams:
+        if t.hotel_id is not None:
+            t.hotel_id = ((t.id - 1) % len(hotels)) + 1
     data.travel_matrix = build_travel_matrix(hotels, fields, teams=data.teams)
     for g in data.schedule:
         if g.start_time:
@@ -1004,29 +1306,37 @@ def build_scalable_tournament(num_teams: int) -> TournamentData:
         c_idx = idx // per_cmp
         is_turf = idx < max(2, num_fields // 3)
         has_lights = idx < num_fields - 1
-        fields.append(Field(
-            id=idx + 1,
-            name=f"Complex {c_idx + 1} - F{idx + 1}",
-            complex=f"Complex {c_idx + 1}",
-            address="",
-            lat=41.18 + 0.04 * c_idx + 0.001 * (idx % per_cmp),
-            lng=-96.16 + 0.08 * c_idx,
-            surface="turf" if is_turf else "grass",
-            has_lights=has_lights,
-            curfew_hour=22 if is_turf else (21 if has_lights else 20),
-            allowed_divisions=["15U"],
-        ))
+        fields.append(
+            Field(
+                id=idx + 1,
+                name=f"Complex {c_idx + 1} - F{idx + 1}",
+                complex=f"Complex {c_idx + 1}",
+                address="",
+                lat=41.18 + 0.04 * c_idx + 0.001 * (idx % per_cmp),
+                lng=-96.16 + 0.08 * c_idx,
+                surface="turf" if is_turf else "grass",
+                has_lights=has_lights,
+                curfew_hour=22 if is_turf else (21 if has_lights else 20),
+                allowed_divisions=["15U"],
+            )
+        )
 
     teams: List[Team] = []
     for seed in range(1, num_teams + 1):
         band = (seed - 1) // num_pools
         pos = (seed - 1) % num_pools
         pool = pool_labels[pos if band % 2 == 0 else (num_pools - 1 - pos)]
-        teams.append(Team(
-            id=seed, name=f"Team #{seed}", seed=seed, pool=pool, division="15U",
-            hotel_id=((seed - 1) % len(hotels)) + 1,
-            head_coach=f"Coach {seed}",
-        ))
+        teams.append(
+            Team(
+                id=seed,
+                name=f"Team #{seed}",
+                seed=seed,
+                pool=pool,
+                division="15U",
+                hotel_id=((seed - 1) % len(hotels)) + 1,
+                head_coach=f"Coach {seed}",
+            )
+        )
     umpires = [
         Umpire(id=i + 1, name=f"Ump {i + 1}", home_complex=fields[i % num_fields].complex, certified_divisions=["15U"])
         for i in range(2 * num_fields + 4)
@@ -1058,17 +1368,37 @@ def build_scalable_tournament(num_teams: int) -> TournamentData:
             for k in range(games_per_round):
                 wave_m.append((pname, matchups[pname][r_idx * games_per_round + k]))
         for f_idx, (pname, (t1, t2)) in enumerate(wave_m):
-            schedule.append(Game(
-                id=gid, round="pool_play", division="15U", pool=pname,
-                field_id=(f_idx % num_fields) + 1, start_time=start_iso, duration_minutes=105,
-                team1_id=t1, team2_id=t2, status="scheduled",
-            ))
+            schedule.append(
+                Game(
+                    id=gid,
+                    round="pool_play",
+                    division="15U",
+                    pool=pname,
+                    field_id=(f_idx % num_fields) + 1,
+                    start_time=start_iso,
+                    duration_minutes=105,
+                    team1_id=t1,
+                    team2_id=t2,
+                    status="scheduled",
+                )
+            )
             gid += 1
     schedule.extend(_build_bracket_games(gid, [f.id for f in fields[:4]], dates))
 
     matrix = build_travel_matrix(hotels, fields, teams=teams)
-    cfg = TournamentConfig(name=f"Scale {num_teams}T / {num_fields}F", location="Omaha, NE", dates=dates, divisions=["15U"], buffer_minutes=30, start_hour=8.0, end_hour=21.0, unlit_curfew_hour=20.5)
-    return TournamentData(config=cfg, hotels=hotels, fields=fields, teams=teams, umpires=umpires, schedule=schedule, travel_matrix=matrix)
+    cfg = TournamentConfig(
+        name=f"Scale {num_teams}T / {num_fields}F",
+        location="Omaha, NE",
+        dates=dates,
+        divisions=["15U"],
+        buffer_minutes=30,
+        start_hour=8.0,
+        end_hour=21.0,
+        unlit_curfew_hour=20.5,
+    )
+    return TournamentData(
+        config=cfg, hotels=hotels, fields=fields, teams=teams, umpires=umpires, schedule=schedule, travel_matrix=matrix
+    )
 
 
 def _run_solver_suite(
@@ -1087,25 +1417,126 @@ def _run_solver_suite(
 
     for label, kind, tlim in solvers:
         if kind == "greedy":
-            res = solve_greedy(data, mode=mode, now=now_str, preset=preset, delay_minutes=delay_minutes, withdrawn_team_ids=withdrawn_team_ids, weights=w)
-            rows.append(evaluate_candidate(label, data, res["schedule"], res["status"], res["solve_seconds"], mode=mode, now=now_str, preset=preset, delay_minutes=delay_minutes, movable_ids=res["movable_ids"], impacted_ids=res["impacted_ids"], weights=w))
+            res = solve_greedy(
+                data,
+                mode=mode,
+                now=now_str,
+                preset=preset,
+                delay_minutes=delay_minutes,
+                withdrawn_team_ids=withdrawn_team_ids,
+                weights=w,
+            )
+            rows.append(
+                evaluate_candidate(
+                    label,
+                    data,
+                    res["schedule"],
+                    res["status"],
+                    res["solve_seconds"],
+                    mode=mode,
+                    now=now_str,
+                    preset=preset,
+                    delay_minutes=delay_minutes,
+                    movable_ids=res["movable_ids"],
+                    impacted_ids=res["impacted_ids"],
+                    weights=w,
+                )
+            )
         elif kind == "sa":
-            res = solve_simulated_annealing(data, mode=mode, now=now_str, preset=preset, delay_minutes=delay_minutes, withdrawn_team_ids=withdrawn_team_ids, time_limit_s=tlim, weights=w)
-            rows.append(evaluate_candidate(label, data, res["schedule"], res["status"], res["solve_seconds"], mode=mode, now=now_str, preset=preset, delay_minutes=delay_minutes, movable_ids=res["movable_ids"], impacted_ids=res["impacted_ids"], weights=w))
+            res = solve_simulated_annealing(
+                data,
+                mode=mode,
+                now=now_str,
+                preset=preset,
+                delay_minutes=delay_minutes,
+                withdrawn_team_ids=withdrawn_team_ids,
+                time_limit_s=tlim,
+                weights=w,
+            )
+            rows.append(
+                evaluate_candidate(
+                    label,
+                    data,
+                    res["schedule"],
+                    res["status"],
+                    res["solve_seconds"],
+                    mode=mode,
+                    now=now_str,
+                    preset=preset,
+                    delay_minutes=delay_minutes,
+                    movable_ids=res["movable_ids"],
+                    impacted_ids=res["impacted_ids"],
+                    weights=w,
+                )
+            )
         elif kind == "cpsat_warm":
-            greedy = solve_greedy(data, mode=mode, now=now_str, preset=preset, delay_minutes=delay_minutes, withdrawn_team_ids=withdrawn_team_ids, weights=w)
+            greedy = solve_greedy(
+                data,
+                mode=mode,
+                now=now_str,
+                preset=preset,
+                delay_minutes=delay_minutes,
+                withdrawn_team_ids=withdrawn_team_ids,
+                weights=w,
+            )
             r = optimize_stage1(greedy["data"], weights=w, time_limit_s=tlim, respect_assigned_umpires=True)
-            rows.append(evaluate_candidate(label, data, r.schedule, r.status, r.solve_seconds + greedy["solve_seconds"], mode=mode, best_bound=r.diagnostics.get("best_objective_bound"), gap_pct=r.diagnostics.get("optimality_gap_pct"), weights=w))
+            rows.append(
+                evaluate_candidate(
+                    label,
+                    data,
+                    r.schedule,
+                    r.status,
+                    r.solve_seconds + greedy["solve_seconds"],
+                    mode=mode,
+                    best_bound=r.diagnostics.get("best_objective_bound"),
+                    gap_pct=r.diagnostics.get("optimality_gap_pct"),
+                    weights=w,
+                )
+            )
         else:
             if mode == "disruption":
-                r = resolve_disruption(data, now=now_str, preset=preset, delay_minutes=delay_minutes, withdrawn_team_ids=withdrawn_team_ids, time_limit_s=tlim)
+                r = resolve_disruption(
+                    data,
+                    now=now_str,
+                    preset=preset,
+                    delay_minutes=delay_minutes,
+                    withdrawn_team_ids=withdrawn_team_ids,
+                    time_limit_s=tlim,
+                )
                 work_orig = copy.deepcopy(data)
                 _apply_disruption_events(work_orig, None, withdrawn_team_ids)
                 mov, imp, _, _ = _classify_games(work_orig, datetime.fromisoformat(now_str), delay_minutes, preset)
-                rows.append(evaluate_candidate(label, data, r.updated_schedule, r.status, r.solve_seconds, mode=mode, now=now_str, preset=preset, delay_minutes=delay_minutes, movable_ids=mov, impacted_ids=imp, weights=w))
+                rows.append(
+                    evaluate_candidate(
+                        label,
+                        data,
+                        r.updated_schedule,
+                        r.status,
+                        r.solve_seconds,
+                        mode=mode,
+                        now=now_str,
+                        preset=preset,
+                        delay_minutes=delay_minutes,
+                        movable_ids=mov,
+                        impacted_ids=imp,
+                        weights=w,
+                    )
+                )
             else:
                 r = optimize_stage1(data, weights=w, time_limit_s=tlim, respect_assigned_umpires=True)
-                rows.append(evaluate_candidate(label, data, r.schedule, r.status, r.solve_seconds, mode=mode, best_bound=r.diagnostics.get("best_objective_bound"), gap_pct=r.diagnostics.get("optimality_gap_pct"), weights=w))
+                rows.append(
+                    evaluate_candidate(
+                        label,
+                        data,
+                        r.schedule,
+                        r.status,
+                        r.solve_seconds,
+                        mode=mode,
+                        best_bound=r.diagnostics.get("best_objective_bound"),
+                        gap_pct=r.diagnostics.get("optimality_gap_pct"),
+                        weights=w,
+                    )
+                )
     return rows
 
 
@@ -1119,18 +1550,30 @@ def run_all_benchmarks(quick: bool = False) -> Dict[str, Any]:
     h2h_solvers = (
         [("Greedy", "greedy", 0.0), ("SA 0.5s", "sa", 0.5), ("CP-SAT 2s", "cpsat", 2.0)]
         if quick
-        else [("Greedy", "greedy", 0.0), ("SA 5s", "sa", 5.0), ("SA 30s", "sa", 30.0), ("CP-SAT 5s", "cpsat", 5.0), ("CP-SAT 60s", "cpsat", 60.0)]
+        else [
+            ("Greedy", "greedy", 0.0),
+            ("SA 5s", "sa", 5.0),
+            ("SA 30s", "sa", 30.0),
+            ("CP-SAT 5s", "cpsat", 5.0),
+            ("CP-SAT 60s", "cpsat", 60.0),
+        ]
     )
 
     pillar1 = {
         "best_case_stage1": _run_solver_suite(best_case, "stage1", h2h_solvers),
-        "bad_storms_minimal_churn": _run_solver_suite(bad_storms, "disruption", h2h_solvers, now="2026-07-17T13:00:00", preset="minimal_churn"),
-        "bad_storms_protect_top_seeds": _run_solver_suite(bad_storms, "disruption", h2h_solvers, now="2026-07-17T13:00:00", preset="protect_top_seeds"),
+        "bad_storms_minimal_churn": _run_solver_suite(
+            bad_storms, "disruption", h2h_solvers, now="2026-07-17T13:00:00", preset="minimal_churn"
+        ),
+        "bad_storms_protect_top_seeds": _run_solver_suite(
+            bad_storms, "disruption", h2h_solvers, now="2026-07-17T13:00:00", preset="protect_top_seeds"
+        ),
     }
 
     pillar2 = {
         "holdout_kc_uneven_32": _run_solver_suite(kc_holdout, "stage1", h2h_solvers),
-        "holdout_des_moines_storm_24": _run_solver_suite(dm_holdout, "disruption", h2h_solvers, now="2026-07-17T13:30:00", preset="minimal_churn", delay_minutes=45),
+        "holdout_des_moines_storm_24": _run_solver_suite(
+            dm_holdout, "disruption", h2h_solvers, now="2026-07-31T13:30:00", preset="minimal_churn", delay_minutes=45
+        ),
     }
 
     scale_teams = (24, 36) if quick else (24, 36, 48, 64)
@@ -1141,11 +1584,23 @@ def run_all_benchmarks(quick: bool = False) -> Dict[str, Any]:
             [("Greedy", "greedy", 0.0), ("SA 0.5s", "sa", 0.5), ("CP-SAT 2s", "cpsat", 2.0)]
             if quick
             else (
-                [("Greedy", "greedy", 0.0), ("SA 5s", "sa", 5.0), ("CP-SAT 5s", "cpsat", 5.0), ("CP-SAT 30s", "cpsat", 30.0)]
+                [
+                    ("Greedy", "greedy", 0.0),
+                    ("SA 5s", "sa", 5.0),
+                    ("CP-SAT 5s", "cpsat", 5.0),
+                    ("CP-SAT 30s", "cpsat", 30.0),
+                ]
                 + ([("Greedy+CP-SAT 5s", "cpsat_warm", 5.0)] if n >= 48 else [])
             )
         )
-        pillar3.append({"teams": n, "fields": len(ds.fields), "games": len(ds.schedule), "results": _run_solver_suite(ds, "stage1", s_list)})
+        pillar3.append(
+            {
+                "teams": n,
+                "fields": len(ds.fields),
+                "games": len(ds.schedule),
+                "results": _run_solver_suite(ds, "stage1", s_list),
+            }
+        )
 
     gap_budgets = (2.0,) if quick else (5.0, 30.0, 60.0, 120.0)
     pillar4: List[Dict[str, Any]] = []
@@ -1155,7 +1610,11 @@ def run_all_benchmarks(quick: bool = False) -> Dict[str, Any]:
             r = optimize_stage1(best_case, weights=w, time_limit_s=tlim)
             row = evaluate_candidate(
                 f"CP-SAT {int(tlim)}s ({stride}m)",
-                best_case, r.schedule, r.status, r.solve_seconds, mode="stage1",
+                best_case,
+                r.schedule,
+                r.status,
+                r.solve_seconds,
+                mode="stage1",
                 best_bound=r.diagnostics.get("best_objective_bound"),
                 gap_pct=r.diagnostics.get("optimality_gap_pct"),
                 weights=w,
@@ -1165,7 +1624,7 @@ def run_all_benchmarks(quick: bool = False) -> Dict[str, Any]:
             pillar4.append(row)
 
     return {
-        "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "quick": quick,
         "pillar_1_head_to_head": pillar1,
         "pillar_2_holdouts": pillar2,
@@ -1256,28 +1715,32 @@ def render_markdown_report(payload: Dict[str, Any]) -> str:
         "",
     ]
     for entry in p3:
-        parts.extend([
-            f"### {entry['teams']} Teams • {entry['fields']} Fields • {entry['games']} Games",
-            _fmt_table(entry["results"]),
-            "",
-        ])
+        parts.extend(
+            [
+                f"### {entry['teams']} Teams • {entry['fields']} Fields • {entry['games']} Games",
+                _fmt_table(entry["results"]),
+                "",
+            ]
+        )
 
-    parts.extend([
-        "---",
-        "",
-        "## Pillar 4 — Deep-Solve Optimality Gap & Stride Curve (`best_case` Stage 1)",
-        "",
-        _fmt_table(p4, include_gap=True),
-        "",
-        "---",
-        "",
-        "## Key Takeaways",
-        "",
-        "- **Interactive default (`5s`, `30m` stride):** Best tradeoff for live tournament directors clicking *Build AI Schedule* or *Generate 3 Recovery Options*.",
-        "- **Deep pre-tournament solve (`60–120s`, `15m` stride):** Worth running once before publishing the final weekend schedule if it closes the optimality gap and removes remaining dead gaps.",
-        "- **Zero-conflict guarantee:** Unlike heuristics that leave unplaced/partial games under tight constraints, CP-SAT enforces hard invariants mathematically across every layout and storm.",
-        "",
-    ])
+    parts.extend(
+        [
+            "---",
+            "",
+            "## Pillar 4 — Deep-Solve Optimality Gap & Stride Curve (`best_case` Stage 1)",
+            "",
+            _fmt_table(p4, include_gap=True),
+            "",
+            "---",
+            "",
+            "## Key Takeaways",
+            "",
+            "- **Interactive default (`5s`, `30m` stride):** Best tradeoff for live tournament directors clicking *Build AI Schedule* or *Generate 3 Recovery Options*.",
+            "- **Deep pre-tournament solve (`60–120s`, `15m` stride):** Worth running once before publishing the final weekend schedule if it closes the optimality gap and removes remaining dead gaps.",
+            "- **Zero-conflict guarantee:** Unlike heuristics that leave unplaced/partial games under tight constraints, CP-SAT enforces hard invariants mathematically across every layout and storm.",
+            "",
+        ]
+    )
     return "\n".join(parts)
 
 

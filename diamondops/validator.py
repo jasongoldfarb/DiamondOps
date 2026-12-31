@@ -7,7 +7,6 @@ from typing import Dict, List, Optional, Tuple
 from diamondops.models import Field, Game, Team, TournamentData, ValidationIssue
 
 ACTIVE_SCHEDULE_STATUSES = {"scheduled", "in_progress", "completed", "delayed"}
-UNLIT_CURFEW_MINUTES = 20 * 60 + 30  # 8:30 PM fallback when field has no lights
 
 
 def _parse_window(game: Game) -> Optional[Tuple[datetime, datetime]]:
@@ -132,9 +131,38 @@ def _check_field_turnaround_buffers(
                 )
 
 
+def _check_duplicate_ids(
+    items: List[object],
+    entity_label: str,
+    id_key: str,
+    issues: List[ValidationIssue],
+) -> None:
+    seen: set = set()
+    reported: set = set()
+    for item in items:
+        eid = getattr(item, "id", None)
+        if eid in seen and eid not in reported:
+            reported.add(eid)
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="DUPLICATE_ID",
+                    message=f"Duplicate {entity_label} id={eid} detected",
+                    entity_ids={id_key: eid},
+                )
+            )
+        seen.add(eid)
+
+
 def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) -> List[ValidationIssue]:
     """Validate structural integrity, conflicts, pool balance, curfews, and division rules."""
     issues: List[ValidationIssue] = []
+
+    _check_duplicate_ids(data.hotels, "Hotel", "hotel_id", issues)
+    _check_duplicate_ids(data.fields, "Field", "field_id", issues)
+    _check_duplicate_ids(data.teams, "Team", "team_id", issues)
+    _check_duplicate_ids(data.umpires, "Umpire", "umpire_id", issues)
+    _check_duplicate_ids(data.schedule, "Game", "game_id", issues)
 
     hotel_by_id = {h.id: h for h in data.hotels}
     field_by_id: Dict[int, Field] = {f.id: f for f in data.fields}
@@ -348,8 +376,7 @@ def validate_tournament(data: TournamentData, transit_buffer_minutes: int = 30) 
                     severity="error",
                     code="DIVISION_MISMATCH",
                     message=(
-                        f"Game {game.id} mixes divisions: '{t1.name}' ({t1.division}) "
-                        f"vs '{t2.name}' ({t2.division})"
+                        f"Game {game.id} mixes divisions: '{t1.name}' ({t1.division}) vs '{t2.name}' ({t2.division})"
                     ),
                     entity_ids={"game_id": game.id, "divisions": [t1.division, t2.division]},
                 )

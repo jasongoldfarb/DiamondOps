@@ -153,22 +153,18 @@ def generate_snake_pools(
                     continue
                 t2 = pools[p2][band_idx]
                 others_p2 = [t for idx, t in enumerate(pools[p2]) if idx != band_idx]
-                before = (
-                    _collision_count(t1, others_p1, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool)
-                    + _collision_count(t2, others_p2, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool)
-                )
-                after = (
-                    _collision_count(t2, others_p1, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool)
-                    + _collision_count(t1, others_p2, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool)
-                )
+                before = _collision_count(
+                    t1, others_p1, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool
+                ) + _collision_count(t2, others_p2, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool)
+                after = _collision_count(
+                    t2, others_p1, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool
+                ) + _collision_count(t1, others_p2, cfg.avoid_same_org_in_pool, cfg.avoid_same_coach_in_pool)
                 if after < before:
                     pools[p1][band_idx], pools[p2][band_idx] = t2, t1
                     swapped = True
                     break
             if not swapped:
-                warnings.append(
-                    f"Unable to eliminate org/coach collision for '{t1.name}' in Pool {p1}"
-                )
+                warnings.append(f"Unable to eliminate org/coach collision for '{t1.name}' in Pool {p1}")
 
     return pools, warnings
 
@@ -217,9 +213,7 @@ def audit_pools(teams: List[Team]) -> PoolAuditResult:
     threshold = max(2.5, len(teams) * 0.12)
     is_balanced = spread <= threshold
     if not is_balanced:
-        warnings.append(
-            f"Pool mean-seed spread ({spread:.2f}) exceeds balance threshold ({threshold:.2f})"
-        )
+        warnings.append(f"Pool mean-seed spread ({spread:.2f}) exceeds balance threshold ({threshold:.2f})")
 
     return PoolAuditResult(
         pool_counts=pool_counts,
@@ -254,8 +248,8 @@ def _compute_h2h_win_pcts(
         return None, False
 
     played_pairs: Set[Tuple[int, int]] = set()
-    wins: Dict[int, float] = {tid: 0.0 for tid in group_ids}
-    games: Dict[int, int] = {tid: 0 for tid in group_ids}
+    wins: Dict[int, float] = dict.fromkeys(group_ids, 0.0)
+    games: Dict[int, int] = dict.fromkeys(group_ids, 0)
 
     for g in counted_games:
         if g.team1_id in group_ids and g.team2_id in group_ids:
@@ -629,12 +623,7 @@ def seed_bracket(
         raise ValueError(f"bracket_size must be a power of 2 >= 2, got {bracket_size}")
 
     # Rebuild counted games strictly for cross-pool ranking comparisons
-    active_ids = {
-        st.team_id
-        for pool_rows in standings.pool_standings.values()
-        for st in pool_rows
-        if st.is_active
-    }
+    active_ids = {st.team_id for pool_rows in standings.pool_standings.values() for st in pool_rows if st.is_active}
     counted_games: List[_CountedGame] = []
     for g in games:
         if g.round != "pool_play" or g.team1_id is None or g.team2_id is None:

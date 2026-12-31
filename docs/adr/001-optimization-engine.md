@@ -15,7 +15,7 @@ DiamondOps standardizes on **Google OR-Tools CP-SAT** as its sole core schedulin
 
 **Why this matters to a tournament director:**
 - **Zero impossible schedules:** Unlike spreadsheets, ad-hoc heuristics, or AI chatbots, CP-SAT treats field buffers (`30m`), team rest (`30m`), unlighted dusk curfews, freeze horizons, lighted finals, and bracket feeder order as *unbreakable rules*.
-- **Fast, optimal storm fixes:** When fields flood mid-tournament, CP-SAT untangles multi-game chain reactions simultaneously — proving the single best recovery plan (`0` postponed) in **`1.035 seconds`**, while Greedy and Simulated Annealing both got stuck postponing 2 games even after 30 seconds.
+- **Fast, optimal storm fixes:** When fields flood mid-tournament, CP-SAT untangles multi-game chain reactions simultaneously — proving the single best recovery plan (`0` postponed) in **`1.073 seconds`**, while Greedy and Simulated Annealing both got stuck postponing 2 games even after 30 seconds.
 - **Scales cleanly:** On an unseen `64`-team / `16`-field / `103`-game tournament, CP-SAT delivered **`100%` core-hours games, `0` dead gaps, and `0` complex switches in `29.8s`**.
 - **Defensible to coaches and parents:** Every rule and weight (`Time > Travel > Turf + Stickiness`) is explicit, deterministic, and mathematically auditable — no black-box guesswork.
 
@@ -59,11 +59,11 @@ Full data lives in [`docs/MODEL_BENCHMARK.md`](../MODEL_BENCHMARK.md) and [`docs
 
 | Benchmark Pillar | Key Measured Result |
 | :--- | :--- |
-| **Storm Recovery (`bad_storms`, `minimal_churn`)** | CP-SAT proved global **`OPTIMAL` in `1.035s`** (`0` postponed, `5,363`). Greedy, SA `5s`, and SA `30s` all postponed **2 games** (`111,638`, `PARTIAL` — **20× worse**). |
-| **Storm Recovery (`bad_storms`, `protect_top_seeds`)** | CP-SAT `5s` (`19,998`, `0` postponed) beat SA `30s` (`20,711`) in **1/6th the time**; CP-SAT `60s` proved global **`OPTIMAL` (`16,995`)**. |
-| **Unseen Holdout (`holdout_kc_uneven_32`)** | 32 teams, 8 uneven fields across 3 complexes, 3 shared coaches, 4 local teams: CP-SAT `60s` hit **`37,666` (`68%` better than `5s` `116,919`)**, **`100%` core hours, `0` dead gaps, `0` switches**. |
-| **Scaling (`64` teams / `16` fields / `103` games)** | CP-SAT `30s` (`29.8s`) hit **`69,088`**, **`100%` core hours, `0` dead gaps, `0` switches** — beating SA `5s` (`90,790`, `12` dead gaps, `10` switches) and leaving zero unplaced games. |
-| **Optimality Gap (`best_case`, `15m` stride, `120s`)** | Objective **`23,137`** vs. proven bound **`17,598`** (**`23.94%` gap**, `100%` core hours, `0` dead gaps). |
+| **Storm Recovery (`bad_storms`, `minimal_churn`)** | CP-SAT proved global **`OPTIMAL` in `1.073s`** (`0` postponed, `5,363`). Greedy, SA `5s`, and SA `30s` all postponed **2 games** (`111,638`, `PARTIAL` — **20× worse**). |
+| **Storm Recovery (`bad_storms`, `protect_top_seeds`)** | SA `5s`/`30s` (`17,247`/`17,204`, `0` postponed) edged `CP-SAT 5s` (`19,835`, `0` postponed) once unaffected games opened up slack; **`CP-SAT 60s` proved global `OPTIMAL` (`16,995` in `22.1s`)**. |
+| **Unseen Holdout (`holdout_kc_uneven_32`)** | 32 teams, 8 uneven fields across 3 complexes, 3 shared coaches, 4 local teams: CP-SAT `60s` hit **`38,801` (`66.8%` better than `5s` `116,919`)**, **`100%` core hours, `0` dead gaps, `0` switches** — beating `SA 30s` (`43,754`, `6` gaps). |
+| **Scaling (`64` teams / `16` fields / `103` games)** | CP-SAT `30s` (`29.8s`) hit **`69,087`**, **`100%` core hours, `0` dead gaps, `0` switches** — beating SA `5s` (`140,808`, `PARTIAL`, `21` dead gaps, `8` switches) and leaving zero unplaced games. |
+| **Optimality Gap (`best_case`, `15m` stride, `120s`)** | Objective **`23,405`** vs. proven bound **`17,598`** (**`24.81%` gap**, `97.2%` overall / `100.0%` top-seed core hours, `0` dead gaps). |
 
 ---
 
@@ -77,12 +77,12 @@ We evaluated six alternatives seriously before standardizing on CP-SAT — two e
 
 ### 2. Simulated Annealing Metaheuristic (`5s` & `30s`) *(Empirically Benchmarked)*
 - **Why considered:** Simple stochastic local search (single-game moves + two-game swaps under exponential cooling) that often performs surprisingly well on large combinatorial landscapes without needing a heavy modeling layer.
-- **Real strengths observed:** On raw **`5s` pre-tournament Stage 1**, SA actually **beat `CP-SAT 5s`** on `best_case` (`29,516` vs. `36,181`) and `kc_uneven_32` (`49,069` vs. `116,919`).
+- **Real strengths observed:** On raw **`5s` pre-tournament Stage 1**, SA legitimately **edged `CP-SAT 5s`** on `best_case` (`32,367` vs. `33,001`, both `FEASIBLE` with `0` games dropped).
 - **Why not chosen:**
-  - Cannot escape 4–5 game chain reactions during storms (still postponed **2 games** on `bad_storms` `minimal_churn` even after `30s`, vs. CP-SAT's `1.035s` global `OPTIMAL`).
-  - Returned `PARTIAL` schedules under tight layouts (`best_case`, `kc_uneven_32`, `64T`).
+  - Cannot escape coupled multi-game rescues during tight storms (still postponed **2 games** on `bad_storms` `minimal_churn` even after `30s`, vs. CP-SAT's `1.073s` global `OPTIMAL`).
+  - Returned `PARTIAL` schedules under tight layouts (`kc_uneven_32` at `5s`, `64T` at `5s`).
   - No optimality bound and poor coach explainability (final placements depend on thousands of random swaps).
-  - *Follow-up:* Because SA excelled at `5s` Stage 1, **Issue #20** will test an **SA-warm-started CP-SAT hybrid** for large pre-tournament solves.
+  - *Follow-up:* Evaluated in [`docs/CPSAT_STRESS_TEST.md`](../CPSAT_STRESS_TEST.md); SA-warm-started CP-SAT was deferred because `solve_mode="publish"` already solves `96T / 24F / 151G` cleanly in `40.4s` (`0` errors, `0` dead gaps).
 
 ### 3. Classical MILP — CBC / HiGHS / Gurobi *(Analytically Evaluated)*
 - **Why considered:** Mature, exact mathematical optimization with proven optimality bounds and strong linear relaxation performance (OR-Tools ships CBC/SCIP/GLOP bridges alongside CP-SAT).
@@ -112,10 +112,10 @@ We are documenting CP-SAT's real weaknesses observed during testing, not just it
 
 | Limitation / Observed Issue | Evidence | Current Mitigation & Follow-Up |
 | :--- | :--- | :--- |
-| **`64`-team `5s` timeout (`INFEASIBLE` status)** | Pillar 3: `64T / 16F / 103G` returned `INFEASIBLE` at `5s`, then solved cleanly at `30s` (`29.8s`, `100%` core hours, `0` gaps, `0` switches). | Use `30–60s` for pre-tournament publishing; **Issue #20** will harden `64–80+` team solves with SA warm-starts and adaptive time budgets. |
-| **Finer `15m` stride stalls inside `5s`** | Pillar 4: at `5s`, `15m` stride stalled at `69,901` (`74.83%` gap) vs. `30m` stride `33,001` (`46.69%` gap); at `120s`, `15m` won (`23,137`, `23.94%` gap, `0` dead gaps). | Keep `30m` stride as the `< 5s` interactive default and `15m` stride for `30–120s` pre-tournament publish solves. |
+| **`64`-team `5s` timeout (`TIMEOUT` status)** | Pillar 3: `64T / 16F / 103G` returned `TIMEOUT` at `5s`, then solved cleanly at `30s` (`29.8s`, `100%` core hours, `0` gaps, `0` switches). | Use `solve_mode="publish"` (`30–60s`) for pre-tournament publishing; verified up to `96T / 24F / 151G` (`40.4s`) in [`docs/CPSAT_STRESS_TEST.md`](../CPSAT_STRESS_TEST.md). |
+| **Finer `15m` stride stalls inside `5s`** | Pillar 4: at `5s`, `15m` stride stalled at `69,901` (`74.83%` gap) vs. `30m` stride `33,001` (`46.69%` gap); at `120s`, `15m` won (`23,405`, `24.81%` gap, `0` dead gaps). | Keep `30m` stride as the `< 5s` interactive default and `15m` stride for `30–120s` pre-tournament publish solves. |
 | **Linear travel surrogate vs. trip-based reporting** | CP-SAT sums drive time per game appearance while `report.py` measures true daily trips (excluding same-complex doubleheader double-counts). | Intentional speed tradeoff (avoids quadratic pairwise trip-cost binaries); still strongly encourages closer doubleheader complexes. |
-| **Deterministic inputs only** | CP-SAT trusts configured seed strength, `105m` durations, and static drive speeds — it cannot anticipate rain drying rates or sandbagged seeds. | Future Hybrid ML input models upstream of CP-SAT; **Issue #9** tests against real-world 15U tournament data. |
+| **Deterministic inputs only** | CP-SAT trusts configured seed strength, `105m` durations, and static drive speeds — it cannot anticipate rain drying rates or sandbagged seeds. | Future Hybrid ML input models upstream of CP-SAT; simulated local-director proof tests completed in [`docs/DIRECTOR_PROOF_TEST.md`](../DIRECTOR_PROOF_TEST.md) (Issue #9). |
 
 ---
 

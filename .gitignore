@@ -3,11 +3,16 @@
 venv/
 ENV/
 
+# Secrets & local environment config
+.env
+.env.*
+
 # Python bytecode & caches
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.ruff_cache/
 .mypy_cache/
 .coverage
 htmlcov/
@@ -18,6 +23,7 @@ build/
 # OS / IDE artifacts
 .DS_Store
 
-# Local-only LinkedIn drafts & marketing exports (never push)
+# Local-only LinkedIn drafts & launch assets (never push)
 linkedin/
 *linkedin*
+docs/posts/

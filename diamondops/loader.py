@@ -162,7 +162,7 @@ def _parse_game(
             # Unscoped placeholder game in a multi-division tournament
             division = ""
 
-    umpire_ids = [int(uid) for uid in raw.get("umpire_ids", [])]
+    umpire_ids = [int(uid) for uid in (raw.get("umpire_ids") or [])]
     return Game(
         id=int(raw["id"]),
         round=str(raw.get("round", "pool_play")),
@@ -217,7 +217,7 @@ def _parse_config(info: Optional[Dict[str, Any]], team_divisions: List[str], nam
     return TournamentConfig(
         name=str(info.get("name", name_fallback)),
         location=str(info.get("location", "Omaha, NE")),
-        dates=[str(d) for d in info.get("dates", [])],
+        dates=[str(d) for d in (info.get("dates") or [])],
         divisions=divisions,
         pool_games_guarantee=int(info.get("pool_games_guarantee", 3)),
         bracket_size=int(info.get("bracket_size", 8)),

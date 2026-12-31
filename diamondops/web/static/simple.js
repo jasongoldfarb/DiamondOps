@@ -78,10 +78,19 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), 3000);
   }
 
+  function extractApiError(data, status) {
+    if (data && typeof data.error === "string") return data.error;
+    if (data && typeof data.detail === "string") return data.detail;
+    if (data && Array.isArray(data.detail) && data.detail.length) {
+      return data.detail.map((d) => d.msg || JSON.stringify(d)).join("; ");
+    }
+    return `HTTP ${status}`;
+  }
+
   async function apiGet(url) {
     const r = await fetch(url);
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(extractApiError(data, r.status));
     return data;
   }
 
@@ -91,8 +100,8 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(extractApiError(data, r.status));
     return data;
   }
 
@@ -188,10 +197,12 @@
     if (num === 2) {
       ensureStormLoaded();
     } else if (num === 3) {
-      if (!state.confirmedPreset) {
-        state.confirmedPreset = state.previewPreset || "minimal_churn";
-      }
-      renderStep3();
+      Promise.resolve(!state.stormOverview || !state.resolveData ? ensureStormLoaded() : null).then(() => {
+        if (!state.confirmedPreset) {
+          state.confirmedPreset = state.previewPreset || "minimal_churn";
+        }
+        renderStep3();
+      });
     }
   }
 

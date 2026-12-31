@@ -14,7 +14,7 @@ ACTIVE_ASSIGN_STATUSES = {"scheduled", "in_progress", "completed", "delayed"}
 
 @dataclass
 class UmpireAssignmentResult:
-    status: str  # "OPTIMAL", "FEASIBLE", "INFEASIBLE"
+    status: str  # "OPTIMAL", "FEASIBLE", "INFEASIBLE", "TIMEOUT", "MODEL_INVALID"
     schedule: List[Game]
     assigned_slots: int
     required_slots: int
@@ -73,6 +73,13 @@ def assign_umpires(
     instead of returning INFEASIBLE if a peak timeslot is under-staffed.
     """
     from ortools.sat.python import cp_model
+
+    if int(pool_umpires) < 0 or int(bracket_umpires) < 0:
+        raise ValueError(
+            f"pool_umpires and bracket_umpires must be >= 0, got pool={pool_umpires}, bracket={bracket_umpires}"
+        )
+    if time_limit_s is not None and float(time_limit_s) <= 0:
+        raise ValueError(f"time_limit_s must be > 0, got {time_limit_s}")
 
     t0 = time.perf_counter()
     work_schedule = copy.deepcopy(schedule if schedule is not None else data.schedule)
@@ -179,11 +186,7 @@ def assign_umpires(
 
     model.Minimize(sum(objective_terms))
     solver = cp_model.CpSolver()
-    eff_time_limit = (
-        recommended_umpire_time_limit(len(target_games))
-        if time_limit_s is None
-        else float(time_limit_s)
-    )
+    eff_time_limit = recommended_umpire_time_limit(len(target_games)) if time_limit_s is None else float(time_limit_s)
     solver.parameters.max_time_in_seconds = max(0.25, eff_time_limit - 0.35)
     solver.parameters.num_search_workers = 4
     solver.parameters.interleave_search = True

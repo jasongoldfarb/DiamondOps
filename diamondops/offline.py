@@ -12,7 +12,6 @@ from diamondops.models import Field, Game, GameResult, Team, TournamentData
 from diamondops.report import evaluate_schedule_metrics
 from diamondops.scheduler import (
     TICKS_PER_DAY,
-    UNLIT_CURFEW_MINUTES,
     OptimizationWeights,
     _add_disjunctive_fixed,
     _extract_fixed_windows,
@@ -67,7 +66,7 @@ class GameDiff:
 @dataclass
 class ResolutionResult:
     preset: str
-    status: str  # "OPTIMAL", "FEASIBLE", "INFEASIBLE"
+    status: str  # "OPTIMAL", "FEASIBLE", "INFEASIBLE", "TIMEOUT", "MODEL_INVALID"
     updated_schedule: List[Game]
     moved_games: List[int] = field(default_factory=list)
     postponed_games: List[int] = field(default_factory=list)
@@ -78,6 +77,20 @@ class ResolutionResult:
     plain_english_summary: List[str] = field(default_factory=list)
     metrics: Dict[str, Any] = field(default_factory=dict)
     solve_seconds: float = 0.0
+
+
+def _parse_naive_iso(iso_str: str, label: str = "now") -> datetime:
+    """Parse an ISO-8601 local timestamp, rejecting timezone-aware offsets cleanly."""
+    try:
+        dt = datetime.fromisoformat(iso_str)
+    except ValueError as exc:
+        raise ValueError(f"Invalid ISO timestamp for '{label}': '{iso_str}'") from exc
+    if dt.tzinfo is not None:
+        raise ValueError(
+            f"Timezone-aware timestamp not supported for '{label}' ('{iso_str}'); "
+            "use local tournament time without an offset (e.g. '2026-07-17T13:00:00')."
+        )
+    return dt
 
 
 def _auto_finalize_past_games(work_data: TournamentData, now_dt: datetime) -> List[int]:
@@ -173,7 +186,6 @@ def _classify_games(
     movable: Set[int] = set()
     warnings: List[str] = []
     reasons: Dict[int, str] = {}
-    affected_days: Set[str] = set()
     future_non_frozen: List[Tuple[Game, datetime]] = []
 
     # Pass 1: directly impacted games + affected dates
@@ -204,7 +216,6 @@ def _classify_games(
         if is_impacted:
             impacted.add(g.id)
             movable.add(g.id)
-            affected_days.add(st.date().isoformat())
             parts = []
             if on_closed and f_obj is not None:
                 parts.append(f"Field '{f_obj.name}' closed")
@@ -255,11 +266,17 @@ def _build_disruption_candidates(
     end_hour = min(23.0, float(work_data.config.end_hour) + (1.0 if preset == "compress_and_extend" else 0.0))
     rname = game.round.strip().lower()
     if rname in ("semifinal", "championship"):
-        lighted = [f for f in work_data.fields if f.is_available and f.has_lights and (not game.division or game.division in f.allowed_divisions)]
+        lighted = [
+            f
+            for f in work_data.fields
+            if f.is_available and f.has_lights and (not game.division or game.division in f.allowed_divisions)
+        ]
         if lighted:
             end_hour = max(
                 end_hour,
-                max(min(23.0, float(f.curfew_hour) + (1.0 if preset == "compress_and_extend" else 0.0)) for f in lighted),
+                max(
+                    min(23.0, float(f.curfew_hour) + (1.0 if preset == "compress_and_extend" else 0.0)) for f in lighted
+                ),
             )
     end_day_tick = int(round(end_hour * 60)) // step
 
@@ -268,7 +285,7 @@ def _build_disruption_candidates(
     orig_day = orig_tick // TICKS_PER_DAY
     candidates: Set[int] = set()
 
-    if orig_day < num_days and (min_tick // TICKS_PER_DAY) == orig_day:
+    if 0 <= orig_day < num_days and (min_tick // TICKS_PER_DAY) == orig_day:
         if (min_tick % TICKS_PER_DAY) + dur_ticks <= end_day_tick:
             candidates.add(min_tick)
 
@@ -327,9 +344,7 @@ def _build_diffs_and_summary(
                 unaffected_moved += 1
 
         teams_affected = [
-            team_by_id[tid].name
-            for tid in (g.team1_id, g.team2_id)
-            if tid is not None and tid in team_by_id
+            team_by_id[tid].name for tid in (g.team1_id, g.team2_id) if tid is not None and tid in team_by_id
         ]
         if g.id in forfeited_ids:
             reason = "Team withdrawal (forfeit)"
@@ -412,15 +427,26 @@ def _build_resolution_result(
     field_by_id = {f.id: f for f in work_data.fields}
     team_by_id = {t.id: t for t in work_data.teams}
     diffs, moved_ids, postponed_ids, summary, unaff, comp = _build_diffs_and_summary(
-        preset, orig_by_id, work_data.schedule, field_by_id, team_by_id,
-        impacted_ids, forfeited_ids, cancelled_ids, reasons,
+        preset,
+        orig_by_id,
+        work_data.schedule,
+        field_by_id,
+        team_by_id,
+        impacted_ids,
+        forfeited_ids,
+        cancelled_ids,
+        reasons,
         compression_tier=compression_tier,
     )
     m = evaluate_schedule_metrics(work_data)
     error_count = sum(1 for i in validate_tournament(work_data) if i.severity == "error")
 
+    changed_ids = set(moved_ids) | set(postponed_ids) | set(forfeited_ids) | set(cancelled_ids)
+    unaffected_count = max(0, len(work_data.schedule) - len(changed_ids))
+
     metrics: Dict[str, Any] = {
         "moved_count": len(moved_ids),
+        "unaffected_count": unaffected_count,
         "unaffected_moved_count": unaff,
         "postponed_count": len(postponed_ids),
         "forfeited_count": len(forfeited_ids),
@@ -476,7 +502,9 @@ def _solve_disruption_model(
     date_to_idx = {d: i for i, d in enumerate(dates)}
     now_tick = _iso_to_tick(now, date_to_idx, step)
     delay_ticks = max(0, math.ceil(int(delay_minutes) / step))
-    eff_buffer = min(work_data.config.buffer_minutes, 15) if preset == "compress_and_extend" else work_data.config.buffer_minutes
+    eff_buffer = (
+        min(work_data.config.buffer_minutes, 15) if preset == "compress_and_extend" else work_data.config.buffer_minutes
+    )
     buf_ticks = max(0, math.ceil(eff_buffer / step))
     rest_ticks = max(0, math.ceil(weights.min_rest_minutes / step))
     top_cutoff = max(1, math.ceil(len(work_data.teams) * weights.top_seed_fraction))
@@ -516,10 +544,7 @@ def _solve_disruption_model(
             continue
         dur_ticks = max(1, math.ceil(target_dur[g.id] / step))
         compat = sorted(
-            [
-                f for f in work_data.fields
-                if f.is_available and (not g.division or g.division in f.allowed_divisions)
-            ],
+            [f for f in work_data.fields if f.is_available and (not g.division or g.division in f.allowed_divisions)],
             key=lambda f: f.id,
         )
         if g.round.strip().lower() in ("semifinal", "championship"):
@@ -529,17 +554,23 @@ def _solve_disruption_model(
         compatible_fields[g.id] = compat
         stride_min = 15
         candidates = _build_disruption_candidates(
-            g, dates, date_to_idx, work_data, now_tick, delay_ticks, dur_ticks, preset, step=step, stride_minutes=stride_min
+            g,
+            dates,
+            date_to_idx,
+            work_data,
+            now_tick,
+            delay_ticks,
+            dur_ticks,
+            preset,
+            step=step,
+            stride_minutes=stride_min,
         )
 
         p_var = model.NewBoolVar(f"post_{g.id}")
         postponed_var[g.id] = p_var
         is_sched = p_var.Not()
 
-        has_top_seed = any(
-            tid in team_by_id and team_by_id[tid].seed <= top_cutoff
-            for tid in (g.team1_id, g.team2_id)
-        )
+        has_top_seed = any(tid in team_by_id and team_by_id[tid].seed <= top_cutoff for tid in (g.team1_id, g.team2_id))
         postpone_cost = 50000 + (8000 if has_top_seed else 0) + (5000 if g.round != "pool_play" else 0)
         objective_terms.append(postpone_cost * p_var)
 
@@ -573,7 +604,9 @@ def _solve_disruption_model(
             if g.field_id == f.id:
                 model.AddHint(b, 1)
 
-            model.Add(ind_var + dur_ticks <= _effective_curfew_tick(f, step, preset, work_data.config.unlit_curfew_hour)).OnlyEnforceIf(b)
+            model.Add(
+                ind_var + dur_ticks <= _effective_curfew_tick(f, step, preset, work_data.config.unlit_curfew_hour)
+            ).OnlyEnforceIf(b)
             end_buf = model.NewIntVar(0, max_horizon_tick, f"deb_{g.id}_{f.id}")
             field_intervals[f.id].append(
                 model.NewOptionalIntervalVar(s_tick, dur_ticks + buf_ticks, end_buf, b, f"div_f_{g.id}_{f.id}")
@@ -589,7 +622,9 @@ def _solve_disruption_model(
             if tid is not None and tid in team_by_id:
                 end_rest = model.NewIntVar(0, max_horizon_tick, f"der_{g.id}_{tid}")
                 team_intervals[tid].append(
-                    model.NewOptionalIntervalVar(s_tick, dur_ticks + rest_ticks, end_rest, is_sched, f"div_t_{g.id}_{tid}")
+                    model.NewOptionalIntervalVar(
+                        s_tick, dur_ticks + rest_ticks, end_rest, is_sched, f"div_t_{g.id}_{tid}"
+                    )
                 )
                 _add_disjunctive_fixed(
                     model, s_tick, dur_ticks, rest_ticks, fixed.teams.get(tid, []), f"dat_{g.id}_{tid}", guard=is_sched
@@ -599,17 +634,27 @@ def _solve_disruption_model(
                     seen_coaches.add(coach)
                     end_crest = model.NewIntVar(0, max_horizon_tick, f"dec_{g.id}_{coach}")
                     coach_intervals[coach].append(
-                        model.NewOptionalIntervalVar(s_tick, dur_ticks + rest_ticks, end_crest, is_sched, f"div_c_{g.id}_{coach}")
+                        model.NewOptionalIntervalVar(
+                            s_tick, dur_ticks + rest_ticks, end_crest, is_sched, f"div_c_{g.id}_{coach}"
+                        )
                     )
                     _add_disjunctive_fixed(
-                        model, s_tick, dur_ticks, rest_ticks, fixed.coaches.get(coach, []), f"dac_{g.id}_{coach}", guard=is_sched
+                        model,
+                        s_tick,
+                        dur_ticks,
+                        rest_ticks,
+                        fixed.coaches.get(coach, []),
+                        f"dac_{g.id}_{coach}",
+                        guard=is_sched,
                     )
 
         if respect_assigned_umpires:
             for uid in set(g.umpire_ids):
                 end_urest = model.NewIntVar(0, max_horizon_tick, f"deu_{g.id}_{uid}")
                 umpire_intervals[uid].append(
-                    model.NewOptionalIntervalVar(s_tick, dur_ticks + buf_ticks, end_urest, is_sched, f"div_u_{g.id}_{uid}")
+                    model.NewOptionalIntervalVar(
+                        s_tick, dur_ticks + buf_ticks, end_urest, is_sched, f"div_u_{g.id}_{uid}"
+                    )
                 )
                 _add_disjunctive_fixed(
                     model, s_tick, dur_ticks, buf_ticks, fixed.umpires.get(uid, []), f"dau_{g.id}_{uid}", guard=is_sched
@@ -686,7 +731,9 @@ def _solve_disruption_model(
 
     model.Minimize(sum(objective_terms))
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = max(0.25, float(time_limit_s) - (1.45 if (work_data.umpires and not respect_assigned_umpires) else 0.55))
+    solver.parameters.max_time_in_seconds = max(
+        0.25, float(time_limit_s) - (1.45 if (work_data.umpires and not respect_assigned_umpires) else 0.55)
+    )
     solver.parameters.num_search_workers = 4
     solver.parameters.interleave_search = True
     solver.parameters.random_seed = 13
@@ -713,10 +760,12 @@ def _solve_disruption_model(
                 g.start_time = None
                 continue
             new_start = _tick_to_iso(solver.Value(start_tick_var[g.id]), dates, step)
-            new_fid = next(
-                f.id for f in compatible_fields[g.id] if solver.Value(present[(g.id, f.id)]) == 1
-            )
-            if (new_start != g.start_time or new_fid != g.field_id) and g.original_start_time is None and g.start_time is not None:
+            new_fid = next(f.id for f in compatible_fields[g.id] if solver.Value(present[(g.id, f.id)]) == 1)
+            if (
+                (new_start != g.start_time or new_fid != g.field_id)
+                and g.original_start_time is None
+                and g.start_time is not None
+            ):
                 g.original_start_time = g.start_time
             g.start_time = new_start
             g.field_id = new_fid
@@ -744,19 +793,17 @@ def resolve_disruption(
     """
     if preset not in VALID_PRESETS:
         raise ValueError(f"Unknown preset '{preset}'. Expected one of {VALID_PRESETS}")
+    if float(time_limit_s) <= 0:
+        raise ValueError(f"time_limit_s must be > 0, got {time_limit_s}")
 
     t0 = time.perf_counter()
     work_data = copy.deepcopy(data)
-    now_dt = datetime.fromisoformat(now)
+    now_dt = _parse_naive_iso(now, label="now")
     auto_finalized_ids = _auto_finalize_past_games(work_data, now_dt) if auto_finalize_past_games else []
     orig_by_id = {g.id: copy.deepcopy(g) for g in work_data.schedule}
 
-    forfeited_ids, cancelled_ids = _apply_disruption_events(
-        work_data, closed_field_ids, withdrawn_team_ids
-    )
-    movable_ids, impacted_ids, urgent_warnings, reasons = _classify_games(
-        work_data, now_dt, int(delay_minutes), preset
-    )
+    forfeited_ids, cancelled_ids = _apply_disruption_events(work_data, closed_field_ids, withdrawn_team_ids)
+    movable_ids, impacted_ids, urgent_warnings, reasons = _classify_games(work_data, now_dt, int(delay_minutes), preset)
     if auto_finalized_ids:
         urgent_warnings.insert(
             0,
@@ -776,6 +823,7 @@ def resolve_disruption(
         tier_floors = (0.8, 0.6, 0.25)
 
         best_tuple: Optional[Tuple[int, int, str, TournamentData, str, int]] = None
+        last_nonfeasible_status: Optional[str] = None
         for idx, (tier_min, tier_label) in enumerate(COMPRESSION_TIERS):
             elapsed_so_far = time.perf_counter() - t0
             remaining_budget = solve_budget - elapsed_so_far
@@ -805,11 +853,13 @@ def resolve_disruption(
                     best_tuple = (postp_cnt, -tier_min, cand_status, candidate_data, tier_label, tier_min)
                 if postp_cnt == 0:
                     break
+            else:
+                last_nonfeasible_status = cand_status
 
         if best_tuple is not None:
             _, _, status_str, work_data, compression_tier, pool_game_length_minutes = best_tuple
         else:
-            status_str = "INFEASIBLE"
+            status_str = last_nonfeasible_status or "INFEASIBLE"
     else:
         status_str = _solve_disruption_model(
             work_data, movable_ids, now, int(delay_minutes), preset, time_limit_s, respect_assigned_umpires
@@ -827,12 +877,22 @@ def resolve_disruption(
             for g in work_data.schedule:
                 if g.id in movable_ids:
                     g.umpire_ids = []
-            urgent_warnings.append("Umpire triad reassignment timed out; cleared umpire_ids on moved games")
+            urgent_warnings.append(
+                f"Umpire crew reassignment did not converge ({ump_res.status}); cleared umpire_ids on moved games"
+            )
 
     elapsed = round(time.perf_counter() - t0, 4)
     return _build_resolution_result(
-        preset, status_str, elapsed, work_data, orig_by_id,
-        impacted_ids, forfeited_ids, cancelled_ids, urgent_warnings, reasons,
+        preset,
+        status_str,
+        elapsed,
+        work_data,
+        orig_by_id,
+        impacted_ids,
+        forfeited_ids,
+        cancelled_ids,
+        urgent_warnings,
+        reasons,
         compression_tier=compression_tier,
         pool_game_length_minutes=pool_game_length_minutes,
         auto_finalized_count=len(auto_finalized_ids),
